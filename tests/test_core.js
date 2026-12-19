@@ -505,4 +505,9 @@ ok('v1.3 i18n keys all langs', () => {
   const counts = ['zh-Hant', 'zh-Hans', 'en'].map(l => Object.keys(I[l]).length);
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   console.log('   i18n keys per language:', counts[0]); });
+ok('ad-free: no ad slot/close/off/adsense in UI code', () => {
+  const fs = require('fs'), path = require('path');
+  const ui = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8')
+    + fs.readFileSync(path.join(__dirname, '..', 'i18n.js'), 'utf8');
+  assert.ok(!/adSlot|adClose|adOff|adDemo|adsense/i.test(ui)); });
 console.log('\nV1.3 total core tests: ' + n);

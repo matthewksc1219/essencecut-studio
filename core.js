@@ -1267,7 +1267,7 @@ function scriptRescuePlan(manuscript, cues, opts) { opts = opts || {};
 
 /* ---------- v1.3: prompt-first, Jyutping, schedule, performance, image-text,
    genre presets, link guide, dubbing guide, long-video, emoji captions, handover ---------- */
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const CN_NUM = { '一':1,'二':2,'兩':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'廿':20,'卅':30 };
 function cnNum(s) { s = String(s || '').trim(); if (/^\d+$/.test(s)) return +s;
   if (s.length === 1) return CN_NUM[s] || null;

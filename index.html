@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover">
 <title>精剪工坊 EssenceCut Studio</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png">
 <meta name="theme-color" content="#0b5d4e">
@@ -34,14 +34,32 @@ canvas#stage{max-width:100%;max-height:62vh;background:#000;border-radius:14px;b
 .badge{background:var(--acc2);color:#fff;border-radius:999px;padding:2px 10px;font-weight:800;white-space:nowrap}
 table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .cueRow input[type=number]{width:86px}.cueRow input[type=text]{width:100%}
-.ad{border:2px dashed var(--acc2);border-radius:14px;padding:14px;text-align:center;color:var(--mut)}
 body.general .advOnly{display:none!important}body.child .hideChild{display:none!important}
 details{border:1px solid var(--line);border-radius:14px;padding:12px 16px}summary{cursor:pointer;font-weight:700;min-height:32px}
 .progress{height:12px;background:var(--line);border-radius:99px;overflow:hidden}.progress i{display:block;height:100%;background:var(--acc);width:0}
 input:not([type=checkbox]):not([type=range]):not([type=color]),select,textarea{width:100%}
 header select,header input{width:auto}
 @media(max-width:640px){main{padding:12px 10px 50px}.card{padding:16px}canvas#stage{max-height:52vh}}
-</style></head><body class="general">
+</style><style id="overflow-guard">
+/* 移動端溢出防護（2026-12-19 統一標準）：唔畀任何元素撐闊頁面 */
+html,body{overflow-x:clip;max-width:100%}
+*,*::before,*::after{box-sizing:border-box}
+img,video,canvas,svg,iframe{max-width:100%}
+img,video{height:auto}
+pre{max-width:100%;overflow-x:auto}
+table{max-width:100%}
+input,select,textarea{max-width:100%}
+input[type="file"]{width:100%}
+label{max-width:100%}
+.modalbox,.dialog,[role="dialog"]{max-width:calc(100vw - 24px)}
+.bottom-nav,.bottomnav,.tabbar{padding-bottom:env(safe-area-inset-bottom)}
+@media (max-width:768px){
+  input,select,textarea{font-size:max(16px,1em) !important} /* 防 iOS 聚焦自動放大 */
+  header,.topbar,.headtools{flex-wrap:wrap}
+  .table-wrap,.table-responsive{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+}
+</style>
+</head><body class="general">
 <header>
  <img class="logo" src="icons/icon-192.png" alt="">
  <div><div class="brand" data-i="appName">精剪工坊</div><div class="tag" data-i="tagline"></div></div>
@@ -51,8 +69,6 @@ header select,header input{width:auto}
  <button id="rescueFab" class="btn2">💡</button><button id="readBtn" aria-label="read aloud">🔊</button>
 </header>
 <main id="main">
- <div class="ad" id="adSlot"><span data-i="adDemo"></span> <button id="adClose"></button>
-   <label style="display:inline-flex;margin-left:10px"><input type="checkbox" id="adOff"> <span data-i="adOff"></span></label></div>
 
  <section class="card" id="rescueCard" style="border:2px solid var(--acc2)">
   <h2>💡 <span data-i2="rescue"></span></h2><p class="hint" data-i2="rescueHint"></p>
@@ -465,7 +481,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'1.3.0', title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'1.3.1', title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -496,7 +512,7 @@ function applyI18n(){
  $('undoBtn').textContent=t('undo'); $('redoBtn').textContent=t('redo'); $('splitBtn').textContent=t('split');
  $('dupBtn').textContent=t('duplicate'); $('delBtn').textContent=t('del'); $('moveLBtn').textContent=t('moveL'); $('moveRBtn').textContent=t('moveR');
  $('addSubTrackBtn').textContent='＋ '+t('addSubTrack'); $('genCardBtn').textContent=t('genCard'); $('genPromptBtn').textContent=t('genPromptCopy');
- $('addAgentBtn').textContent='＋ '+t('addAgent'); $('adClose').textContent=t('close');
+ $('addAgentBtn').textContent='＋ '+t('addAgent');
  $('fitSel').options[0].textContent=t('fitCover'); $('fitSel').options[1].textContent=t('fitBlur');
  $('insertAt').options[0].textContent=t('endOfTimeline'); $('insertAt').options[1].textContent=t('afterSelected');
  const ps=$('personaSel'); ['adult','child','teen','elder','sen'].forEach((v,i)=>ps.options[i].textContent=t(v));
@@ -508,7 +524,7 @@ function applyI18n(){
    P.subTracks.forEach(tr=>tr.style=Object.assign({},tr.style,s.sub));
    if(s.id==='church'){ P.church=true; $('churchChk').checked=true; } commit(); });
  $('agentGuide').innerHTML = '1) '+esc(t('localFirst'))+': Ollama / LM Studio / Jan / GPT4All / llama.cpp (http://localhost:11434/v1 等)<br>2) '+esc(t('freeFirst'))+': Groq / OpenRouter free / Cohere trial<br>3) '+esc(t('paidOptional'))+': OpenAI-compatible / Anthropic / Google';
- syncForm(); updateAd();
+ syncForm();
 }
 function syncForm(){
  $('projTitle').value=P.title||''; $('reqText').value=P.requirement||''; $('targetSec').value=P.targetSec||60;
@@ -522,11 +538,6 @@ function syncForm(){
    + (document.body.classList.contains('child')?' child':'') + (document.body.classList.contains('hc')?' hc':'') + (document.body.classList.contains('rm')?' rm':'');
  $('mGeneral').classList.toggle('on',mode==='general'); $('mAdvanced').classList.toggle('on',mode==='advanced');
  sizeStage();
-}
-function updateAd(){
- const persona=$('personaSel').value;
- const hide = P.church || $('adOff').checked || ['child','elder','sen'].includes(persona) || $('focusChk').checked;
- $('adSlot').style.display = hide ? 'none' : '';
 }
 function sizeStage(){ const d=C.formatDims(P.format,'720p'); const cv=$('stage'); cv.width=d.w; cv.height=d.h; drawFrame(playhead); }
 
@@ -919,7 +930,7 @@ function init(){
    readForm(); applyI18n(); commit(); };
  ['projTitle','reqText','targetSec','keepKw','avoidKw','purposeSel','formatSel','qualitySel','transcriptText',
   'fBright','fContrast','fSat','transSel','fitSel','titleCard','endCard','watermark','musicVol','duckChk','churchChk']
-  .forEach(id=>$(id).addEventListener('change',()=>{ readForm(); sizeStage(); updateAd(); drawFrame(playhead); }));
+  .forEach(id=>$(id).addEventListener('change',()=>{ readForm(); sizeStage(); drawFrame(playhead); }));
  $('aiPickBtn').onclick=aiPick;
  $('applyAllBtn').onclick=()=>applyHighlights(false);
  $('applySelBtn').onclick=()=>applyHighlights(true);
@@ -987,12 +998,9 @@ function init(){
    document.body.classList.toggle('elder',v==='elder'); document.body.classList.toggle('sen',v==='sen');
    document.body.classList.toggle('child',v==='child');
    if(v==='sen'){ $('rmChk').checked=true; document.body.classList.add('rm'); }
-   if(v==='elder'&&!P.subTracks.length){} updateAd(); };
+   if(v==='elder'&&!P.subTracks.length){} };
  $('hcChk').onchange=e=>document.body.classList.toggle('hc',e.target.checked);
  $('rmChk').onchange=e=>document.body.classList.toggle('rm',e.target.checked);
- $('focusChk').onchange=updateAd;
- $('adClose').onclick=()=>$('adSlot').style.display='none';
- $('adOff').onchange=updateAd;
  document.addEventListener('keydown',e=>{ if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
    if(e.code==='Space'){ e.preventDefault(); setPlaying(!playing); }
    if((e.ctrlKey||e.metaKey)&&e.key==='z'){ e.preventDefault(); $('undoBtn').click(); } });
@@ -1152,7 +1160,7 @@ function wire(){
  $('brandSaveBtn').onclick=()=>{ localStorage.setItem('ec-brand',JSON.stringify({titleCard:P.titleCard,endCard:P.endCard,watermark:P.watermark,styleId:P.styleId,church:P.church}));
    $('brandOut').textContent='✓'; };
  $('brandApplyBtn').onclick=()=>{ try{ snapshot(); P=C.applyBrandKit(P,JSON.parse(localStorage.getItem('ec-brand')||'{}')); applyI18n(); commit(); }catch(e){} };
- $('brandChurchBtn').onclick=()=>{ snapshot(); P=C.applyBrandKit(P,{styleId:'church',church:true,watermark:P.watermark||''}); applyI18n(); commit(); updateAd(); };
+ $('brandChurchBtn').onclick=()=>{ snapshot(); P=C.applyBrandKit(P,{styleId:'church',church:true,watermark:P.watermark||''}); applyI18n(); commit(); };
  $('maskAddBtn').onclick=()=>{ snapshot(); P.masks=P.masks||[];
    P.masks.push({x:+$('maskX').value/100,y:+$('maskY').value/100,w:+$('maskW').value/100,h:+$('maskH').value/100,
      start:playhead,end:playhead+5,label:'遮蔽'});

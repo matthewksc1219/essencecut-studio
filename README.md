@@ -1,4 +1,4 @@
-# 精剪工坊 EssenceCut Studio v1.3.0
+# 精剪工坊 EssenceCut Studio v1.3.1
 
 長片變精華 · 多語多軌字幕 · 冇 Idea 救援站 · 一站式剪片（WebApp PWA + 桌面 CLI）
 Long video to highlights · multi-track subtitles · No-Idea Rescue Station · all-in-one editor.
@@ -42,7 +42,7 @@ Long video to highlights · multi-track subtitles · No-Idea Rescue Station · a
 - v1.1 三功能：人臉追蹤（瀏覽器 FaceDetector 有先自動，只偵測位置唔識別身份/唔存模板，冇就手動焦點；桌面 CLI 讀焦點關鍵幀 crop 跟隨）；本機語音辨識（瀏覽器 SpeechRecognition 廣東話優先，有先用；桌面 `--transcribe` 本地 Whisper 類，冇工具畀安裝引導，唔內置模型、唔上傳，真質素未驗）；節拍切鏡（WebAudio/CLI `--beats` 能量峰值，BPM 係估計，切點吸附可手動移）。
 - 集數由用家決定：一般模式大卡揀 1–30 集（唔預設逼 6 集），每集時長/段數自定。名稱定案「精剪工坊 EssenceCut Studio」（Kenny 2026-12-19 拍板；正式商標/域名/社交仍未查，公開前必須查，唔註冊）。
 - AI Agent 最多 5 個自帶 Key（本地/免費優先），只存裝置，匯出剔除，費用自付。
-- 免費版廣告示範位（未接真廣告）；教會模式永不賣廣告。未公開、未收款。
+- 冇廣告版、免費、任何人都可以用：唔賣廣告、冇廣告位、冇付費牆，教會模式一樣冇廣告。未公開、未收款。
 - 本機功能唔設分鐘上限；長片效能視裝置，桌面版適合長片批量。
 
 ## 測試
