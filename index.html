@@ -1,0 +1,1757 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>精剪工坊 EssenceCut Studio</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#0b5d4e">
+<style>
+:root{--bg:#f4f7f5;--card:#fff;--ink:#14231f;--mut:#5a6d66;--acc:#0b7a5f;--acc2:#ff7a59;--line:#dbe6e0;--rad:18px;--fs:16px}
+*{box-sizing:border-box}body{margin:0;font-family:"Noto Sans TC","PingFang HK","Microsoft JhengHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:var(--fs);line-height:1.55}
+body.elder{--fs:21px}body.sen{--bg:#f7f5ef;--acc:#4a7a6a;--acc2:#8a7a5c}
+body.hc{--bg:#000;--card:#111;--ink:#fff;--mut:#ddd;--line:#555;--acc:#00e0a4;--acc2:#ffd400}
+body.rm *{animation:none!important;transition:none!important}
+header{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.logo{width:44px;height:44px;border-radius:12px}.brand{font-weight:800;font-size:1.25em}.tag{color:var(--mut);font-size:.85em}
+.sp{flex:1}button,select,input,textarea{font:inherit;border-radius:12px;border:1px solid var(--line);padding:10px 14px;background:var(--card);color:var(--ink)}
+button{cursor:pointer;min-height:44px}button:hover{border-color:var(--acc)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+.btn{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}.btn2{background:var(--acc2);color:#fff;border-color:var(--acc2);font-weight:700}
+.seg{display:flex;gap:6px}.seg button.on{background:var(--acc);color:#fff}
+main{max-width:1280px;margin:0 auto;padding:18px 16px 60px;display:grid;gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:20px}
+.card h2{margin:0 0 6px;font-size:1.2em}.hint{color:var(--mut);font-size:.92em}
+.grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+label{display:grid;gap:6px;font-weight:600}textarea{width:100%;min-height:76px}input[type=range]{padding:0}
+.big{font-size:1.1em;padding:16px 22px;border-radius:16px;width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{border-radius:999px;padding:8px 14px}.chip.on{background:var(--acc);color:#fff}
+#stageWrap{display:grid;gap:12px;justify-items:center}
+canvas#stage{max-width:100%;max-height:62vh;background:#000;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.18)}
+.transport{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
+.track{margin:10px 0}.track h3{margin:4px 0;font-size:.95em;color:var(--mut)}
+.lane{display:flex;gap:6px;overflow-x:auto;padding:8px;background:rgba(11,122,95,.06);border:1px dashed var(--line);border-radius:14px;min-height:64px}
+.clip{flex:0 0 auto;border-radius:12px;padding:8px 10px;background:linear-gradient(135deg,var(--acc),#0e9f7a);color:#fff;cursor:pointer;min-width:92px;max-width:240px;border:none;text-align:left}
+.clip.sel{outline:3px solid var(--acc2)}.clip small{display:block;opacity:.9}.clip.cardclip{background:linear-gradient(135deg,#8b5cf6,#e63946)}
+.clip.subclip{background:linear-gradient(135deg,#1d6fd1,#0b5d4e)}.clip.musicclip{background:linear-gradient(135deg,#c99a2e,#ff7a59)}
+.hl{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
+.badge{background:var(--acc2);color:#fff;border-radius:999px;padding:2px 10px;font-weight:800;white-space:nowrap}
+table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.cueRow input[type=number]{width:86px}.cueRow input[type=text]{width:100%}
+.ad{border:2px dashed var(--acc2);border-radius:14px;padding:14px;text-align:center;color:var(--mut)}
+body.general .advOnly{display:none!important}body.child .hideChild{display:none!important}
+details{border:1px solid var(--line);border-radius:14px;padding:12px 16px}summary{cursor:pointer;font-weight:700;min-height:32px}
+.progress{height:12px;background:var(--line);border-radius:99px;overflow:hidden}.progress i{display:block;height:100%;background:var(--acc);width:0}
+@media(max-width:640px){main{padding:12px 10px 50px}.card{padding:16px}canvas#stage{max-height:52vh}}
+</style></head><body class="general">
+<header>
+ <img class="logo" src="icons/icon-192.png" alt="">
+ <div><div class="brand" data-i="appName">精剪工坊</div><div class="tag" data-i="tagline"></div></div>
+ <div class="sp"></div>
+ <div class="seg" role="group" aria-label="mode"><button id="mGeneral" class="on"></button><button id="mAdvanced"></button></div>
+ <select id="langSel" aria-label="Language"><option value="zh-Hant">繁體中文</option><option value="zh-Hans">简体中文</option><option value="en">English</option></select>
+ <button id="rescueFab" class="btn2">💡</button><button id="readBtn" aria-label="read aloud">🔊</button>
+</header>
+<main id="main">
+ <div class="ad" id="adSlot"><span data-i="adDemo"></span> <button id="adClose"></button>
+   <label style="display:inline-flex;margin-left:10px"><input type="checkbox" id="adOff"> <span data-i="adOff"></span></label></div>
+
+ <section class="card" id="rescueCard" style="border:2px solid var(--acc2)">
+  <h2>💡 <span data-i2="rescue"></span></h2><p class="hint" data-i2="rescueHint"></p>
+  <div class="grid g3">
+   <button class="big btn2" id="entryNone"></button>
+   <button class="big" id="entrySome"></button>
+   <button class="big" id="entryMaterial"></button>
+  </div>
+  <p class="hint"><span data-i2="daily"></span>：<span id="dailyPrompt"></span></p>
+  <div class="grid g3" style="margin:12px 0">
+   <label><span data-i2="scene"></span><select id="sceneSel">
+    <option value="sermon">講道</option><option value="teach">教學</option><option value="church">教會</option>
+    <option value="promo">商業</option><option value="vlog">Vlog</option><option value="family">家庭</option>
+    <option value="elder">長者</option><option value="sen">SEN</option></select></label>
+   <button class="btn" id="genAnglesBtn"></button>
+   <button id="seriesBtn"></button>
+  </div>
+  <h3 data-i2="angles"></h3><div id="angleList" class="grid g2"></div>
+  <details style="margin-top:14px"><summary data-i2="drawCards"></summary>
+   <div id="drawOut" class="grid g2" style="margin:12px 0"></div>
+   <button id="redrawBtn"></button></details>
+  <details style="margin-top:14px"><summary data-i2="coach"></summary>
+   <p id="coachQ" style="font-size:1.15em;font-weight:700"></p>
+   <textarea id="coachA" aria-label="coach answer"></textarea>
+   <div class="chips" style="margin-top:10px"><button class="btn" id="coachNextBtn"></button>
+   <button id="coachSkipBtn">跳過</button><button id="coachDoneBtn"></button></div>
+   <div id="coachOut"></div></details>
+  <details style="margin-top:14px"><summary data-i2="structures"></summary><div id="structureList" class="grid g2" style="margin-top:12px"></div></details>
+  <details style="margin-top:14px"><summary data-i2="ideaLib"></summary>
+   <div class="chips" style="margin:10px 0"><input id="ideaSearch" type="search" placeholder="搜尋想法…" aria-label="search ideas">
+   <button id="ideaMergeBtn">合併首兩個</button></div>
+   <div id="ideaLibList"></div><div id="seriesOut"></div></details>
+  <p class="hint" id="stuckNote" hidden>要唔要試下另一角度？ <button id="stuckBtn">畀 3 個替代剪法</button>
+   <button id="stuckOffBtn">永久關閉提示</button></p>
+ </section>
+
+ <section class="card" id="seriesCard"><h2>📺 <span data-i2="seriesMode"></span></h2>
+  <p class="hint"><strong data-i2="chooseEps"></strong><br><span data-i2="chooseEpsHint"></span></p>
+  <div class="chips" id="epPresetChips" style="margin:10px 0"></div>
+  <div class="grid g3">
+   <label><span data-i2="episodes"></span> (1–30)<input id="epCount" type="number" min="1" max="30" placeholder="1–30"></label>
+   <label><span data-i2="perEp"></span>秒<input id="epSec" type="number" min="10" max="600" value="60"></label>
+   <label><span data-i2="perEp"></span><span data-i2="segments"></span><input id="epSegs" type="number" min="1" max="50" value="5"></label>
+   <label>分集方式<select id="epMethod"><option value="topic">按主題</option><option value="time">按時間平均</option>
+    <option value="chapter">按章節/標題</option><option value="score">按精華分數</option></select></label>
+   <label><input type="checkbox" id="epRecap" checked> 上集回顧/下集預告</label>
+  </div>
+  <div class="chips" style="margin-top:12px"><button class="btn big" id="splitEpsBtn" style="width:auto"></button>
+  <button id="seriesExportBtn">批量匯出清單/播放清單/日曆</button></div>
+  <div id="epList" style="margin-top:12px"></div>
+ </section>
+
+ <section class="card" id="v11Card"><h2>✨ <span data-i2="v11"></span></h2>
+  <div class="grid g3">
+   <div><h3 data-i2="faceTrack"></h3><p class="hint" data-i2="faceHint"></p>
+    <label><span data-i2="faceMode"></span><select id="faceMode"><option value="largest"></option><option value="nearest"></option></select></label>
+    <button class="btn big" id="faceRunBtn" style="margin-top:10px"></button><p class="hint" id="faceOut" role="status"></p></div>
+   <div><h3 data-i2="asrLocal"></h3><p class="hint" data-i2="asrHint"></p>
+    <label>語言<select id="asrLang"><option value="yue-Hant-HK">廣東話</option><option value="zh-Hant">繁體中文</option><option value="zh-Hans">简体中文</option><option value="en-US">English</option></select></label>
+    <button class="btn big" id="asrRunBtn" style="margin-top:10px"></button><p class="hint" id="asrOut" role="status"></p></div>
+   <div><h3 data-i2="beatCut"></h3><p class="hint" data-i2="beatHint"></p>
+    <label><span data-i2="beatEvery"></span><select id="beatEvery"><option>1</option><option>2</option><option selected>4</option><option>8</option></select></label>
+    <div class="chips" style="margin-top:10px"><button class="btn" id="beatRunBtn"></button><button id="beatApplyBtn"></button></div>
+    <p class="hint" id="beatOut" role="status"></p><div id="beatMarks" class="chips"></div></div>
+  </div>
+ </section>
+ <section class="card" id="v12Card"><h2>🚀 <span data-i2="v12"></span></h2>
+  <p class="hint" data-i2="autosaveNote"></p>
+  <div class="grid g3">
+   <div><h3 data-i2="reliability"></h3><p class="hint" id="recPlanOut" role="status"></p>
+    <button id="recPlanBtn">檢查呢部裝置輸出格式</button>
+    <p class="hint">輸出失敗會自動降解像度重試（4K→1080p→720p→480p）；Safari 多數出 MP4、Chrome 多數 WebM，桌面版穩定出 MP4。</p></div>
+   <div><h3 data-i2="glossaryPreview"></h3><button id="glossPrevBtn">預覽詞庫校正</button>
+    <button id="glossApplyBtn">套用校正</button><div id="glossPrevOut"></div>
+    <h3 data-i2="verifyList"></h3><button id="verifyBtn">生成核對清單</button><div id="verifyOut"></div></div>
+   <div><h3 data-i2="speakerCycle"></h3>
+    <label>講者名單（逗號分隔）<input id="speakerNames" type="text" value="講員,主持,會眾"></label>
+    <button id="speakerListBtn" style="margin-top:8px">逐句標講者（一撳換）</button><div id="speakerOut"></div>
+    <h3 data-i2="translateTest"></h3><button id="transTestBtn">測試翻譯連接（mock 唔使 Key）</button>
+    <p class="hint" id="transTestOut" role="status"></p></div>
+   <div><h3 data-i2="multicam"></h3>
+    <label>第二機位／投影片影片<input id="cam2File" type="file" accept="video/*,audio/*"></label>
+    <label>手動微調偏移（秒）<input id="syncOffsetInput" type="number" step="0.1" value="0"></label>
+    <button id="syncBtn" style="margin-top:8px">波形對齊估計</button>
+    <p class="hint" id="syncOut" role="status"></p>
+    <label><input type="checkbox" id="proxyChk"> <span data-i2="proxyMode"></span>（854px 預覽，輸出用原片）</label></div>
+   <div><h3 data-i2="handoverXml"></h3>
+    <div class="chips"><button id="fcpxmlBtn">FCPXML</button><button id="premiereBtn">Premiere XML</button></div>
+    <p class="hint">子集匯出：片段剪接點；效果／字幕用 EDL＋SRT 交接，唔假裝完整。</p>
+    <h3 data-i2="qrCard"></h3>
+    <label>連結／文字<input id="qrText" type="text" placeholder="https://…"></label>
+    <div class="chips" style="margin-top:8px"><button id="qrBtn">生成 QR 卡插入</button>
+    <button id="qrDlBtn">下載 QR SVG</button></div><div id="qrOut"></div></div>
+   <div><h3 data-i2="encBackup"></h3>
+    <label>備份密碼（唔儲存，唔見咗救唔返）<input id="backupPw" type="password" autocomplete="new-password"></label>
+    <div class="chips" style="margin-top:8px"><button id="encExportBtn">加密匯出</button>
+    <button id="encImportBtn">解密匯入</button>
+    <input id="encFile" type="file" accept=".json" hidden></div>
+    <p class="hint" id="encOut" role="status"></p></div>
+   <div><h3 data-i2="aiImage"></h3>
+    <p class="hint">用已設定 Agent 直連生圖（本地 ComfyUI gateway 優先，雲端費用自付）；失敗自動降級本機動態圖卡。</p>
+    <button id="aiImageBtn">AI 生圖並插入時間軸</button>
+    <p class="hint" id="aiImageOut" role="status"></p>
+    <h3 data-i2="audioRepair"></h3>
+    <label><input type="checkbox" id="arDenoise" checked> 降噪</label>
+    <label><input type="checkbox" id="arDereverb"> 去回音設定</label>
+    <label><input type="checkbox" id="arLoud" checked> 音量一致</label>
+    <button id="audioRepairBtn" style="margin-top:8px">預覽修復設定（桌面真做）</button>
+    <p class="hint" id="audioRepairOut" role="status"></p></div>
+   <div><h3 data-i2="templates12"></h3><div id="tplList" class="chips"></div>
+    <p class="hint" id="tplOut" role="status"></p>
+    <h3 data-i2="perfLog"></h3>
+    <div class="grid g3"><label>Hook<input id="perfHook" type="text" placeholder="金句型"></label>
+    <label>長度<input id="perfLen" type="text" placeholder="60s"></label>
+    <label>觀看<input id="perfViews" type="number" min="0"></label>
+    <label>完成率%<input id="perfComp" type="number" min="0" max="100"></label></div>
+    <div class="chips" style="margin-top:8px"><button id="perfAddBtn">記錄</button>
+    <button id="perfAdviceBtn">學習建議</button></div><div id="perfOut"></div></div>
+  </div>
+ </section>
+ <section class="card" id="step1"><h2 data-i="step1"></h2><p class="hint" data-i="importHint"></p>
+  <div class="grid g2">
+   <label><span data-i="projectTitle"></span><input id="projTitle" type="text"></label>
+   <div><button class="btn big" id="importBtn"></button>
+   <input type="file" id="fileInput" accept="video/*,audio/*,image/*,.srt,.vtt,.ass,.ssa,.mkv,.avi,.mov" multiple hidden>
+   <button class="big" id="demoBtn" style="margin-top:10px"></button></div>
+  </div>
+  <h3 data-i2="multiImport"></h3><p class="hint" data-i2="multiHint"></p>
+  <div id="dropZone" style="border:2px dashed var(--line);border-radius:16px;padding:22px;text-align:center;margin:10px 0">
+   <strong data-i2="dropHere"></strong><p class="hint">MP4/WebM/MOV · MP3/WAV · JPG/PNG · SRT/VTT/ASS</p></div>
+  <p class="hint" id="importStatus" role="status"></p>
+  <div class="grid g3" style="margin:12px 0">
+   <button class="big btn" id="useMergeBtn" data-i2="mergeOne"></button>
+   <button class="big" id="useEpisodesBtn" data-i2="eachEp"></button>
+   <button class="big" id="useCrossBtn" data-i2="crossPick"></button>
+  </div>
+  <h3 data-i="mediaLib"></h3>
+  <label><span data-i2="sortBy"></span><select id="mediaSort">
+   <option value="manual">手動（拖動）</option><option value="name">檔名</option>
+   <option value="duration">時長</option><option value="size">大小</option></select></label>
+  <p class="hint" id="mediaTotals"></p><div id="dupOut"></div>
+  <div id="mediaList" class="chips"></div>
+ </section>
+
+ <section class="card" id="step2"><h2 data-i="step2"></h2>
+  <label><span data-i="requirement"></span><textarea id="reqText"></textarea></label>
+  <div class="grid g3" style="margin-top:12px">
+   <label><span data-i="targetSec"></span><input id="targetSec" type="number" min="5" max="3600" value="60"></label>
+   <label><span data-i="purpose"></span><select id="purposeSel"></select></label>
+   <label><span data-i="platform"></span><select id="platformSel"></select></label>
+   <label><span data-i="format"></span><select id="formatSel"><option>9:16</option><option>16:9</option><option>1:1</option><option>4:5</option><option>4:3</option><option>21:9</option></select></label>
+   <label><span data-i="quality"></span><select id="qualitySel"><option>720p</option><option selected>1080p</option><option>4K</option></select></label>
+   <label><span data-i="keepKw"></span><input id="keepKw" type="text"></label>
+   <label><span data-i="avoidKw"></span><input id="avoidKw" type="text"></label>
+  </div>
+  <h3 data-i="style"></h3><div id="styleChips" class="chips"></div>
+  <details style="margin-top:14px"><summary data-i="transcript"></summary>
+   <p class="hint" data-i="transcriptHint"></p>
+   <textarea id="transcriptText" aria-label="transcript"></textarea>
+   <div class="chips" style="margin-top:10px">
+    <button id="importSubBtn"></button><input type="file" id="subFile" accept=".srt,.vtt,.ass,.ssa,.txt" hidden>
+    <button id="genSubBtn"></button><button id="speechBtn"></button>
+   </div><p class="hint" id="asrNote"></p>
+  </details>
+  <div style="border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:16px">
+   <h3 data-i2="duration"></h3>
+   <div class="chips" id="durPresets"></div>
+   <div class="grid g3" style="margin-top:12px">
+    <label><span data-i2="duration"></span> (5–600s)<input type="range" id="durSlider" min="5" max="600" step="5" value="60"></label>
+    <label>秒 / 分:秒<input id="durInput" type="text" value="60"></label>
+    <label><span data-i2="segments"></span><select id="segMode"><option value="auto"></option><option value="custom">指定段數</option></select></label>
+    <label><span data-i2="segments"></span> (1–50)<input id="segCount" type="number" min="1" max="50" value="5"></label>
+    <label><span data-i2="minSeg"></span><input id="minSeg" type="number" min="1" max="60" value="3"></label>
+    <label><span data-i2="maxSeg"></span><input id="maxSeg" type="number" min="3" max="300" value="30"></label>
+    <label><span data-i2="tolerance"></span><select id="tolSel"><option value="2s">±2 秒</option><option value="pct5">±5%</option><option value="strict">嚴格</option></select></label>
+   </div>
+   <p><strong id="avgLabel"></strong></p>
+   <button class="btn" id="allocateBtn"></button>
+   <div id="allocOut" style="margin-top:10px"></div>
+  </div>
+  <button class="btn2 big" id="aiPickBtn" style="margin-top:16px"></button>
+  <h3 data-i="highlights"></h3><div id="hlList"><p class="hint" data-i="noHighlights"></p></div>
+  <div class="chips"><button class="btn" id="applyAllBtn"></button><button id="applySelBtn"></button></div>
+ </section>
+
+ <section class="card" id="step3"><h2 data-i="step3"></h2>
+  <div id="stageWrap">
+   <canvas id="stage" width="540" height="960" aria-label="preview"></canvas>
+   <div class="transport">
+    <button class="btn" id="playBtn"></button>
+    <input type="range" id="seek" min="0" max="1000" value="0" style="width:min(420px,70vw)" aria-label="seek">
+    <span id="timeLabel">0:00 / 0:00</span>
+    <label><input type="checkbox" id="safeArea"> <span data-i="safeArea"></span></label>
+   </div>
+  </div>
+  <div class="grid g2" style="margin-top:14px">
+   <div><button class="btn big" id="exportVideoBtn"></button><p class="hint" data-i="exportNote"></p>
+    <div class="progress" id="renderProg" hidden><i></i></div><p id="exportStatus" role="status"></p></div>
+   <div class="chips" style="align-content:start">
+    <button id="exportCoverBtn"></button><button id="exportEdlBtn"></button><button id="exportPackBtn"></button>
+    <button id="exportProjBtn"></button><button id="importProjBtn"></button>
+    <input type="file" id="projFile" accept=".json" hidden>
+   </div>
+  </div>
+  <p class="hint" data-i="saveNote"></p>
+ </section>
+
+ <section class="card advOnly" id="timelineCard"><h2 data-i="timeline"></h2>
+  <div class="chips"><button id="undoBtn"></button><button id="redoBtn"></button><button id="splitBtn"></button>
+   <button id="dupBtn"></button><button id="delBtn"></button><button id="moveLBtn"></button><button id="moveRBtn"></button></div>
+  <div id="tracks"></div>
+  <div id="clipEditor" class="grid g3"></div>
+  <div class="grid g3" style="margin-top:14px">
+   <label><span data-i="brightness"></span><input type="range" id="fBright" min="0.5" max="1.5" step="0.01"></label>
+   <label><span data-i="contrast"></span><input type="range" id="fContrast" min="0.5" max="1.5" step="0.01"></label>
+   <label><span data-i="saturate"></span><input type="range" id="fSat" min="0" max="2" step="0.01"></label>
+   <label><span data-i="transition"></span><select id="transSel"><option value="none">—</option><option value="fade">fade</option><option value="slide">slide</option><option value="zoom">zoom</option></select></label>
+   <label><span data-i="fitMode"></span><select id="fitSel"><option value="cover"></option><option value="blur"></option></select></label>
+   <label><span data-i="titleCard"></span><input id="titleCard" type="text"></label>
+   <label><span data-i="endCard"></span><input id="endCard" type="text"></label>
+   <label><span data-i="watermark"></span><input id="watermark" type="text"></label>
+   <label><span data-i="music"></span><input type="file" id="musicFile" accept="audio/*"></label>
+   <label><span data-i="volume"></span><input type="range" id="musicVol" min="0" max="1" step="0.01" value="0.35"></label>
+   <label><input type="checkbox" id="duckChk" checked> <span data-i="ducking"></span></label>
+  </div>
+ </section>
+
+ <section class="card advOnly" id="subCard"><h2 data-i="subtitles"></h2>
+  <div class="chips"><button class="btn" id="addSubTrackBtn"></button></div>
+  <div id="subTracks"></div>
+ </section>
+
+ <section class="card" id="insertCard"><h2 data-i="insertGen"></h2>
+  <label><span data-i="insertPrompt"></span><textarea id="insertPrompt"></textarea></label>
+  <div class="grid g3" style="margin-top:10px">
+   <label><span data-i="targetSec"></span><input id="insertDur" type="number" min="2" max="30" value="4"></label>
+   <label><span data-i="insertAt"></span><select id="insertAt"><option value="end"></option><option value="after"></option></select></label>
+  </div>
+  <div class="chips" style="margin-top:12px"><button class="btn" id="genCardBtn"></button><button id="genPromptBtn"></button></div>
+  <textarea id="promptOut" readonly aria-label="prompt output" style="margin-top:10px"></textarea>
+ </section>
+
+ <section class="card advOnly" id="toolsCard"><h2 data-i2="tools"></h2>
+  <div class="grid g2">
+   <div><h3 data-i2="multiVer"></h3>
+    <label>條數<select id="mvCount"><option>3</option><option selected>5</option><option>10</option></select></label>
+    <button id="mvBtn" style="margin-top:8px"></button><div id="mvOut"></div></div>
+   <div><h3 data-i2="scene"></h3><div id="sceneChips" class="chips"></div><p class="hint" id="sceneHint"></p>
+    <h3 data-i2="health"></h3><button id="healthBtn"></button><div id="healthOut"></div></div>
+   <div><h3 data-i2="cleanup"></h3><button id="cleanupBtn"></button><div id="cleanupOut"></div>
+    <button id="cleanupApplyBtn"></button></div>
+   <div><h3 data-i2="readability"></h3><button id="readBtn2"></button><div id="readOut"></div>
+    <button id="readFixBtn">一鍵修正建議</button></div>
+   <div><h3 data-i2="glossary"></h3>
+    <textarea id="glossaryText" placeholder="錯字=正確詞（每行一對）例：耶穌基都=耶穌基督"></textarea>
+    <button id="glossaryBtn" style="margin-top:8px"></button><div id="glossaryOut"></div></div>
+   <div><h3 data-i2="brandKit"></h3>
+    <div class="chips"><button id="brandSaveBtn">儲存目前為套件</button><button id="brandApplyBtn"></button>
+    <button id="brandChurchBtn">教會範本（無廣告）</button></div><div id="brandOut"></div>
+    <h3 data-i2="privacy"></h3>
+    <div class="grid g3"><label>X%<input id="maskX" type="number" value="35"></label>
+    <label>Y%<input id="maskY" type="number" value="20"></label>
+    <label>闊%<input id="maskW" type="number" value="30"></label>
+    <label>高%<input id="maskH" type="number" value="25"></label></div>
+    <button id="maskAddBtn" style="margin-top:8px">加遮蔽框（目前時間）</button>
+    <div id="maskOut"></div></div>
+   <div><h3 data-i2="snapshots"></h3>
+    <div class="chips"><button id="snapBtn">保存版本</button><button id="snapExportBtn">匯出批註/審批包</button></div>
+    <div id="snapOut"></div>
+    <h3 data-i2="previewQ"></h3>
+    <select id="previewQSel"><option value="720p">720p</option><option value="480p">低清 480p（快）</option></select>
+    <h3 data-i2="renderQueue"></h3><div class="chips"><button id="queueAddBtn">加入渲染佇列</button>
+    <button id="queueRunBtn">執行佇列</button></div><div id="queueOut"></div></div>
+   <div><h3 data-i2="threeLen"></h3><button id="threeBtn"></button><div id="threeOut"></div>
+    <h3 data-i2="rhythm"></h3><button id="rhythmBtn"></button><div id="rhythmOut"></div></div>
+   <div><h3 data-i2="audience"></h3>
+    <select id="audSel"><option value="teen">青少年</option><option value="parent">家長</option>
+    <option value="elder">長者</option><option value="church">教會會友</option><option value="sen">SEN</option></select>
+    <button id="audBtn"></button><div id="audOut"></div>
+    <h3 data-i2="estimate"></h3><button id="estBtn"></button><div id="estOut"></div></div>
+   <div><h3 data-i2="broll"></h3><button id="brollBtn"></button><div id="brollOut"></div></div>
+   <div><h3 data-i2="repurpose"></h3><button id="repurposeBtn"></button><div id="repurposeOut"></div>
+    <h3 data-i2="handover"></h3><div class="chips"><button id="handoverCsvBtn">CSV 剪輯清單</button>
+    <button id="handoverJsonBtn">JSON 項目包</button></div>
+    <p class="hint">Premiere/Final Cut/DaVinci 接手用 EDL/CSV/JSON；FCPXML/Premiere XML 子集喺 v1.2 卡。</p></div>
+   <div><h3 data-i2="interactive"></h3>
+    <input id="interactiveText" type="text" placeholder="片尾問題／連結文字">
+    <button id="interactiveBtn" style="margin-top:8px">生成互動卡插入</button>
+    <p class="hint">QR 連結卡已可本機生成（v1.2 卡），唔上傳。</p>
+    <h3 data-i2="langLearn"></h3><button id="vocabBtn">匯出詞彙卡</button><div id="vocabOut"></div></div>
+   <div><h3 data-i2="licence"></h3>
+    <textarea id="licenceText" placeholder="素材／音樂／字體 — 來源 — 授權備註（每行一項）"></textarea>
+    <button id="licenceBtn" style="margin-top:8px">檢查未填授權</button><div id="licenceOut"></div>
+    <p class="hint">免版稅音樂請自行到授權來源下載並記錄；工具唔內置未授權音樂。桌面版降噪/loudnorm 真做，WebApp 如實標示設定。</p></div>
+  </div>
+ </section>
+ <section class="card advOnly hideChild" id="agentCard"><h2 data-i="agents"></h2><p class="hint" data-i="agentsHint"></p>
+  <div id="agentGuide" class="hint"></div>
+  <div id="agentList"></div>
+  <button id="addAgentBtn"></button>
+ </section>
+
+ <section class="card" id="accessCard"><h2 data-i="persona"></h2>
+  <div class="grid g3">
+   <label><span data-i="persona"></span><select id="personaSel">
+    <option value="adult"></option><option value="child"></option><option value="teen"></option><option value="elder"></option><option value="sen"></option></select></label>
+   <label><input type="checkbox" id="hcChk"> <span data-i="highContrast"></span></label>
+   <label><input type="checkbox" id="rmChk"> <span data-i="reduceMotion"></span></label>
+   <label><input type="checkbox" id="focusChk"> <span data-i="focusMode"></span></label>
+   <label><input type="checkbox" id="churchChk"> <span data-i="churchMode"></span></label>
+  </div>
+ </section>
+<section class="card" id="v12bCard">
+<h2 data-i18n="manuscript">稿件參考剪輯</h2>
+<button class="bigbtn" id="scriptRescueBtn" data-i18n="scriptRescue">我有 script，但講到亂晒</button>
+<p class="hint">貼上稿件／匯入 TXT·MD·DOCX／語音講大意。稿件可標 # 段落、講者：、經文引用。冇逐字稿時間碼時要先辨識或匯入字幕先可自動對齊，唔假裝。</p>
+<div class="row"><select id="msTemplate" aria-label="稿件範本"><option value="">稿件範本（講道/教學/劇本）…</option></select>
+<label class="btn">匯入稿件<input type="file" id="msFile" accept=".txt,.md,.docx" hidden></label>
+<button id="msVoice">🎙 語音講稿件大意</button></div>
+<textarea id="msText" rows="6" placeholder="# 引言&#10;大家好，今日我哋一齊睇…&#10;# 第一點&#10;牧師：呢段經文講緊…（約翰福音 3:16）" style="width:100%"></textarea>
+<div class="row" role="group" aria-label="稿件模式">
+<button class="bigbtn" data-msmode="follow" data-i18n="msFollow">跟稿剪（只留稿有內容）</button>
+<button class="bigbtn" data-msmode="reorder" data-i18n="msReorder">跟稿排次序</button>
+<button class="bigbtn" data-msmode="reference" data-i18n="msReference">稿做參考（精華優先重點段）</button></div>
+<div class="row"><button id="msAlign">對齊檢視（左稿右片）</button><button id="msToSubs">稿做字幕底稿</button></div>
+<div id="msResult" aria-live="polite"></div>
+<hr>
+<h3 data-i18n="v12bTitle">市面參考加強</h3>
+<h4 data-i18n="transcriptEdit">逐字稿剪輯（刪句同步刪畫面）</h4>
+<div id="txList"></div><div class="row"><button id="txPreview">預覽刪除影響</button><button id="txApply">套用刪除</button><button id="txUndo">還原</button></div>
+<h4 data-i18n="virality">吸引力分數拆解（估計，唔保證爆紅）</h4>
+<label><input type="checkbox" id="clarityMode"> 教會/教學：改用清晰度分數</label>
+<button id="virBtn">計分（用第一段精華）</button><div id="virResult"></div>
+<h4 data-i18n="recipes">我的配方</h4>
+<div class="row"><input id="recipeName" placeholder="配方名（例：講道精華）"><button id="recipeSave">存配方</button>
+<select id="recipeList" aria-label="配方清單"></select><button id="recipeApply">一鍵套用</button>
+<button id="recipeExport">匯出配方</button><label class="btn">匯入配方<input type="file" id="recipeFile" accept=".json" hidden></label></div>
+<h4 data-i18n="autoZoom">自動縮放</h4>
+<label><input type="checkbox" id="autoZoomOn" checked> 重點句輕微推近（SEN/減少動畫自動關）</label><button id="zoomPlanBtn">睇縮放計劃</button><span id="zoomResult"></span>
+<h4 data-i18n="teleprompter">提詞器錄影</h4>
+<textarea id="tpText" rows="3" placeholder="提詞稿（每行一句）" style="width:100%"></textarea>
+<div class="row"><label>速度 <input type="range" id="tpSpeed" min="60" max="240" value="140"></label>
+<button id="tpStart">開始提詞</button><button id="tpRecord">錄影（要相機權限）</button><button id="tpStop" disabled>停止</button></div>
+<div id="tpDisplay" style="font-size:2em;line-height:1.5;min-height:3em" aria-live="polite"></div>
+<video id="tpVideo" playsinline muted style="max-width:100%"></video>
+<h4 data-i18n="subTemplates">字幕動態模板</h4>
+<div class="row" id="subTplRow"></div>
+<h4 data-i18n="badTakes">壞鏡頭偵測清單</h4>
+<button id="badBtn">檢查（停頓/重複/音量爆；全黑要畫面數據先標）</button><div id="badResult"></div>
+</section>
+</main>
+<script src="core.js"></script><script src="i18n.js"></script>
+<script>
+'use strict';
+const C = window.EssenceCore, I18N = window.EssenceI18n.T;
+const $ = id => document.getElementById(id);
+let lang = localStorage.getItem('ec-lang') || 'zh-Hant';
+let mode = localStorage.getItem('ec-mode') || 'general';
+const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
+const media = new Map();
+let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
+let undoStack = [], redoStack = [], musicEl = null;
+function defaultProject(){ return { version:'1.2.0', title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+ purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
+ clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true},
+ subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
+ titleCard:'', endCard:'', watermark:'', transcript:'', church:false }; }
+let P = defaultProject();
+try { const saved = JSON.parse(localStorage.getItem('ec-project') || 'null'); if (saved && saved.clips) P = Object.assign(defaultProject(), saved); } catch(e){}
+let agents = [];
+try { agents = JSON.parse(sessionStorage.getItem('ec-agents') || localStorage.getItem('ec-agents') || '[]'); } catch(e){}
+function snapshot(){ undoStack.push(JSON.stringify(C.sanitizeProject(P))); if (undoStack.length>60) undoStack.shift(); redoStack=[]; }
+function save(){ try{ localStorage.setItem('ec-project', JSON.stringify(C.sanitizeProject(P))); }catch(e){} }
+function commit(){ save(); renderAll(); }
+function styleObj(){ return C.STYLES.find(s=>s.id===P.styleId) || C.STYLES[0]; }
+function download(name, blob){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); }
+function downloadText(name, text, type){ download(name, new Blob([text],{type:type||'text/plain;charset=utf-8'})); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* ---------- i18n / mode / persona ---------- */
+function applyI18n(){
+ document.documentElement.lang = lang;
+ document.querySelectorAll('[data-i]').forEach(el=>{ el.textContent = t(el.dataset.i); });
+ $('mGeneral').textContent=t('general'); $('mAdvanced').textContent=t('advanced');
+ $('importBtn').textContent='＋ '+t('importMedia'); $('demoBtn').textContent=t('demo');
+ $('aiPickBtn').textContent='✨ '+t('aiPick'); $('applyAllBtn').textContent=t('applyAll'); $('applySelBtn').textContent=t('applySel');
+ $('playBtn').textContent=playing?t('pause'):t('play'); $('exportVideoBtn').textContent='⬇ '+t('exportVideo');
+ $('exportCoverBtn').textContent=t('exportCover'); $('exportEdlBtn').textContent=t('exportEdl'); $('exportPackBtn').textContent=t('exportPack');
+ $('exportProjBtn').textContent=t('exportProject'); $('importProjBtn').textContent=t('importProject');
+ $('importSubBtn').textContent=t('importSub'); $('genSubBtn').textContent=t('genSubFromTranscript'); $('speechBtn').textContent=t('speechRec');
+ $('undoBtn').textContent=t('undo'); $('redoBtn').textContent=t('redo'); $('splitBtn').textContent=t('split');
+ $('dupBtn').textContent=t('duplicate'); $('delBtn').textContent=t('del'); $('moveLBtn').textContent=t('moveL'); $('moveRBtn').textContent=t('moveR');
+ $('addSubTrackBtn').textContent='＋ '+t('addSubTrack'); $('genCardBtn').textContent=t('genCard'); $('genPromptBtn').textContent=t('genPromptCopy');
+ $('addAgentBtn').textContent='＋ '+t('addAgent'); $('adClose').textContent=t('close');
+ $('fitSel').options[0].textContent=t('fitCover'); $('fitSel').options[1].textContent=t('fitBlur');
+ $('insertAt').options[0].textContent=t('endOfTimeline'); $('insertAt').options[1].textContent=t('afterSelected');
+ const ps=$('personaSel'); ['adult','child','teen','elder','sen'].forEach((v,i)=>ps.options[i].textContent=t(v));
+ $('purposeSel').innerHTML=Object.keys(t('purposes')).map(k=>'<option value="'+k+'">'+esc(t('purposes')[k])+'</option>').join('');
+ $('platformSel').innerHTML=C.PLATFORMS.map(p=>'<option value="'+p.id+'">'+esc(t('platforms')[p.id]||p.id)+' · '+p.ratio+'</option>').join('');
+ $('styleChips').innerHTML=C.STYLES.map(s=>'<button class="chip'+(s.id===P.styleId?' on':'')+'" data-style="'+s.id+'">'+esc(t('styles')[s.id])+'</button>').join('');
+ document.querySelectorAll('[data-style]').forEach(b=>b.onclick=()=>{ snapshot(); P.styleId=b.dataset.style; const s=styleObj();
+   P.filter=Object.assign({},s.filter); P.transition=s.transition;
+   P.subTracks.forEach(tr=>tr.style=Object.assign({},tr.style,s.sub));
+   if(s.id==='church'){ P.church=true; $('churchChk').checked=true; } commit(); });
+ $('agentGuide').innerHTML = '1) '+esc(t('localFirst'))+': Ollama / LM Studio / Jan / GPT4All / llama.cpp (http://localhost:11434/v1 等)<br>2) '+esc(t('freeFirst'))+': Groq / OpenRouter free / Cohere trial<br>3) '+esc(t('paidOptional'))+': OpenAI-compatible / Anthropic / Google';
+ syncForm(); updateAd();
+}
+function syncForm(){
+ $('projTitle').value=P.title||''; $('reqText').value=P.requirement||''; $('targetSec').value=P.targetSec||60;
+ $('keepKw').value=P.keep||''; $('avoidKw').value=P.avoid||''; $('purposeSel').value=P.purpose; $('platformSel').value=P.platform;
+ $('formatSel').value=P.format; $('qualitySel').value=P.quality; $('transcriptText').value=P.transcript||'';
+ $('fBright').value=P.filter.brightness; $('fContrast').value=P.filter.contrast; $('fSat').value=P.filter.saturate;
+ $('transSel').value=P.transition; $('fitSel').value=P.fit; $('titleCard').value=P.titleCard||'';
+ $('endCard').value=P.endCard||''; $('watermark').value=P.watermark||''; $('musicVol').value=P.music.volume;
+ $('duckChk').checked=!!P.music.duck; $('churchChk').checked=!!P.church; $('langSel').value=lang;
+ document.body.className = mode + (document.body.classList.contains('elder')?' elder':'') + (document.body.classList.contains('sen')?' sen':'')
+   + (document.body.classList.contains('child')?' child':'') + (document.body.classList.contains('hc')?' hc':'') + (document.body.classList.contains('rm')?' rm':'');
+ $('mGeneral').classList.toggle('on',mode==='general'); $('mAdvanced').classList.toggle('on',mode==='advanced');
+ sizeStage();
+}
+function updateAd(){
+ const persona=$('personaSel').value;
+ const hide = P.church || $('adOff').checked || ['child','elder','sen'].includes(persona) || $('focusChk').checked;
+ $('adSlot').style.display = hide ? 'none' : '';
+}
+function sizeStage(){ const d=C.formatDims(P.format,'720p'); const cv=$('stage'); cv.width=d.w; cv.height=d.h; drawFrame(playhead); }
+
+/* ---------- media ---------- */
+function addMediaFile(file){
+ const id=C.uid('media'); const url=URL.createObjectURL(file);
+ const type=file.type.startsWith('video')?'video':file.type.startsWith('audio')?'audio':'image';
+ const m={id,name:file.name,url,type,dur:0,el:null}; media.set(id,m);
+ const done=dur=>{ m.dur=dur||10; snapshot();
+   P.clips.push({id:C.uid('clip'),mediaId:id,name:file.name,kind:type,in:0,out:m.dur,srcDur:m.dur,speed:1,volume:1,muted:false,fadeIn:0,fadeOut:0});
+   commit(); };
+ if(type==='image'){ const img=new Image(); img.onload=()=>{m.el=img;done(4);}; img.src=url; }
+ else { const el=document.createElement(type); el.src=url; el.preload='auto'; el.playsInline=true; m.el=el;
+   el.onloadedmetadata=()=>done(isFinite(el.duration)?el.duration:10); el.onerror=()=>done(10); }
+}
+function demoProject(){
+ snapshot(); P=defaultProject(); P.title=lang==='en'?'Demo sermon highlight':'示範講道精華';
+ P.titleCard=P.title; P.endCard=lang==='en'?'Thanks for watching':'多謝收看'; P.watermark='EssenceCut';
+ const lines=[['歡迎大家，今日我哋一齊睇一個好重要嘅主題。',6],['記住，信心唔係感覺，係一步一步行出嚟。',7],
+  ['原來恩典一直喺我哋身邊，只係我哋未留意。',7],['所以唔好放棄，盼望會帶我哋行落去。',6],['最後送大家一句金句：「喜樂的心乃是良藥。」',7]];
+ let t0=0; const cues=lines.map(([text,d])=>{ const c={id:C.uid('cue'),start:t0,end:t0+d,text}; t0+=d; return c; });
+ P.clips=lines.map(([text,d],i)=>({id:C.uid('clip'),mediaId:'',name:'示範片段 '+(i+1),kind:'card',text,in:0,out:d,srcDur:d,speed:1,volume:1,muted:false,fadeIn:0.3,fadeOut:0.3,hue:i*45}));
+ P.transcript=lines.map(l=>l[0]).join('\n');
+ const s=styleObj();
+ P.subTracks=[{id:C.uid('track'),lang:'zh-Hant',visible:true,karaoke:true,style:Object.assign({},s.sub),cues},
+   {id:C.uid('track'),lang:'en',visible:true,karaoke:false,style:Object.assign({},s.sub,{size:34,position:'top',color:'#ffe9a8'}),
+    cues:cues.map((c,i)=>({id:C.uid('cue'),start:c.start,end:c.end,text:['Welcome — an important topic today.','Remember: faith is walked out step by step.','Grace has been beside us all along.','So do not give up; hope carries us on.','A verse to take home: a cheerful heart is good medicine.'][i]}))}];
+ playhead=0; commit();
+}
+
+/* ---------- AI highlights ---------- */
+function currentCuesForScoring(){
+ // Prefer first subtitle track; else transcript; else none (uniform sampling, honestly labelled)
+ if(P.subTracks.length && P.subTracks[0].cues.length) return P.subTracks[0].cues;
+ const total=C.timelineDur(P.clips);
+ if(P.transcript.trim()) return C.transcriptToCues(P.transcript,total);
+ return [];
+}
+async function aiPick(){
+ readForm(); $('aiPickBtn').textContent=t('aiPicking');
+ const cues=currentCuesForScoring(); const total=C.timelineDur(P.clips)|| (cues.length?cues[cues.length-1].end:0);
+ const opts={targetSec:+P.targetSec||60,totalDur:total,keep:P.keep.split(/[,，]/).map(s=>s.trim()).filter(Boolean),
+   avoid:P.avoid.split(/[,，]/).map(s=>s.trim()).filter(Boolean)};
+ let usedAI=false;
+ const agent=agents.find(a=>a.baseUrl&&a.model);
+ if(agent && cues.length){
+   try{ const r=await callAgent(agent,'You pick highlight windows from timed cues. Reply ONLY JSON array [{"start":0,"end":10,"score":90,"reasons":["..."],"text":"..."}]. Target total seconds: '+opts.targetSec+'. Requirement: '+P.requirement+' Keep: '+P.keep+' Avoid: '+P.avoid+'\nCues:\n'+cues.map(c=>'['+c.start.toFixed(1)+'-'+c.end.toFixed(1)+'] '+c.text).join('\n'));
+     const arr=JSON.parse(r.replace(/```json|```/g,'').trim());
+     if(Array.isArray(arr)&&arr.length){ highlights=arr.map(h=>({id:C.uid('hl'),start:+h.start,end:+h.end,score:C.clamp(+h.score||70,1,99),reasons:h.reasons||['AI'],text:h.text||'',checked:true})); usedAI=true; }
+   }catch(e){ /* honest fallback to local engine */ }
+ }
+ if(!usedAI) highlights=C.pickHighlights(cues,opts).map(h=>Object.assign(h,{checked:true}));
+ $('aiPickBtn').textContent='✨ '+t('aiPick')+(usedAI?' (AI)':'');
+ renderHighlights();
+}
+function renderHighlights(){
+ $('hlList').innerHTML = highlights.length ? highlights.map((h,i)=>
+  '<div class="hl"><input type="checkbox" data-hl="'+i+'" '+(h.checked?'checked':'')+' aria-label="highlight '+(i+1)+'">'+
+  '<span class="badge">'+h.score+'</span><div><strong>'+C.fmtTime(h.start)+' – '+C.fmtTime(h.end)+'</strong> ('+Math.round(h.end-h.start)+'s)<br>'+
+  esc(h.text||'')+'<br><span class="hint">'+esc((h.reasons||[]).join('；'))+'</span></div></div>').join('')
+  : '<p class="hint">'+esc(t('noHighlights'))+'</p>';
+ document.querySelectorAll('[data-hl]').forEach(cb=>cb.onchange=()=>highlights[+cb.dataset.hl].checked=cb.checked);
+}
+function applyHighlights(onlyChecked){
+ const sel=highlights.filter(h=>!onlyChecked||h.checked); if(!sel.length||!P.clips.length) return;
+ snapshot();
+ // Map highlight windows (source-timeline seconds of current timeline) onto existing clips by overlap.
+ const spans=[]; let acc=0;
+ for(const c of P.clips){ const d=C.clipDur(c); spans.push({c,start:acc,end:acc+d}); acc+=d; }
+ const out=[];
+ for(const h of sel){ for(const s of spans){ const a=Math.max(h.start,s.start), b=Math.min(h.end,s.end); if(b-a<0.3) continue;
+   const srcIn=s.c.in+(a-s.start)*(s.c.speed||1), srcOut=s.c.in+(b-s.start)*(s.c.speed||1);
+   out.push(Object.assign({},s.c,{id:C.uid('clip'),in:+srcIn.toFixed(2),out:+srcOut.toFixed(2)})); } }
+ if(out.length){ P.clips=out; playhead=0; }
+ // Retain subtitle cues inside selected windows, re-timed onto the new timeline
+ let offset=0; const maps=sel.map(h=>{ const m={from:h.start,to:h.end,offset}; offset+=h.end-h.start; return m; });
+ P.subTracks.forEach(tr=>{ const nc=[];
+   for(const cue of tr.cues){ for(const m of maps){ if(cue.end>m.from&&cue.start<m.to){
+     nc.push(Object.assign({},cue,{id:C.uid('cue'),start:+(Math.max(cue.start,m.from)-m.from+m.offset).toFixed(2),end:+(Math.min(cue.end,m.to)-m.from+m.offset).toFixed(2)})); } } }
+   if(nc.length) tr.cues=nc.sort((a,b)=>a.start-b.start); });
+ commit();
+}
+
+/* ---------- timeline / editors ---------- */
+function clipAt(time){ let acc=0; for(const c of P.clips){ const d=C.clipDur(c); if(time<acc+d) return {clip:c,start:acc,local:time-acc}; acc+=d; }
+ return P.clips.length?{clip:P.clips[P.clips.length-1],start:acc-C.clipDur(P.clips[P.clips.length-1]),local:C.clipDur(P.clips[P.clips.length-1])}:null; }
+function renderTracks(){
+ const total=Math.max(1,C.timelineDur(P.clips));
+ const lane=(clips,cls)=>'<div class="lane">'+(clips.length?clips.map(c=>
+   '<button class="clip '+cls+(c.id===selectedClip?' sel':'')+'" draggable="true" data-clip="'+c.id+'" style="width:'+Math.max(92,Math.min(320,C.clipDur(c)/total*900))+'px">'+
+   esc(c.name||c.text||'clip')+'<small>'+C.fmtTime(c.in)+'–'+C.fmtTime(c.out)+' · '+(c.speed||1)+'×</small></button>').join(''):'<span class="hint">—</span>')+'</div>';
+ const subLane='<div class="lane">'+(P.subTracks.length?P.subTracks.map(tr=>
+   '<button class="clip subclip" data-subtrack="'+tr.id+'">'+esc(tr.lang)+(tr.pending?' · 待翻譯':'')+'<small>'+tr.cues.length+' cues · '+(tr.visible?'ON':'OFF')+'</small></button>').join(''):'<span class="hint">—</span>')+'</div>';
+ $('tracks').innerHTML =
+  '<div class="track"><h3>'+esc(t('trackMain'))+'</h3>'+lane(P.clips,'')+'</div>'+
+  '<div class="track"><h3>'+esc(t('trackOverlay'))+'</h3>'+lane(P.overlay,'cardclip')+'</div>'+
+  '<div class="track"><h3>'+esc(t('subtitles'))+'</h3>'+subLane+'</div>'+
+  '<div class="track"><h3>'+esc(t('trackText'))+'</h3>'+lane(P.texts,'subclip')+'</div>'+
+  '<div class="track"><h3>'+esc(t('trackMusic'))+'</h3><div class="lane">'+(P.music.name?'<span class="clip musicclip">'+esc(P.music.name)+'<small>vol '+P.music.volume+(P.music.duck?' · ducking':'')+'</small></span>':'<span class="hint">—</span>')+'</div></div>';
+ document.querySelectorAll('[data-clip]').forEach(el=>{
+   el.onclick=()=>{ selectedClip=el.dataset.clip; renderTracks(); renderClipEditor(); };
+   el.ondragstart=e=>e.dataTransfer.setData('text/plain',el.dataset.clip);
+   el.ondragover=e=>e.preventDefault();
+   el.ondrop=e=>{ e.preventDefault(); const from=e.dataTransfer.getData('text/plain'); if(!from||from===el.dataset.clip) return;
+     snapshot(); const i=P.clips.findIndex(c=>c.id===from), j=P.clips.findIndex(c=>c.id===el.dataset.clip);
+     if(i<0||j<0) return; const [mv]=P.clips.splice(i,1); P.clips.splice(j,0,mv); commit(); };
+ });
+ renderClipEditor();
+}
+function selClip(){ return P.clips.find(c=>c.id===selectedClip)||P.overlay.find(c=>c.id===selectedClip); }
+function renderClipEditor(){
+ const c=selClip(); const box=$('clipEditor');
+ if(!c){ box.innerHTML='<p class="hint">'+esc(t('noMedia'))+'</p>'; return; }
+ const num=(k,label,step)=>'<label><span>'+esc(label)+'</span><input type="number" step="'+(step||0.1)+'" data-ce="'+k+'" value="'+(c[k]!=null?c[k]:'')+'"></label>';
+ box.innerHTML = num('in',t('inPoint'))+num('out',t('outPoint'))+num('speed',t('speed'),0.25)+num('volume',t('volume'),0.05)
+  +num('fadeIn',t('fadeIn'))+num('fadeOut',t('fadeOut'))
+  +'<label><input type="checkbox" data-ce="muted" '+(c.muted?'checked':'')+'> <span>'+esc(t('mute'))+'</span></label>'
+  +'<label><span>'+esc(t('cueText'))+'</span><input type="text" data-ce="text" value="'+esc(c.text||'')+'"></label>';
+ box.querySelectorAll('[data-ce]').forEach(inp=>inp.onchange=()=>{ snapshot(); const k=inp.dataset.ce;
+   if(k==='muted') c.muted=inp.checked; else if(k==='text') c.text=inp.value; else c[k]=+inp.value;
+   const fixed=C.trimClip(c,{}); Object.assign(c,fixed); commit(); });
+}
+function renderMedia(){
+ $('mediaList').innerHTML = media.size ? [...media.values()].map(m=>'<span class="chip">'+esc(m.name)+' · '+C.fmtTime(m.dur)+'</span>').join('')
+   : '<span class="hint">'+esc(t('noMedia'))+'</span>';
+}
+function renderSubTracks(){
+ $('subTracks').innerHTML = P.subTracks.map((tr,ti)=>
+  '<details '+(ti===0?'open':'')+' style="margin:10px 0"><summary>'+esc(tr.lang)+' · '+tr.cues.length+' cues'+(tr.pending?' · 待翻譯 / to translate':'')+'</summary>'+
+  '<div class="grid g3" style="margin:10px 0">'+
+   '<label><span>'+esc(t('subLang'))+'</span><select data-tr="'+ti+'" data-k="lang">'+['zh-Hant','zh-Hans','yue','en','ja','ko'].map(l=>'<option '+(tr.lang===l?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
+   '<label><input type="checkbox" data-tr="'+ti+'" data-k="visible" '+(tr.visible?'checked':'')+'> <span>'+esc(t('show'))+'</span></label>'+
+   '<label><input type="checkbox" data-tr="'+ti+'" data-k="karaoke" '+(tr.karaoke?'checked':'')+'> <span>'+esc(t('karaoke'))+'</span></label>'+
+   '<label><span>'+esc(t('subSize'))+'</span><input type="number" min="18" max="96" data-tr="'+ti+'" data-k="size" value="'+tr.style.size+'"></label>'+
+   '<label><span>'+esc(t('subColor'))+'</span><input type="color" data-tr="'+ti+'" data-k="color" value="'+(tr.style.color||'#ffffff')+'"></label>'+
+   '<label><span>'+esc(t('subPos'))+'</span><select data-tr="'+ti+'" data-k="position">'+['bottom','middle','top'].map(p=>'<option value="'+p+'" '+(tr.style.position===p?'selected':'')+'>'+esc(t('pos'+p[0].toUpperCase()+p.slice(1)))+'</option>').join('')+'</select></label>'+
+  '</div><div class="chips">'+
+   '<button data-act="addcue" data-tr="'+ti+'">'+esc(t('addCue'))+'</button>'+
+   '<button data-act="srt" data-tr="'+ti+'">SRT</button><button data-act="vtt" data-tr="'+ti+'">VTT</button><button data-act="ass" data-tr="'+ti+'">ASS</button>'+
+   '<button data-act="translate" data-tr="'+ti+'">'+esc(t('translate'))+'</button>'+
+   '<button data-act="deltrack" data-tr="'+ti+'">'+esc(t('del'))+'</button></div>'+
+  '<p class="hint">'+esc(t('translateNote'))+'</p>'+
+  '<div style="overflow-x:auto"><table><tr><th>'+esc(t('cueStart'))+'</th><th>'+esc(t('cueEnd'))+'</th><th>'+esc(t('cueText'))+'</th><th></th></tr>'+
+  tr.cues.map((cue,ci)=>'<tr class="cueRow"><td><input type="number" step="0.1" data-tr="'+ti+'" data-ci="'+ci+'" data-k="start" value="'+cue.start+'"></td>'+
+   '<td><input type="number" step="0.1" data-tr="'+ti+'" data-ci="'+ci+'" data-k="end" value="'+cue.end+'"></td>'+
+   '<td><input type="text" data-tr="'+ti+'" data-ci="'+ci+'" data-k="text" value="'+esc(cue.text)+'"></td>'+
+   '<td><button data-act="splitcue" data-tr="'+ti+'" data-ci="'+ci+'">'+esc(t('splitCue'))+'</button> '+
+   '<button data-act="mergecue" data-tr="'+ti+'" data-ci="'+ci+'">'+esc(t('mergeNext'))+'</button> '+
+   '<button data-act="delcue" data-tr="'+ti+'" data-ci="'+ci+'">'+esc(t('del'))+'</button></td></tr>').join('')+
+  '</table></div></details>').join('') || '<p class="hint">—</p>';
+ $('subTracks').querySelectorAll('[data-tr][data-k]').forEach(inp=>inp.onchange=()=>{
+   const tr=P.subTracks[+inp.dataset.tr]; if(!tr) return; snapshot();
+   if(inp.dataset.ci!=null){ const cue=tr.cues[+inp.dataset.ci]; cue[inp.dataset.k]=inp.dataset.k==='text'?inp.value:+inp.value; }
+   else if(inp.dataset.k==='visible'||inp.dataset.k==='karaoke') tr[inp.dataset.k]=inp.checked;
+   else if(inp.dataset.k==='lang') tr.lang=inp.value;
+   else if(inp.dataset.k==='size') tr.style.size=+inp.value;
+   else tr.style[inp.dataset.k]=inp.value;
+   commit(); });
+ $('subTracks').querySelectorAll('[data-act]').forEach(b=>b.onclick=async()=>{
+   const tr=P.subTracks[+b.dataset.tr]; if(!tr) return; const act=b.dataset.act;
+   if(act==='srt') downloadText('subtitles-'+tr.lang+'.srt',C.cuesToSRT(tr.cues));
+   if(act==='vtt') downloadText('subtitles-'+tr.lang+'.vtt',C.cuesToVTT(tr.cues),'text/vtt');
+   if(act==='ass') downloadText('subtitles-'+tr.lang+'.ass',C.cuesToASS(tr.cues,tr.style,P.title));
+   if(act==='addcue'){ snapshot(); const last=tr.cues[tr.cues.length-1]; const s=last?last.end:0;
+     tr.cues.push({id:C.uid('cue'),start:s,end:s+2,text:''}); commit(); }
+   if(act==='deltrack'){ snapshot(); P.subTracks.splice(+b.dataset.tr,1); commit(); }
+   if(act==='delcue'){ snapshot(); tr.cues.splice(+b.dataset.ci,1); commit(); }
+   if(act==='splitcue'){ snapshot(); const cue=tr.cues[+b.dataset.ci]; tr.cues=C.splitCue(tr.cues,cue.id,(cue.start+cue.end)/2); commit(); }
+   if(act==='mergecue'){ snapshot(); tr.cues=C.mergeCues(tr.cues,tr.cues[+b.dataset.ci].id); commit(); }
+   if(act==='translate') translateTrack(tr);
+ });
+}
+async function translateTrack(tr){
+ const agent=agents.find(a=>a.baseUrl&&a.model);
+ if(!agent){ snapshot(); tr.pending=true; commit(); alert(t('translateNote')); return; }
+ try{ const r=await callAgent(agent,'Translate each line to '+tr.lang+'. Reply ONLY a JSON array of strings, same order/count:\n'+JSON.stringify(tr.cues.map(c=>c.text)));
+   const arr=JSON.parse(r.replace(/```json|```/g,'').trim());
+   if(Array.isArray(arr)&&arr.length===tr.cues.length){ snapshot(); tr.cues.forEach((c,i)=>c.text=String(arr[i])); tr.pending=false; commit(); return; }
+   throw new Error('bad reply');
+ }catch(e){ snapshot(); tr.pending=true; commit(); alert(t('failed')+': '+e.message+'\n'+t('translateNote')); }
+}
+function addSubTrack(langCode,cues){
+ const s=styleObj(); const offset=P.subTracks.length;
+ P.subTracks.push({id:C.uid('track'),lang:langCode||'zh-Hant',visible:true,karaoke:offset===0,
+   style:Object.assign({},s.sub, offset?{size:34,position:offset===1?'top':'middle',color:'#ffe9a8'}:{}),cues:cues||[]});
+}
+
+/* ---------- agents (BYOK, local/free first) ---------- */
+const PROVIDERS=[
+ {id:'ollama',label:'Ollama（本地）',base:'http://localhost:11434/v1',model:'llama3.1'},
+ {id:'lmstudio',label:'LM Studio（本地）',base:'http://localhost:1234/v1',model:'local-model'},
+ {id:'jan',label:'Jan（本地）',base:'http://localhost:1337/v1',model:'jan-nano'},
+ {id:'llamacpp',label:'llama.cpp（本地）',base:'http://localhost:8080/v1',model:'local'},
+ {id:'groq',label:'Groq（免費額度）',base:'https://api.groq.com/openai/v1',model:'llama-3.3-70b-versatile'},
+ {id:'openrouter',label:'OpenRouter free（免費）',base:'https://openrouter.ai/api/v1',model:'meta-llama/llama-3.3-70b-instruct:free'},
+ {id:'openai',label:'OpenAI-compatible（付費可選）',base:'https://api.openai.com/v1',model:'gpt-4o-mini'},
+ {id:'custom',label:'Custom / ComfyUI gateway',base:'',model:''}];
+function saveAgents(){ try{ sessionStorage.setItem('ec-agents',JSON.stringify(agents)); }catch(e){} }
+function renderAgents(){
+ $('agentList').innerHTML=agents.map((a,i)=>
+  '<div class="grid g3" style="margin:10px 0;border:1px solid var(--line);border-radius:14px;padding:12px">'+
+  '<label>Provider<select data-ag="'+i+'" data-k="provider">'+PROVIDERS.map(p=>'<option value="'+p.id+'" '+(a.provider===p.id?'selected':'')+'>'+esc(p.label)+'</option>').join('')+'</select></label>'+
+  '<label>Base URL<input data-ag="'+i+'" data-k="baseUrl" value="'+esc(a.baseUrl||'')+'" placeholder="http://localhost:11434/v1"></label>'+
+  '<label>Model<input data-ag="'+i+'" data-k="model" value="'+esc(a.model||'')+'"></label>'+
+  '<label>API Key<input type="password" data-ag="'+i+'" data-k="key" value="'+esc(a.key||'')+'" autocomplete="off"></label>'+
+  '<div class="chips"><button data-agtest="'+i+'">'+esc(t('testConn'))+'</button><button data-agdel="'+i+'">'+esc(t('del'))+'</button><span class="hint" id="agStatus'+i+'"></span></div></div>').join('');
+ $('agentList').querySelectorAll('[data-ag]').forEach(inp=>inp.onchange=()=>{ const a=agents[+inp.dataset.ag]; a[inp.dataset.k]=inp.value;
+   if(inp.dataset.k==='provider'){ const p=PROVIDERS.find(x=>x.id===inp.value); if(p){ a.baseUrl=p.base; a.model=p.model; } renderAgents(); }
+   if(inp.dataset.k==='key'){ const est=C.estimateProvider(inp.value); if(est) $('agStatus'+inp.dataset.ag).textContent=est; }
+   saveAgents(); });
+ $('agentList').querySelectorAll('[data-agdel]').forEach(b=>b.onclick=()=>{ agents.splice(+b.dataset.agdel,1); saveAgents(); renderAgents(); });
+ $('agentList').querySelectorAll('[data-agtest]').forEach(b=>b.onclick=async()=>{ const i=+b.dataset.agtest;
+   $('agStatus'+i).textContent='…';
+   try{ await callAgent(agents[i],'Reply with OK only.'); $('agStatus'+i).textContent='✓ OK'; }
+   catch(e){ $('agStatus'+i).textContent='✗ '+e.message; } });
+}
+async function callAgent(agent,prompt){
+ const base=(agent.baseUrl||'').replace(/\/$/,''); if(!base) throw new Error('no base URL');
+ const res=await fetch(base+'/chat/completions',{method:'POST',
+   headers:Object.assign({'Content-Type':'application/json'},agent.key?{Authorization:'Bearer '+agent.key}:{}),
+   body:JSON.stringify({model:agent.model,messages:[{role:'user',content:prompt}],temperature:0.3})});
+ if(!res.ok) throw new Error('HTTP '+res.status);
+ const j=await res.json(); return j.choices[0].message.content;
+}
+
+/* ---------- preview rendering ---------- */
+function wrapText(ctx,text,maxW){ const out=[]; for(const para of String(text).split('\n')){ let line='';
+  for(const ch of para){ if(ctx.measureText(line+ch).width>maxW&&line){ out.push(line); line=ch; } else line+=ch; }
+  out.push(line); } return out; }
+function drawCard(ctx,W,H,clip,local){
+ const hue=clip.hue!=null?clip.hue:160; const g=ctx.createLinearGradient(0,0,W,H);
+ g.addColorStop(0,'hsl('+hue+',65%,32%)'); g.addColorStop(1,'hsl('+((hue+70)%360)+',70%,18%)');
+ ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+ const rm=document.body.classList.contains('rm');
+ if(!rm){ ctx.save(); ctx.globalAlpha=.25; ctx.fillStyle='#fff';
+   for(let i=0;i<5;i++){ const x=(Math.sin(local*.7+i*1.7)*.5+.5)*W, y=(Math.cos(local*.5+i*2.3)*.5+.5)*H;
+     ctx.beginPath(); ctx.arc(x,y,W*.09,0,7); ctx.fill(); } ctx.restore(); }
+ const scale=rm?1:1+Math.min(.06,local*.01);
+ ctx.save(); ctx.translate(W/2,H/2); ctx.scale(scale,scale); ctx.translate(-W/2,-H/2);
+ ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle';
+ ctx.font='800 '+Math.round(W*.075)+'px "Noto Sans TC",sans-serif';
+ const lines=wrapText(ctx,clip.text||clip.name||'',W*.82);
+ lines.forEach((l,i)=>ctx.fillText(l,W/2,H/2+(i-(lines.length-1)/2)*W*.1));
+ ctx.restore();
+}
+function drawMediaCover(ctx,el,W,H,blur,focus){ focus=focus||{x:.5,y:.5};
+ const vw=el.videoWidth||el.naturalWidth||W, vh=el.videoHeight||el.naturalHeight||H; if(!vw||!vh) return;
+ if(blur){ ctx.save(); ctx.filter='blur(30px) brightness(.7)'; const s=Math.max(W/vw,H/vh)*1.2;
+   ctx.drawImage(el,(W-vw*s)/2,(H-vh*s)/2,vw*s,vh*s); ctx.restore();
+   const s2=Math.min(W/vw,H/vh); ctx.drawImage(el,(W-vw*s2)/2,(H-vh*s2)/2,vw*s2,vh*s2); }
+ else { const s=Math.max(W/vw,H/vh); const dx=Math.min(0,Math.max(W-vw*s,W/2-focus.x*vw*s)), dy=Math.min(0,Math.max(H-vh*s,H/2-focus.y*vh*s)); ctx.drawImage(el,dx,dy,vw*s,vh*s); }
+}
+function drawFrame(time){
+ const cv=$('stage'), ctx=cv.getContext('2d'), W=cv.width, H=cv.height;
+ ctx.fillStyle='#000'; ctx.fillRect(0,0,W,H);
+ const total=C.timelineDur(P.clips); const at=clipAt(Math.min(time,Math.max(0,total-0.01)));
+ ctx.filter='brightness('+P.filter.brightness+') contrast('+P.filter.contrast+') saturate('+P.filter.saturate+') hue-rotate('+(P.filter.hue||0)+'deg)';
+ if(at){ const c=at.clip, local=at.local;
+   // transition alpha/slide/zoom at clip start
+   let alpha=1, dx=0, zoom=1; const td=0.45;
+   if(P.transition!=='none'&&local<td&&at.start>0){ const p=local/td;
+     if(P.transition==='fade') alpha=p; if(P.transition==='slide') dx=(1-p)*W*0.25; if(P.transition==='zoom') zoom=0.92+0.08*p; }
+   if(c.fadeIn&&local<c.fadeIn) alpha=Math.min(alpha,local/c.fadeIn);
+   const remain=C.clipDur(c)-local; if(c.fadeOut&&remain<c.fadeOut) alpha=Math.min(alpha,remain/c.fadeOut);
+   ctx.save(); ctx.globalAlpha=C.clamp(alpha,0,1); ctx.translate(dx,0);
+   if(zoom!==1){ ctx.translate(W/2,H/2); ctx.scale(zoom,zoom); ctx.translate(-W/2,-H/2); }
+   if(c.kind==='card'||!media.has(c.mediaId)) drawCard(ctx,W,H,c,local);
+   else { const m=media.get(c.mediaId);
+     if(m.type==='image'&&m.el){ // Ken Burns slow zoom
+       ctx.save(); const kb=document.body.classList.contains('rm')?1:1+local*0.015;
+       ctx.translate(W/2,H/2); ctx.scale(kb,kb); ctx.translate(-W/2,-H/2);
+       drawMediaCover(ctx,m.el,W,H,P.fit==='blur',C.focusAt(c,local)); ctx.restore(); }
+     else if(m.el) drawMediaCover(ctx,m.el,W,H,P.fit==='blur',C.focusAt(c,local));
+     else drawCard(ctx,W,H,c,local); }
+   ctx.restore();
+ }
+ ctx.filter='none';
+ // title / end cards
+ const showTitle=P.titleCard&&time<2.2, showEnd=P.endCard&&total>0&&time>total-2.2;
+ if(showTitle||showEnd){ ctx.save(); ctx.fillStyle='rgba(0,0,0,.45)'; ctx.fillRect(0,H*0.36,W,H*0.28);
+   ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.textBaseline='middle';
+   ctx.font='800 '+Math.round(W*.07)+'px "Noto Sans TC",sans-serif';
+   wrapText(ctx,showTitle?P.titleCard:P.endCard,W*.85).forEach((l,i,arr)=>ctx.fillText(l,W/2,H/2+(i-(arr.length-1)/2)*W*.09));
+   ctx.restore(); }
+ // multi-track subtitles burned into preview/export
+ for(const tr of P.subTracks){ if(!tr.visible) continue;
+   const cue=tr.cues.find(c=>time>=c.start&&time<c.end); if(!cue) continue;
+   const st=tr.style, fs=Math.round(W*(st.size||44)/1080*2.2);
+   ctx.save(); ctx.font='800 '+fs+'px "Noto Sans TC","PingFang HK",sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+   const lines=wrapText(ctx,cue.text,W*0.88); const lh=fs*1.25;
+   const cy=st.position==='top'?H*0.1:st.position==='middle'?H*0.5:H*0.88;
+   lines.forEach((l,i)=>{ const y=cy+(i-(lines.length-1)/2)*lh; const w=ctx.measureText(l).width;
+     ctx.fillStyle=st.bg||'rgba(0,0,0,.55)'; const pad=fs*.35;
+     ctx.beginPath(); ctx.roundRect(W/2-w/2-pad,y-lh/2+2,w+pad*2,lh-4,10); ctx.fill();
+     if(tr.karaoke){ const words=C.karaokeWords(cue,time); let x=W/2-w/2; ctx.textAlign='left';
+       // approximate per-char highlight for CJK
+       const p=C.clamp((time-cue.start)/Math.max(.1,cue.end-cue.start),0,1); const n=Math.floor(p*l.length);
+       ctx.fillStyle='#ffe600'; ctx.fillText(l.slice(0,n),x,y);
+       ctx.fillStyle=st.color||'#fff'; ctx.fillText(l.slice(n),x+ctx.measureText(l.slice(0,n)).width,y);
+       ctx.textAlign='center'; }
+     else { ctx.lineWidth=Math.max(2,fs/14); ctx.strokeStyle=st.outline||'#000'; ctx.strokeText(l,W/2,y);
+       ctx.fillStyle=st.color||'#fff'; ctx.fillText(l,W/2,y); } });
+   ctx.restore(); }
+ if(P.watermark){ ctx.save(); ctx.globalAlpha=.75; ctx.fillStyle='#fff'; ctx.textAlign='right';
+   ctx.font='700 '+Math.round(W*.032)+'px sans-serif'; ctx.fillText(P.watermark,W*0.96,H*0.045); ctx.restore(); }
+ if(total>0){ ctx.fillStyle='rgba(255,255,255,.35)'; ctx.fillRect(0,H-6,W,6);
+   ctx.fillStyle=styleObj().accent; ctx.fillRect(0,H-6,W*C.clamp(time/total,0,1),6); }
+ if($('safeArea').checked){ ctx.save(); ctx.strokeStyle='#ff3355'; ctx.setLineDash([8,8]); ctx.lineWidth=3;
+   ctx.strokeRect(W*0.06,H*0.08,W*0.88,H*0.78); ctx.restore(); }
+ $('timeLabel').textContent=C.fmtTime(time)+' / '+C.fmtTime(total);
+ if(total>0) $('seek').value=Math.round(time/total*1000);
+}
+function syncVideo(time){
+ const at=clipAt(time); if(!at) return; const c=at.clip; const m=media.get(c.mediaId);
+ const el=(m&&m.type==='video')?m.el:null;
+ if(currentVideoEl&&currentVideoEl!==el) currentVideoEl.pause();
+ currentVideoEl=el;
+ if(el){ const srcT=c.in+at.local*(c.speed||1);
+   if(Math.abs(el.currentTime-srcT)>0.35) el.currentTime=srcT;
+   el.playbackRate=c.speed||1; el.volume=c.muted?0:C.clamp(c.volume!=null?c.volume:1,0,1);
+   if(playing) el.play().catch(()=>{}); else el.pause(); }
+ if(musicEl){ musicEl.volume=P.music.duck?C.duckGain(el&&!c.muted?0.5:0,P.music.volume,12):P.music.volume;
+   if(playing) musicEl.play().catch(()=>{}); else musicEl.pause(); }
+}
+function tick(ts){ if(!playing) return; const dt=Math.min(.1,(ts-lastTs)/1000||0); lastTs=ts;
+ const total=C.timelineDur(P.clips); playhead+=dt;
+ if(playhead>=total){ playhead=total; setPlaying(false); drawFrame(playhead); return; }
+ syncVideo(playhead); drawFrame(playhead); raf=requestAnimationFrame(tick); }
+function setPlaying(on){ playing=on; $('playBtn').textContent=on?t('pause'):t('play');
+ if(on){ if(playhead>=C.timelineDur(P.clips)-0.05) playhead=0; lastTs=performance.now(); syncVideo(playhead); raf=requestAnimationFrame(tick); }
+ else { if(raf) cancelAnimationFrame(raf); if(currentVideoEl) currentVideoEl.pause(); if(musicEl) musicEl.pause(); } }
+
+/* ---------- export video (Canvas + MediaRecorder, real render) ---------- */
+async function exportVideo(){
+ readForm(); const total=C.timelineDur(P.clips);
+ if(!total){ alert(t('noMedia')); return; }
+ if(!window.MediaRecorder){ alert(t('failed')+': MediaRecorder'); return; }
+ const dims=C.formatDims(P.format,P.quality); const cv=$('stage');
+ const prevW=cv.width,prevH=cv.height; cv.width=dims.w; cv.height=dims.h;
+ const stream=cv.captureStream(30);
+ // mix audio: current video elements + music (best effort)
+ let audioCtx=null;
+ try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+   const dest=audioCtx.createMediaStreamDestination();
+   const seen=new Set();
+   for(const c of P.clips){ const m=media.get(c.mediaId); if(m&&m.el&&m.type!=='image'&&!seen.has(m.el)){ seen.add(m.el);
+     try{ const src=audioCtx.createMediaElementSource(m.el); const g=audioCtx.createGain();
+       g.gain.value=c.muted?0:(c.volume!=null?c.volume:1); src.connect(g); g.connect(dest); g.connect(audioCtx.destination); }catch(e){} } }
+   if(musicEl){ try{ const src=audioCtx.createMediaElementSource(musicEl); const g=audioCtx.createGain();
+     g.gain.value=P.music.volume; src.connect(g); g.connect(dest); }catch(e){} }
+   dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
+ }catch(e){}
+ const mime=['video/mp4;codecs=avc1','video/webm;codecs=vp9,opus','video/webm'].find(m=>{try{return MediaRecorder.isTypeSupported(m);}catch(e){return false;}});
+ const rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:8000000}:undefined);
+ const chunks=[]; rec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
+ const done=new Promise(r=>rec.onstop=r);
+ $('renderProg').hidden=false; $('exportStatus').textContent=t('rendering');
+ playhead=0; rec.start(250); setPlaying(true);
+ const iv=setInterval(()=>{ $('renderProg').firstElementChild.style.width=Math.min(100,playhead/total*100)+'%';
+   if(!playing||playhead>=total){ clearInterval(iv); setTimeout(()=>{ try{rec.stop();}catch(e){} },300); } },200);
+ await done;
+ const isMp4=mime&&mime.startsWith('video/mp4');
+ download((P.title||'essencecut')+(isMp4?'.mp4':'.webm'),new Blob(chunks,{type:isMp4?'video/mp4':'video/webm'}));
+ $('exportStatus').textContent=t('done')+' · '+dims.w+'×'+dims.h+' · '+(isMp4?'MP4':'WebM');
+ $('renderProg').hidden=true; cv.width=prevW; cv.height=prevH; drawFrame(playhead);
+ if(audioCtx) audioCtx.close().catch(()=>{});
+}
+
+/* ---------- form <-> project, wiring ---------- */
+function readForm(){ P.title=$('projTitle').value; P.requirement=$('reqText').value; P.targetSec=+$('targetSec').value||60;
+ P.keep=$('keepKw').value; P.avoid=$('avoidKw').value; P.purpose=$('purposeSel').value; P.platform=$('platformSel').value;
+ P.format=$('formatSel').value; P.quality=$('qualitySel').value; P.transcript=$('transcriptText').value;
+ P.filter={brightness:+$('fBright').value,contrast:+$('fContrast').value,saturate:+$('fSat').value,hue:P.filter.hue||0};
+ P.transition=$('transSel').value; P.fit=$('fitSel').value; P.titleCard=$('titleCard').value;
+ P.endCard=$('endCard').value; P.watermark=$('watermark').value; P.music.volume=+$('musicVol').value;
+ P.music.duck=$('duckChk').checked; P.church=$('churchChk').checked; save(); }
+function renderAll(){ renderMedia(); renderTracks(); renderSubTracks(); renderAgents(); renderHighlights(); drawFrame(playhead); }
+function init(){
+ applyI18n(); renderAll();
+ $('langSel').onchange=e=>{ lang=e.target.value; localStorage.setItem('ec-lang',lang); applyI18n(); renderAll(); };
+ $('mGeneral').onclick=()=>{ mode='general'; localStorage.setItem('ec-mode',mode); syncForm(); };
+ $('mAdvanced').onclick=()=>{ mode='advanced'; localStorage.setItem('ec-mode',mode); syncForm(); };
+ $('readBtn').onclick=()=>{ try{ const u=new SpeechSynthesisUtterance(t('appName')+'。'+t('tagline'));
+   u.lang=lang==='en'?'en-US':lang==='zh-Hans'?'zh-CN':'yue-Hant-HK'; speechSynthesis.speak(u); }catch(e){} };
+ $('importBtn').onclick=()=>$('fileInput').click();
+ $('fileInput').onchange=e=>{ [...e.target.files].forEach(addMediaFile); e.target.value=''; };
+ $('demoBtn').onclick=demoProject;
+ $('platformSel').onchange=e=>{ const p=C.PLATFORMS.find(x=>x.id===e.target.value); if(p){ P.format=p.ratio; P.quality=p.quality;
+   if(p.maxSec) P.targetSec=Math.min(P.targetSec||60,p.maxSec); if(p.id==='church'){ P.church=true; P.styleId='church'; } }
+   readForm(); applyI18n(); commit(); };
+ ['projTitle','reqText','targetSec','keepKw','avoidKw','purposeSel','formatSel','qualitySel','transcriptText',
+  'fBright','fContrast','fSat','transSel','fitSel','titleCard','endCard','watermark','musicVol','duckChk','churchChk']
+  .forEach(id=>$(id).addEventListener('change',()=>{ readForm(); sizeStage(); updateAd(); drawFrame(playhead); }));
+ $('aiPickBtn').onclick=aiPick;
+ $('applyAllBtn').onclick=()=>applyHighlights(false);
+ $('applySelBtn').onclick=()=>applyHighlights(true);
+ $('playBtn').onclick=()=>setPlaying(!playing);
+ $('seek').oninput=e=>{ const total=C.timelineDur(P.clips); playhead=total*(+e.target.value)/1000; syncVideo(playhead); drawFrame(playhead); };
+ $('safeArea').onchange=()=>drawFrame(playhead);
+ $('exportVideoBtn').onclick=exportVideo;
+ $('exportCoverBtn').onclick=()=>{ drawFrame(playhead); $('stage').toBlob(b=>download((P.title||'cover')+'.png',b),'image/png'); };
+ $('exportEdlBtn').onclick=()=>{ readForm(); downloadText((P.title||'essencecut')+'.edl',C.buildEDL(P)); };
+ $('exportPackBtn').onclick=()=>{ readForm(); const pk=C.publishPack(P,highlights);
+   downloadText((P.title||'publish')+'-pack.txt',pk.title+'\n\n'+pk.description+'\n\n'+pk.hashtags); };
+ $('exportProjBtn').onclick=()=>{ readForm(); downloadText((P.title||'essencecut')+'-project.json',
+   JSON.stringify(C.sanitizeProject(P),null,2),'application/json'); };
+ $('importProjBtn').onclick=()=>$('projFile').click();
+ $('projFile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
+   try{ snapshot(); P=Object.assign(defaultProject(),JSON.parse(await f.text())); playhead=0; applyI18n(); commit(); }
+   catch(err){ alert(t('failed')+': '+err.message); } e.target.value=''; };
+ $('importSubBtn').onclick=()=>$('subFile').click();
+ $('subFile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; const text=await f.text();
+   snapshot(); const cues=C.parseSubtitles(text,f.name);
+   if(cues.length) addSubTrack(lang==='en'?'en':'zh-Hant',cues); else P.transcript=text;
+   applyI18n(); commit(); e.target.value=''; };
+ $('genSubBtn').onclick=()=>{ readForm(); snapshot();
+   const cues=C.transcriptToCues(P.transcript,C.timelineDur(P.clips));
+   if(cues.length) addSubTrack(lang==='en'?'en':'zh-Hant',cues); commit(); };
+ $('speechBtn').onclick=()=>{ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+   if(!SR){ $('asrNote').textContent=t('honestAsr'); return; }
+   const rec=new SR(); rec.lang='yue-Hant-HK'; rec.interimResults=false;
+   rec.onresult=e=>{ $('transcriptText').value+=e.results[0][0].transcript+'\n'; readForm(); };
+   rec.onerror=()=>{ $('asrNote').textContent=t('honestAsr'); }; rec.start(); };
+ $('undoBtn').onclick=()=>{ if(!undoStack.length) return; redoStack.push(JSON.stringify(C.sanitizeProject(P)));
+   P=Object.assign(defaultProject(),JSON.parse(undoStack.pop())); applyI18n(); commit(); };
+ $('redoBtn').onclick=()=>{ if(!redoStack.length) return; undoStack.push(JSON.stringify(C.sanitizeProject(P)));
+   P=Object.assign(defaultProject(),JSON.parse(redoStack.pop())); applyI18n(); commit(); };
+ $('splitBtn').onclick=()=>{ if(!selectedClip) return; snapshot();
+   const at=clipAt(playhead); const target=(at&&at.clip.id===selectedClip)?playhead:null;
+   if(target!=null) P.clips=C.splitClip(P.clips,selectedClip,target);
+   else { const c=selClip(); if(c){ let acc=0; for(const x of P.clips){ if(x.id===c.id) break; acc+=C.clipDur(x); }
+     P.clips=C.splitClip(P.clips,c.id,acc+C.clipDur(c)/2); } }
+   commit(); };
+ $('dupBtn').onclick=()=>{ if(!selectedClip) return; snapshot(); P.clips=C.duplicateClip(P.clips,selectedClip); commit(); };
+ $('delBtn').onclick=()=>{ if(!selectedClip) return; snapshot();
+   P.clips=P.clips.filter(c=>c.id!==selectedClip); P.overlay=P.overlay.filter(c=>c.id!==selectedClip);
+   selectedClip=null; commit(); };
+ $('moveLBtn').onclick=()=>{ if(!selectedClip) return; snapshot(); P.clips=C.moveClip(P.clips,selectedClip,-1); commit(); };
+ $('moveRBtn').onclick=()=>{ if(!selectedClip) return; snapshot(); P.clips=C.moveClip(P.clips,selectedClip,1); commit(); };
+ $('addSubTrackBtn').onclick=()=>{ snapshot(); addSubTrack(['zh-Hant','en','zh-Hans','yue'][P.subTracks.length%4],[]); commit(); };
+ $('musicFile').onchange=e=>{ const f=e.target.files[0]; if(!f) return; snapshot();
+   P.music.name=f.name; musicEl=new Audio(URL.createObjectURL(f)); musicEl.loop=true; commit(); };
+ $('genCardBtn').onclick=()=>{ snapshot(); const dur=C.clamp(+$('insertDur').value||4,2,30);
+   const clip={id:C.uid('clip'),mediaId:'',name:'AI 插入',kind:'card',text:$('insertPrompt').value||P.title||'✨',
+     in:0,out:dur,srcDur:dur,speed:1,volume:1,muted:true,fadeIn:0.3,fadeOut:0.3,hue:Math.floor(Math.random()*360)};
+   if($('insertAt').value==='after'&&selectedClip){ const i=P.clips.findIndex(c=>c.id===selectedClip);
+     if(i>=0) P.clips.splice(i+1,0,clip); else P.clips.push(clip); }
+   else P.clips.push(clip);
+   P.overlay.push(Object.assign({},clip,{id:C.uid('clip'),name:'AI 插入（覆蓋軌紀錄）'})); commit(); };
+ $('genPromptBtn').onclick=()=>{ const s=t('styles')[P.styleId];
+   $('promptOut').value='Create a '+$('insertDur').value+'-second insert clip, aspect ratio '+P.format+
+    ', style: '+s+', no text watermark, smooth motion. Content: '+($('insertPrompt').value||'')+
+    '\n（本地 ComfyUI / 免費額度優先；付費服務明示收費；生成後匯入本工具加入時間軸）'; };
+ $('addAgentBtn').onclick=()=>{ if(agents.length>=5) return;
+   agents.push({provider:'ollama',baseUrl:'http://localhost:11434/v1',model:'llama3.1',key:''});
+   saveAgents(); renderAgents(); };
+ $('personaSel').onchange=e=>{ const v=e.target.value;
+   document.body.classList.toggle('elder',v==='elder'); document.body.classList.toggle('sen',v==='sen');
+   document.body.classList.toggle('child',v==='child');
+   if(v==='sen'){ $('rmChk').checked=true; document.body.classList.add('rm'); }
+   if(v==='elder'&&!P.subTracks.length){} updateAd(); };
+ $('hcChk').onchange=e=>document.body.classList.toggle('hc',e.target.checked);
+ $('rmChk').onchange=e=>document.body.classList.toggle('rm',e.target.checked);
+ $('focusChk').onchange=updateAd;
+ $('adClose').onclick=()=>$('adSlot').style.display='none';
+ $('adOff').onchange=updateAd;
+ document.addEventListener('keydown',e=>{ if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+   if(e.code==='Space'){ e.preventDefault(); setPlaying(!playing); }
+   if((e.ctrlKey||e.metaKey)&&e.key==='z'){ e.preventDefault(); $('undoBtn').click(); } });
+ if('serviceWorker' in navigator && location.protocol.startsWith('http'))
+   navigator.serviceWorker.register('sw.js').catch(()=>{});
+ if(new URLSearchParams(location.search).get('demo')==='1' && !P.clips.length) demoProject();
+ if(new URLSearchParams(location.search).get('mode')==='advanced'){ mode='advanced'; syncForm(); }
+}
+document.addEventListener('DOMContentLoaded',init);
+</script><script>
+/* Rescue station + pro tools wiring (uses globals from main script) */
+(function(){
+let ideaLib=[]; try{ ideaLib=JSON.parse(localStorage.getItem('ec-ideas')||'[]'); }catch(e){}
+let snapshots=[]; try{ snapshots=JSON.parse(localStorage.getItem('ec-snaps')||'[]'); }catch(e){}
+let drawLocked={}, drawState=C.drawInspiration({}), coachIdx=0, coachAnswers=[], renderQueue=[], cleanupItems=[], lastAngles=[];
+function saveIdeas(){ try{localStorage.setItem('ec-ideas',JSON.stringify(ideaLib));}catch(e){} }
+function i18n2(){ document.querySelectorAll('[data-i2]').forEach(el=>el.textContent=t(el.dataset.i2));
+ $('entryNone').textContent=t('entryNone'); $('entrySome').textContent=t('entrySome'); $('entryMaterial').textContent=t('entryMaterial');
+ $('genAnglesBtn').textContent=t('genAngles'); $('seriesBtn').textContent=t('series');
+ $('redrawBtn').textContent=t('redraw'); $('coachNextBtn').textContent=t('coachNext'); $('coachDoneBtn').textContent=t('coachDone');
+ $('allocateBtn').textContent=t('allocate'); $('segMode').options[0].textContent=t('segAuto');
+ ['mvBtn','healthBtn','cleanupBtn','readBtn2','glossaryBtn','brandApplyBtn','threeBtn','rhythmBtn','audBtn','estBtn','brollBtn','repurposeBtn']
+  .forEach(id=>{ if($(id)) $(id).textContent=t('apply')+' / '+$(id).closest('div').querySelector('h3').textContent; });
+ $('cleanupApplyBtn').textContent=t('apply'); $('dailyPrompt').textContent=C.dailyPrompt(new Date().toISOString().slice(0,10));
+ renderDraw(); renderStructures(); renderIdeaLib(); updateAvg(); }
+function cuesNow(){ return currentCuesForScoring(); }
+function applyIdea(idea){ snapshot();
+ if(!P.clips.length){ // draft timeline from idea structure as cards
+   P.clips=idea.structure.map((part,i)=>({id:C.uid('clip'),mediaId:'',name:part,kind:'card',
+     text:(i===0?idea.hook:part),in:0,out:Math.max(3,Math.round(idea.estSec/idea.structure.length)),
+     srcDur:30,speed:1,volume:1,muted:true,fadeIn:.3,fadeOut:.3,hue:i*60}));
+   P.titleCard=idea.title; }
+ else { highlights=[{id:C.uid('hl'),start:idea.start,end:idea.end,score:85,reasons:[idea.title],text:idea.hook,checked:true}];
+   applyHighlights(true); P.titleCard=idea.hook; }
+ P.requirement=idea.title+'｜'+idea.structure.join(' → '); applyI18n(); commit();
+ document.getElementById('step3').scrollIntoView({behavior:'smooth'}); }
+function renderAngles(){ $('angleList').innerHTML=lastAngles.map((a,i)=>
+ '<div class="hl"><div><strong>'+esc(a.title)+'</strong><br>🎬 '+esc(a.hook)+'<br><span class="hint">'+
+ esc(a.structure.join(' → '))+'｜'+C.fmtTime(a.start)+'–'+C.fmtTime(a.end)+'｜'+esc(a.audience)+'｜約'+a.estSec+'s｜難度'+esc(a.difficulty)+'</span>'+
+ '<div class="chips" style="margin-top:8px"><button data-angle="'+i+'" class="btn">'+esc(t('apply'))+'</button>'+
+ '<button data-saveidea="'+i+'">'+esc(t('saveIdea'))+'</button></div></div></div>').join('');
+ document.querySelectorAll('[data-angle]').forEach(b=>b.onclick=()=>applyIdea(lastAngles[+b.dataset.angle]));
+ document.querySelectorAll('[data-saveidea]').forEach(b=>b.onclick=()=>{ ideaLib=C.ideaLibraryOps(ideaLib,'add',lastAngles[+b.dataset.saveidea]); saveIdeas(); renderIdeaLib(); }); }
+function genAngles(){ readForm(); lastAngles=C.ideaAnglesFromCues(cuesNow(),{scene:$('sceneSel').value,
+  keep:P.keep.split(/[,，]/).filter(Boolean)}); renderAngles(); }
+function renderDraw(){ $('drawOut').innerHTML=Object.keys(C.INSPIRATION).map(k=>
+ '<div class="hl"><div><strong>'+k+'</strong>：'+esc(drawState[k])+
+ ' <button data-lock="'+k+'">'+(drawLocked[k]?'🔒':'🔓')+'</button></div></div>').join('');
+ document.querySelectorAll('[data-lock]').forEach(b=>b.onclick=()=>{ const k=b.dataset.lock;
+   drawLocked[k]=drawLocked[k]?null:drawState[k]; renderDraw(); }); }
+function renderStructures(){ $('structureList').innerHTML=C.STRUCTURES.map((s,i)=>
+ '<div class="hl"><div><strong>'+esc(s.name)+'</strong><br><span class="hint">'+
+ s.parts.map(p=>p[0]+' '+p[1]+'s').join(' → ')+'</span> <button data-struct="'+i+'">'+esc(t('apply'))+'</button></div></div>').join('');
+ document.querySelectorAll('[data-struct]').forEach(b=>b.onclick=()=>{ const s=C.STRUCTURES[+b.dataset.struct];
+   snapshot(); P.targetSec=s.sec; $('durInput').value=s.sec; $('durSlider').value=s.sec;
+   P.texts=s.parts.map(p=>({id:C.uid('clip'),name:p[0]+' '+p[1]+'s',kind:'card',text:p[0],in:0,out:p[1],srcDur:p[1],speed:1}));
+   applyI18n(); commit(); updateAvg(); }); }
+function renderIdeaLib(){ const q=$('ideaSearch')?$('ideaSearch').value:'';
+ const list=q?C.ideaLibraryOps(ideaLib,'search',q):ideaLib;
+ $('ideaLibList').innerHTML=list.length?list.map(x=>'<div class="hl"><div><strong>'+esc(x.title||'')+'</strong> '+
+  '★'.repeat(x.rating||0)+'<br><span class="hint">'+esc(x.hook||'')+'</span> '+
+  '<button data-rate="'+x.id+'">★</button> <button data-useidea="'+x.id+'">'+esc(t('apply'))+'</button></div></div>').join('')
+  :'<p class="hint">—（未用素材提醒：匯入後撳「由素材生 10 個角度」）</p>';
+ document.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>{ const x=ideaLib.find(y=>y.id===b.dataset.rate);
+   ideaLib=C.ideaLibraryOps(ideaLib,'rate',{id:b.dataset.rate,rating:((x.rating||0)+1)%6}); saveIdeas(); renderIdeaLib(); });
+ document.querySelectorAll('[data-useidea]').forEach(b=>b.onclick=()=>{ const x=ideaLib.find(y=>y.id===b.dataset.useidea);
+   if(x) applyIdea(Object.assign({structure:['開頭','中段','結尾'],estSec:45,start:0,end:30},x)); }); }
+function coachShow(){ $('coachQ').textContent=coachIdx<C.COACH_QUESTIONS.length?
+  (coachIdx+1)+'. '+C.COACH_QUESTIONS[coachIdx]:'完成！撳「整理成想法卡」。'; $('coachA').value=''; }
+function updateAvg(){ const total=C.clamp(C.parseDurationInput($('durInput').value)||60,5,3600);
+ const count=$('segMode').value==='auto'?C.suggestSegmentCount(total):C.clamp(+$('segCount').value||1,1,50);
+ if($('segMode').value==='auto') $('segCount').value=count;
+ $('avgLabel').textContent=total+'s ÷ '+count+' 段 = '+t('perSeg')+' '+(total/count).toFixed(1)+'s';
+ $('durPresets').innerHTML=[15,30,45,60,90,180].map(s=>'<button class="chip'+(s===total?' on':'')+'" data-dur="'+s+'">'+s+'s</button>').join('');
+ document.querySelectorAll('[data-dur]').forEach(b=>b.onclick=()=>{ $('durInput').value=b.dataset.dur; $('durSlider').value=b.dataset.dur; updateAvg(); }); }
+function allocate(){ readForm(); const total=C.clamp(C.parseDurationInput($('durInput').value)||60,5,3600);
+ const count=$('segMode').value==='auto'?C.suggestSegmentCount(total):C.clamp(+$('segCount').value||1,1,50);
+ let cands=highlights.length?highlights:C.multiVersionCandidates(cuesNow(),{count:Math.max(count,5),targetSec:total,
+   totalDur:C.timelineDur(P.clips),keep:P.keep.split(/[,，]/).filter(Boolean),avoid:P.avoid.split(/[,，]/).filter(Boolean)});
+ const locked=(P.segments||[]).filter(s=>s.locked);
+ const r=C.allocateSegments(cands,{totalSec:total,segCount:count,minSeg:+$('minSeg').value||3,
+   maxSeg:+$('maxSeg').value||30,tolerance:$('tolSel').value,locked});
+ P.segments=r.segments; P.targetSec=total;
+ $('allocOut').innerHTML='<p><strong>'+r.actual+'s / '+r.total+'s（差 '+r.diff+'s，'+t('perSeg')+' '+r.avgEach+'s）</strong></p>'+
+  r.segments.map((s,i)=>'<div class="hl"><span class="badge">'+esc(s.label)+'</span><div>'+C.fmtTime(s.start)+'–'+C.fmtTime(s.end)+
+   ' ('+(s.end-s.start).toFixed(1)+'s) '+esc((s.text||'').slice(0,40))+
+   ' <button data-lockseg="'+i+'">'+(s.locked?'🔒 已鎖定':'鎖定')+'</button></div></div>').join('')+
+  (r.warnings.length?'<p class="hint">⚠ '+r.warnings.map(esc).join('<br>⚠ ')+'</p>':'')+
+  '<button class="btn" id="allocApplyBtn">'+esc(t('apply'))+'</button>';
+ document.querySelectorAll('[data-lockseg]').forEach(b=>b.onclick=()=>{ P.segments[+b.dataset.lockseg].locked=!P.segments[+b.dataset.lockseg].locked; allocate(); });
+ $('allocApplyBtn').onclick=()=>{ highlights=r.segments.map(s=>({id:C.uid('hl'),start:s.start,end:s.end,score:s.score||70,reasons:[s.label],text:s.text,checked:true}));
+   if(P.clips.length) applyHighlights(true); else applyIdea({title:P.title||'精華',hook:r.segments[0]?r.segments[0].text:'',structure:r.segments.map(s=>s.label),estSec:total,start:0,end:total}); };
+ save(); }
+function listOut(id,items){ $(id).innerHTML=items.map(x=>'<div class="hl"><div>'+x+'</div></div>').join('')||'<p class="hint">—</p>'; }
+function wire(){
+ i18n2(); coachShow();
+ $('rescueFab').onclick=()=>$('rescueCard').scrollIntoView({behavior:'smooth'});
+ $('entryNone').onclick=()=>{ drawState=C.drawInspiration(drawLocked); renderDraw(); genAngles();
+   document.querySelector('#rescueCard details').open=true; };
+ $('entrySome').onclick=()=>{ coachIdx=0; coachAnswers=[]; coachShow();
+   document.querySelectorAll('#rescueCard details')[1].open=true; };
+ $('entryMaterial').onclick=()=>{ genAngles(); if(!P.clips.length) $('step1').scrollIntoView({behavior:'smooth'}); };
+ $('genAnglesBtn').onclick=genAngles;
+ $('seriesBtn').onclick=()=>{ if(!lastAngles.length) genAngles();
+   listOut('seriesOut',C.seriesCalendar(lastAngles,7).map(d=>'Day '+d.day+'：'+esc(d.title)+'（約'+d.estSec+'s）')); };
+ $('redrawBtn').onclick=()=>{ drawState=C.drawInspiration(drawLocked); renderDraw(); };
+ $('coachNextBtn').onclick=()=>{ coachAnswers[coachIdx]=$('coachA').value; coachIdx++; coachShow(); };
+ $('coachSkipBtn').onclick=()=>{ coachAnswers[coachIdx]=''; coachIdx++; coachShow(); };
+ $('coachDoneBtn').onclick=()=>{ const idea={title:coachAnswers[2]||'我嘅想法',hook:coachAnswers[2]||'',
+   structure:['Hook','中段','結尾'],estSec:45,start:0,end:30,audience:coachAnswers[0]||'',answers:coachAnswers};
+   ideaLib=C.ideaLibraryOps(ideaLib,'add',idea); saveIdeas(); renderIdeaLib();
+   $('coachOut').innerHTML='<div class="hl"><div><strong>'+esc(idea.title)+'</strong><br><span class="hint">'+
+    coachAnswers.map(esc).join('｜')+'</span> <button id="coachApplyBtn" class="btn">'+esc(t('apply'))+'</button></div></div>';
+   $('coachApplyBtn').onclick=()=>applyIdea(idea); };
+ $('ideaSearch').oninput=renderIdeaLib;
+ $('ideaMergeBtn').onclick=()=>{ if(ideaLib.length>=2){ ideaLib=C.ideaLibraryOps(ideaLib,'merge',[ideaLib[0].id,ideaLib[1].id]); saveIdeas(); renderIdeaLib(); } };
+ // stuck hint: gentle, off in SEN/focus, permanently closable
+ let edits=0; document.addEventListener('change',()=>{ edits++;
+   if(edits===25&&!localStorage.getItem('ec-stuck-off')&&$('personaSel').value!=='sen'&&!$('focusChk').checked)
+     $('stuckNote').hidden=false; });
+ $('stuckOffBtn').onclick=()=>{ localStorage.setItem('ec-stuck-off','1'); $('stuckNote').hidden=true; };
+ $('stuckBtn').onclick=()=>{ genAngles(); lastAngles=lastAngles.slice(0,3); renderAngles(); $('stuckNote').hidden=true; };
+ // duration/segments
+ $('durSlider').oninput=e=>{ $('durInput').value=e.target.value; updateAvg(); };
+ $('durInput').oninput=e=>{ const v=C.parseDurationInput(e.target.value); if(v) $('durSlider').value=Math.min(600,v); updateAvg(); };
+ ['segMode','segCount'].forEach(id=>$(id).onchange=updateAvg);
+ $('allocateBtn').onclick=allocate;
+ // tools
+ $('mvBtn').onclick=()=>{ readForm(); const mv=C.multiVersionCandidates(cuesNow(),{count:+$('mvCount').value,
+   targetSec:P.targetSec,totalDur:C.timelineDur(P.clips),keep:P.keep.split(/[,，]/).filter(Boolean),avoid:P.avoid.split(/[,，]/).filter(Boolean)});
+   highlights=mv.map(h=>Object.assign(h,{checked:true})); renderHighlights();
+   listOut('mvOut',mv.map(h=>'v'+h.version+'｜'+h.score+'分｜'+C.fmtTime(h.start)+'–'+C.fmtTime(h.end)+'｜'+esc(h.platform)+
+     '<br><span class="hint">Hook A/B：'+C.hookVariants(h.text).slice(0,3).map(x=>esc(x.label)).join(' / ')+
+     '｜批量組合：'+C.batchCombos([P.format],P.subTracks.map(x=>x.lang)).map(x=>x.name).join(', ')+'</span>')); };
+ $('sceneChips').innerHTML=C.SCENES.map(s=>'<button class="chip" data-scene="'+s.id+'">'+s.id+'</button>').join('');
+ document.querySelectorAll('[data-scene]').forEach(b=>b.onclick=()=>{ const s=C.SCENES.find(x=>x.id===b.dataset.scene);
+   snapshot(); P.styleId=s.style; P.scene=s.id; if(s.id==='sermon'){P.church=true;} $('sceneHint').textContent=s.hint;
+   applyI18n(); commit(); });
+ $('healthBtn').onclick=()=>{ const m=[...media.values()][0];
+   const info={width:m&&m.el?(m.el.videoWidth||m.el.naturalWidth):0,height:m&&m.el?(m.el.videoHeight||m.el.naturalHeight):0,
+     ratio:P.format,hasSubtitles:P.subTracks.length>0};
+   listOut('healthOut',C.mediaHealthCheck(info).map(x=>'<strong>'+esc(x.item)+'</strong>：'+esc(x.status)+' <span class="hint">'+esc(x.advice)+'</span>')); };
+ $('cleanupBtn').onclick=()=>{ cleanupItems=C.detectCleanup(cuesNow(),[]);
+   listOut('cleanupOut',cleanupItems.map((x,i)=>'<label style="display:inline"><input type="checkbox" data-cl="'+i+'" '+(x.checked?'checked':'')+'> '+esc(x.label)+'</label>')); };
+ $('cleanupApplyBtn').onclick=()=>{ snapshot(); const remove=new Set();
+   document.querySelectorAll('[data-cl]').forEach(cb=>{ if(cb.checked&&cleanupItems[+cb.dataset.cl].cueId) remove.add(cleanupItems[+cb.dataset.cl].cueId); });
+   P.subTracks.forEach(tr=>tr.cues=tr.cues.filter(c=>!remove.has(c.id))); commit(); };
+ $('readBtn2').onclick=()=>{ const tr=P.subTracks[0];
+   const w=tr?C.checkReadability(tr.cues,tr.style):[];
+   listOut('readOut',w.length?w.map(x=>'⚠ '+esc(x.msg)):['✓ 可讀性良好（閃爍/強烈動畫：減少動畫模式可關）']); };
+ $('readFixBtn').onclick=()=>{ snapshot(); P.subTracks.forEach(tr=>tr.cues=C.fixReadability(tr.cues)); commit(); };
+ $('glossaryBtn').onclick=()=>{ const table=$('glossaryText').value.split('\n').map(l=>l.split('=')).filter(x=>x.length===2)
+     .map(x=>({from:x[0].trim(),to:x[1].trim()}));
+   snapshot(); let changed=0; P.subTracks.forEach(tr=>{ const r=C.applyGlossary(tr.cues,table); tr.cues=r.cues; changed+=r.changed; });
+   const refs=C.detectScriptureRefs(P.transcript+' '+cuesNow().map(c=>c.text).join(' '));
+   $('glossaryOut').innerHTML='<p>校正 '+changed+' 處。'+(refs.length?'經文引用提示核對：'+refs.map(r=>esc(r.ref)).join('、'):'')+'</p>'; commit(); };
+ $('brandSaveBtn').onclick=()=>{ localStorage.setItem('ec-brand',JSON.stringify({titleCard:P.titleCard,endCard:P.endCard,watermark:P.watermark,styleId:P.styleId,church:P.church}));
+   $('brandOut').textContent='✓'; };
+ $('brandApplyBtn').onclick=()=>{ try{ snapshot(); P=C.applyBrandKit(P,JSON.parse(localStorage.getItem('ec-brand')||'{}')); applyI18n(); commit(); }catch(e){} };
+ $('brandChurchBtn').onclick=()=>{ snapshot(); P=C.applyBrandKit(P,{styleId:'church',church:true,watermark:P.watermark||''}); applyI18n(); commit(); updateAd(); };
+ $('maskAddBtn').onclick=()=>{ snapshot(); P.masks=P.masks||[];
+   P.masks.push({x:+$('maskX').value/100,y:+$('maskY').value/100,w:+$('maskW').value/100,h:+$('maskH').value/100,
+     start:playhead,end:playhead+5,label:'遮蔽'});
+   $('maskOut').innerHTML='<p>'+P.masks.length+' 個遮蔽框（入輸出渲染）</p><p class="hint">'+C.PRIVACY_CHECKLIST.map(esc).join('<br>')+'</p>';
+   commit(); };
+ $('snapBtn').onclick=()=>{ snapshots.push(C.makeSnapshot(P)); try{localStorage.setItem('ec-snaps',JSON.stringify(snapshots.slice(-10)));}catch(e){}
+   listOut('snapOut',snapshots.map((s,i)=>esc(s.label)+' <button data-snap="'+i+'">還原</button> '+
+     (i?esc(C.diffSummary(snapshots[i-1].project,s.project).join('；')):'')));
+   document.querySelectorAll('[data-snap]').forEach(b=>b.onclick=()=>{ snapshot();
+     P=Object.assign(defaultProject(),JSON.parse(JSON.stringify(snapshots[+b.dataset.snap].project))); applyI18n(); commit(); }); };
+ $('snapExportBtn').onclick=()=>downloadText('review-pack.json',JSON.stringify({snapshots:snapshots.map(s=>({label:s.label,project:s.project})),
+   comments:P.comments||[]},null,2),'application/json');
+ $('previewQSel').onchange=e=>{ const d=C.formatDims(P.format,e.target.value==='480p'?'720p':e.target.value);
+   const cv=$('stage'); cv.width=e.target.value==='480p'?Math.round(d.w/1.5):d.w; cv.height=e.target.value==='480p'?Math.round(d.h/1.5):d.h; drawFrame(playhead); };
+ $('queueAddBtn').onclick=()=>{ renderQueue.push({title:P.title||'未命名',format:P.format,quality:P.quality});
+   listOut('queueOut',renderQueue.map((q,i)=>(i+1)+'. '+esc(q.title)+' '+q.format+' '+q.quality)); };
+ $('queueRunBtn').onclick=async()=>{ for(const q of renderQueue){ P.format=q.format; P.quality=q.quality; await exportVideo(); } renderQueue=[]; listOut('queueOut',['✓']); };
+ $('threeBtn').onclick=()=>{ const r=C.threeLengths(cuesNow(),{totalDur:C.timelineDur(P.clips)});
+   listOut('threeOut',r.map(x=>x.sec+'s 版：實際 '+x.total+'s，'+x.highlights.length+' 段')); };
+ $('rhythmBtn').onclick=()=>{ const r=C.rhythmCheck(P.clips,P.subTracks);
+   const emo=C.emotionCurve(cuesNow());
+   listOut('rhythmOut',[...r.heat.map(h=>'段'+(h.i+1)+' '+h.dur+'s '+h.level),
+     ...r.warnings.map(w=>'⚠ '+esc(w.msg)),'情緒曲線（估計）：'+emo.map(e=>e.level).join(' → ')]); };
+ $('audBtn').onclick=()=>{ listOut('audOut',C.audiencePreview($('audSel').value,P)
+   .map(x=>(x.ok?'✓ ':'⚠ ')+esc(x.item)+'：'+esc(x.advice))); };
+ $('estBtn').onclick=()=>{ const e=C.renderEstimate(P);
+   listOut('estOut',[e.totalSec+'s｜'+e.dims.w+'×'+e.dims.h+'｜約 '+e.sizeMB+'MB｜約 '+e.estMinutes+' 分鐘（'+esc(e.note)+'）'+(e.warning?'<br>⚠ '+esc(e.warning):'')]); };
+ $('brollBtn').onclick=()=>listOut('brollOut',C.brollSuggestions(cuesNow())
+   .map(x=>C.fmtTime(x.time)+' '+esc(x.suggestion)+'<br><span class="hint">'+esc(x.prompt)+'｜搜尋：'+esc(x.search)+'</span>'));
+ $('repurposeBtn').onclick=()=>{ const r=C.repurposePack(P,cuesNow());
+   downloadText((P.title||'repurpose')+'.md',r.article+'\n\n## 圖文帖\n'+r.socialPost+'\n\n## 金句卡\n'+r.quoteCards.join('\n')+
+     '\n\n## 討論問題\n'+r.discussion.join('\n')+'\n\n## 電子報\n'+r.newsletter);
+   listOut('repurposeOut',['✓ 圖文帖/文章/金句卡/討論問題/電子報已匯出（可編輯）',
+     '成就清單：✓ 完成第一條片草稿（唔扣分、唔排名）']); };
+ $('handoverCsvBtn').onclick=()=>downloadText((P.title||'handover')+'.csv',C.handoverCSV(P),'text/csv');
+ $('handoverJsonBtn').onclick=()=>{ readForm(); downloadText((P.title||'handover')+'-package.json',
+   JSON.stringify({project:C.sanitizeProject(P),edl:C.buildEDL(P),
+     subtitles:P.subTracks.map(tr=>({lang:tr.lang,srt:C.cuesToSRT(tr.cues)}))},null,2),'application/json'); };
+ $('interactiveBtn').onclick=()=>{ snapshot(); const text=$('interactiveText').value||'留言分享你嘅想法';
+   P.clips.push({id:C.uid('clip'),mediaId:'',name:'互動卡',kind:'card',text,in:0,out:4,srcDur:4,speed:1,volume:1,muted:true,fadeIn:.3,fadeOut:.3,hue:200});
+   commit(); };
+ $('vocabBtn').onclick=()=>{ const cards=C.vocabCards(P.subTracks[0],P.subTracks[1]);
+   downloadText('vocab-cards.tsv',cards.map(c=>c.front+'\t'+c.back+'\t'+C.fmtTime(c.start)).join('\n'));
+   listOut('vocabOut',['✓ '+cards.length+' 張詞彙卡（雙字幕逐句重播清單喺字幕軌）']); };
+ $('licenceBtn').onclick=()=>{ const lines=$('licenceText').value.split('\n').filter(x=>x.trim());
+   const missing=lines.filter(l=>!/授權|license|CC|免版稅|自家|已購/i.test(l));
+   listOut('licenceOut',lines.length?(missing.length?missing.map(l=>'⚠ 未填授權：'+esc(l)):['✓ 全部有授權備註']):['⚠ 未有授權記錄，發布前請填']);
+   P.licences=lines; save(); };
+ // focus controls appended to privacy panel (manual keyframes, honest)
+ const focusDiv=document.createElement('div');
+ focusDiv.innerHTML='<h3>焦點（手動關鍵幀）</h3><p class="hint">自動人臉追蹤入路線圖，v1 手動設定。</p>'+
+  '<label>焦點 X%<input id="focusX" type="range" min="0" max="100" value="50"></label>'+
+  '<label>焦點 Y%<input id="focusY" type="range" min="0" max="100" value="50"></label>'+
+  '<button id="focusKfBtn">加關鍵幀（目前時間）</button>';
+ $('maskOut').parentNode.appendChild(focusDiv);
+ $('focusKfBtn').onclick=()=>{ const c=selClip(); if(!c) return; snapshot();
+   c.focusKfs=c.focusKfs||[]; c.focusKfs.push({t:playhead,x:+$('focusX').value/100,y:+$('focusY').value/100});
+   c.focus={x:+$('focusX').value/100,y:+$('focusY').value/100}; commit(); };
+ $('langSel').addEventListener('change',()=>setTimeout(i18n2,50));
+}
+document.addEventListener('DOMContentLoaded',()=>setTimeout(wire,60));
+// privacy masks drawn over preview/export frames
+const _drawFrame=drawFrame;
+drawFrame=function(time){ _drawFrame(time); const cv=$('stage'),ctx=cv.getContext('2d');
+ for(const m of (P.masks||[])) if(time>=m.start&&time<=m.end){ ctx.save();
+   ctx.fillStyle='rgba(0,0,0,.92)'; ctx.fillRect(m.x*cv.width,m.y*cv.height,m.w*cv.width,m.h*cv.height);
+   ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font='700 '+Math.round(cv.width*.03)+'px sans-serif';
+   ctx.fillText(m.label||'遮蔽',(m.x+m.w/2)*cv.width,(m.y+m.h/2)*cv.height); ctx.restore(); } };
+})();
+</script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{
+ const set=(id,k)=>{const e=document.getElementById(id); if(e)e.textContent=t(k);};
+ ['bilingualBtn','speakerBtn','summaryBtn','batchBtn'].forEach((id,i)=>set(id,['bilingual','speakers','summary','batchQ'][i]));
+ document.querySelectorAll('#toolsCard [data-i2]').forEach(el=>el.textContent=t(el.dataset.i2));
+ const out=(id,items)=>{document.getElementById(id).innerHTML=items.map(x=>'<div class="hl"><div>'+x+'</div></div>').join('');};
+ document.getElementById('bilingualBtn').onclick=()=>{ const rows=C.bilingualRows(P.subTracks[0],P.subTracks[1]);
+   out('bilingualOut',rows.map(r=>'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><span>'+esc(r.left)+'</span><span>'+
+     (r.untranslated?'⚠ 未翻譯 ':'' )+esc(r.right)+'</span></div><span class="hint">'+C.fmtTime(r.start)+'</span>')); };
+ document.getElementById('speakerBtn').onclick=()=>{ const r=C.parseSpeakers(document.getElementById('speakerText').value);
+   snapshot(); P.subTracks.push({id:C.uid('track'),lang:'zh-Hant',visible:true,karaoke:false,
+     style:Object.assign({},styleObj().sub),cues:r.cues}); P.speakers=r.speakers; commit();
+   out('speakerOut',r.speakers.map(s=>'<span style="color:'+s.color+'">●</span> '+esc(s.name))); };
+ document.getElementById('summaryBtn').onclick=()=>{ const r=C.summarizeChapters(currentCuesForScoring(),{});
+   out('summaryOut',['<strong>摘要</strong>（'+esc(r.method)+'）<br>'+r.summary.map(esc).join('<br>'),
+     '<strong>章節</strong><br>'+r.chapters.map(c=>C.fmtTime(c.start)+' '+esc(c.title)).join('<br>')]); };
+ document.getElementById('batchBtn').onclick=()=>{ const files=[...document.getElementById('batchFiles').files].map(f=>f.name);
+   let q=C.batchQueue(files.length?files:['（未揀檔）'],{format:P.format,styleId:P.styleId});
+   q=C.batchRun(q,j=>{ if(j.name.startsWith('（')) throw new Error('未揀檔'); });
+   out('batchOut',q.map(j=>esc(j.name)+'：'+j.status+(j.error?'（'+esc(j.error)+'）':'')+'｜範本 '+j.template.format)); };
+ document.getElementById('voiceBtn').onclick=()=>{ try{ const u=new SpeechSynthesisUtterance(document.getElementById('voiceText').value);
+   u.lang='yue-Hant-HK'; speechSynthesis.speak(u); }catch(e){} };
+ document.getElementById('voiceTrackBtn').onclick=()=>{ snapshot();
+   P.texts.push({id:C.uid('clip'),name:'旁白',kind:'card',text:document.getElementById('voiceText').value,in:0,out:5,srcDur:5,speed:1});
+   commit(); };
+ // glossary learning: remember corrections from glossary panel
+ const gb=document.getElementById('glossaryBtn');
+ if(gb) gb.addEventListener('click',()=>{ let lib=[]; try{lib=JSON.parse(localStorage.getItem('ec-glossary')||'[]');}catch(e){}
+   document.getElementById('glossaryText').value.split('\n').map(l=>l.split('=')).filter(x=>x.length===2)
+     .forEach(x=>lib=C.learnGlossary(lib,x[0].trim(),x[1].trim()));
+   localStorage.setItem('ec-glossary',JSON.stringify(lib)); });
+},120));
+</script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{
+ document.querySelectorAll('#seriesCard [data-i2]').forEach(el=>el.textContent=t(el.dataset.i2));
+ document.getElementById('splitEpsBtn').textContent=t('splitEps');
+ let eps=[];
+ function renderEps(){ const total=eps.reduce((a,e)=>a+e.estSec,0);
+  document.getElementById('epList').innerHTML=(eps.length?'<p><strong>系列總時長約 '+total.toFixed(0)+'s｜'+eps.length+' 集</strong></p>':'')+
+   eps.map((e,i)=>'<div class="hl"><span class="badge">EP'+String(e.ep).padStart(2,'0')+'</span><div>'+
+    '<input type="text" data-epname="'+i+'" value="'+esc(e.name)+'" style="width:min(420px,80vw)"><br>'+
+    '<span class="hint">'+esc(e.theme)+'｜'+C.fmtTime(e.start)+'–'+C.fmtTime(e.end)+'｜預估 '+e.estSec+'s / 目標 '+e.targetSec+'s｜'+e.segments+' 段'+
+    (Math.abs(e.estSec-e.targetSec)>e.targetSec*0.5?'｜⚠ 太長/太短':'')+'</span><br>'+
+    (document.getElementById('epRecap').checked?'<span class="hint">'+esc(e.recap)+' '+esc(e.preview)+'</span><br>':'')+
+    '<button data-epopen="'+i+'" class="btn">入呢集編輯</button> <button data-eplock="'+i+'">'+(e.locked?'🔒':'鎖定集')+'</button> '+
+    '<button data-epmerge="'+i+'">同下一集合併</button></div></div>').join('');
+  document.querySelectorAll('[data-epname]').forEach(inp=>inp.onchange=()=>eps[+inp.dataset.epname].name=inp.value);
+  document.querySelectorAll('[data-eplock]').forEach(b=>b.onclick=()=>{eps[+b.dataset.eplock].locked=!eps[+b.dataset.eplock].locked;renderEps();});
+  document.querySelectorAll('[data-epmerge]').forEach(b=>b.onclick=()=>{const i=+b.dataset.epmerge;
+    if(eps[i+1]&&!eps[i].locked){eps[i].end=eps[i+1].end;eps[i].estSec=+(eps[i].end-eps[i].start).toFixed(1);eps.splice(i+1,1);
+    eps.forEach((e,j)=>e.ep=j+1);renderEps();}});
+  document.querySelectorAll('[data-epopen]').forEach(b=>b.onclick=()=>{const e=eps[+b.dataset.epopen];
+    snapshot(); P.title=e.name; P.titleCard=e.name; P.targetSec=e.targetSec;
+    if(P.clips.length){highlights=[{id:C.uid('hl'),start:e.start,end:e.end,score:85,reasons:[e.name],text:e.theme,checked:true}];applyHighlights(true);}
+    applyI18n();commit();document.getElementById('step3').scrollIntoView({behavior:'smooth'});}); }
+ document.getElementById('splitEpsBtn').onclick=()=>{ readForm();
+   const r=C.splitEpisodes(currentCuesForScoring(),{episodes:+document.getElementById('epCount').value||6,
+     perEpSec:+document.getElementById('epSec').value||60,perEpSegs:+document.getElementById('epSegs').value||5,
+     method:document.getElementById('epMethod').value,totalDur:C.timelineDur(P.clips)||undefined,
+     keep:P.keep.split(/[,，]/).filter(Boolean)});
+   eps=r.episodes; P.episodes=eps; save(); renderEps();
+   if(r.warnings.length) alert(r.warnings.join('\n')); };
+ document.getElementById('seriesExportBtn').onclick=()=>{ if(!eps.length) return;
+   const series=P.title||'系列';
+   downloadText(series+'-playlist.txt',C.seriesPlaylist(series,eps,P.format));
+   downloadText(series+'-calendar.txt',eps.map((e,i)=>'Day '+(i+1)+'：'+C.episodeFileName(series,e,P.format)+'（唔自動上載，逐次批准）').join('\n'));
+   downloadText(series+'-episodes.json',JSON.stringify({series,episodes:eps},null,2),'application/json'); };
+},140));
+</script>
+
+<script>
+document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{
+ const $id=id=>document.getElementById(id);
+ const paintV11=()=>{ document.querySelectorAll('#v11Card [data-i2],#seriesCard [data-i2]').forEach(el=>el.textContent=t(el.dataset.i2));
+   $id('faceRunBtn').textContent='◎ '+t('faceRun'); $id('asrRunBtn').textContent='🎙 '+t('asrRun');
+   $id('beatRunBtn').textContent='♩ '+t('beatRun'); $id('beatApplyBtn').textContent=t('beatApply');
+   $id('faceMode').options[0].textContent=t('faceLargest'); $id('faceMode').options[1].textContent=t('faceNearest');
+   const plan=C.episodeChoicePlan($id('epCount').value);
+   $id('epPresetChips').innerHTML=plan.presets.map(n=>'<button class="chip'+(plan.count===n?' on':'')+'" data-epn="'+n+'" style="font-size:1.15em;padding:12px 18px">'+n+' 集</button>').join('');
+   document.querySelectorAll('[data-epn]').forEach(b=>b.onclick=()=>{ $id('epCount').value=b.dataset.epn; paintV11(); }); };
+ paintV11(); $id('langSel').addEventListener('change',()=>setTimeout(paintV11,80));
+ $id('epCount').addEventListener('input',paintV11);
+ // guard: user must choose episode count (no forced 6)
+ const origSplit=$id('splitEpsBtn').onclick;
+ $id('splitEpsBtn').onclick=e=>{ const plan=C.episodeChoicePlan($id('epCount').value);
+   if(!plan.ok){ alert(t('needEpCount')); $id('epCount').focus(); return; }
+   $id('epCount').value=plan.count; if(origSplit) origSplit(e); };
+ // --- A. Face tracking via FaceDetector (position only) ---
+ $id('faceRunBtn').onclick=async()=>{
+   const clip=selClip()||P.clips.find(c=>media.has(c.mediaId)&&media.get(c.mediaId).type==='video');
+   const m=clip&&media.get(clip.mediaId);
+   if(!clip||!m||!m.el){ $id('faceOut').textContent='⚠ 先匯入影片並揀一個片段。'; return; }
+   if(!('FaceDetector' in window)){ $id('faceOut').textContent='⚠ 呢個瀏覽器冇 FaceDetector，已保留手動焦點（進階工具私隱面板）。唔會假裝追蹤。'; return; }
+   const el=m.el, dur=Math.min(el.duration||clip.out, clip.out), samples=[];
+   const det=new window.FaceDetector({fastMode:true,maxDetectedFaces:5});
+   const prevT=el.currentTime; $id('faceOut').textContent='追蹤緊…（只讀位置，唔識別身份）';
+   for(let tt=clip.in; tt<=dur; tt+=0.5){ el.currentTime=tt;
+     await new Promise(r=>{ const to=setTimeout(r,350); el.onseeked=()=>{clearTimeout(to);r();}; });
+     try{ const faces=await det.detect(el);
+       samples.push({t:+(tt-clip.in).toFixed(2),faces:faces.map(f=>({x:f.boundingBox.x/el.videoWidth,y:f.boundingBox.y/el.videoHeight,w:f.boundingBox.width/el.videoWidth,h:f.boundingBox.height/el.videoHeight}))});
+     }catch(e){ samples.push({t:+(tt-clip.in).toFixed(2),faces:[]}); } }
+   el.currentTime=prevT;
+   const r=C.faceSamplesToKfs(samples,{mode:$id('faceMode').value,alpha:0.35});
+   if(!r.ok){ $id('faceOut').textContent='⚠ 偵測唔到人臉（'+r.detected+'/'+r.total+' 幀），已降級手動焦點。'; return; }
+   snapshot(); clip.focusKfs=r.kfs; clip.focus=r.kfs[0]; P.faceTrack={detected:r.detected,total:r.total,at:Date.now()}; commit();
+   $id('faceOut').textContent='✓ 追蹤完成：'+r.detected+'/'+r.total+' 幀偵測到臉，生成 '+r.kfs.length+' 個平滑焦點關鍵幀，9:16 裁切會跟隨。'; };
+ // --- B. Local ASR: browser SpeechRecognition -> caption draft track ---
+ let asrRec=null;
+ $id('asrRunBtn').onclick=()=>{ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+   const plan=C.asrFallbackPlan({speechRecognition:!!SR,lang:$id('asrLang').value});
+   if(!SR){ $id('asrOut').textContent='⚠ 呢個瀏覽器冇語音辨識。桌面版可用本地 Whisper（faster-whisper/whisper.cpp，免費、本機唔上傳）出 SRT 再匯入；或貼逐字稿。工具冇內置模型，唔假裝。'; return; }
+   if(asrRec){ asrRec.stop(); asrRec=null; $id('asrRunBtn').textContent='🎙 '+t('asrRun'); return; }
+   const t0=performance.now(), results=[];
+   asrRec=new SR(); asrRec.lang=plan.lang; asrRec.continuous=true; asrRec.interimResults=false;
+   asrRec.onresult=e=>{ for(let i=e.resultIndex;i<e.results.length;i++) if(e.results[i].isFinal){
+     const now=(performance.now()-t0)/1000;
+     results.push({text:e.results[i][0].transcript,start:Math.max(0,now-3),end:now,final:true});
+     $id('asrOut').textContent='辨識緊（草稿，要自己校對）：'+results.map(r=>r.text).join(' '); } };
+   asrRec.onend=()=>{ if(!results.length) return; snapshot();
+     const cues=C.asrCuesFromResults(results,0);
+     addSubTrack($id('asrLang').value.startsWith('en')?'en':($id('asrLang').value==='zh-Hans'?'zh-Hans':'yue'),cues);
+     $id('asrOut').textContent='✓ 已生成 '+cues.length+' 句字幕草稿入新字幕軌，請逐句校對時間同文字。真辨識質素視裝置/環境，未保證。';
+     asrRec=null; $id('asrRunBtn').textContent='🎙 '+t('asrRun'); commit(); };
+   asrRec.onerror=ev=>{ $id('asrOut').textContent='⚠ 辨識停止（'+ev.error+'）。可改用桌面本地 Whisper 或貼逐字稿。'; asrRec=null; };
+   asrRec.start(); $id('asrRunBtn').textContent='⏹ 停止並生成字幕'; };
+ // --- C. Beat cutting via WebAudio energy onsets ---
+ let lastBeats=[];
+ $id('beatRunBtn').onclick=async()=>{
+   const f=$id('musicFile').files[0];
+   if(!f){ $id('beatOut').textContent='⚠ 先喺進階時間軸揀背景音樂檔，再偵測節拍。'; return; }
+   $id('beatOut').textContent='分析音樂緊…';
+   try{ const buf=await f.arrayBuffer(); const AC=window.AudioContext||window.webkitAudioContext;
+     const ctx=new AC(); const audio=await ctx.decodeAudioData(buf);
+     const ch=audio.getChannelData(0), sr=audio.sampleRate, hop=Math.floor(sr*0.05), energies=[];
+     for(let i=0;i<ch.length;i+=hop){ let sum=0; for(let j=i;j<Math.min(i+hop,ch.length);j+=16) sum+=ch[j]*ch[j];
+       energies.push({t:i/sr,rms:Math.sqrt(sum/Math.max(1,hop/16))}); }
+     const r=C.detectBeats(energies,{}); lastBeats=r.beats; P.beats=r.beats; P.bpmEstimate=r.bpm; save();
+     $id('beatOut').textContent=r.beats.length?('✓ 偵測到 '+r.beats.length+' 個節拍點，BPM 約 '+r.bpm+'（估計）。撳「切點吸附節拍」套用。'):'⚠ 偵測唔到明顯節拍，可手動剪或換音樂。';
+     $id('beatMarks').innerHTML=C.beatCutPoints(r.beats,+$id('beatEvery').value).slice(0,40)
+       .map(b=>'<span class="chip">♩ '+C.fmtTime(b)+'</span>').join('');
+   }catch(e){ $id('beatOut').textContent='⚠ 音樂分析失敗：'+e.message; } };
+ $id('beatApplyBtn').onclick=()=>{ if(!lastBeats.length&&!(P.beats||[]).length){ $id('beatOut').textContent='⚠ 先偵測節拍。'; return; }
+   const beats=lastBeats.length?lastBeats:P.beats; let acc=0; const cuts=[];
+   P.clips.forEach((c,i)=>{ acc+=C.clipDur(c); if(i<P.clips.length-1) cuts.push(+acc.toFixed(2)); });
+   if(!cuts.length){ $id('beatOut').textContent='⚠ 時間軸至少要兩個片段先有切點。'; return; }
+   const snapped=C.snapCutsToBeats(cuts,beats,{everyN:+$id('beatEvery').value,tolerance:0.6});
+   snapshot(); let prev=0;
+   snapped.forEach((s,i)=>{ const c=P.clips[i]; const target=Math.max(prev+0.5,s.to);
+     c.out=+(c.in+(target-prev)*(c.speed||1)).toFixed(2); prev=target; });
+   commit();
+   $id('beatOut').textContent='✓ 已吸附 '+snapped.filter(s=>s.snapped).length+'/'+snapped.length+' 個切點到節拍（每 '+$id('beatEvery').value+' 拍），唔啱可喺時間軸手動移。'; };
+},160));
+</script>
+<script>
+/* v1.2 wiring: multi-import, reliability, multicam, handover, QR, encrypted backup,
+   AI image, audio repair, templates, performance log. Honest local-first. */
+document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{
+ const $id=id=>document.getElementById(id);
+ const paint=()=>{ document.querySelectorAll('#v12Card [data-i2],#step1 [data-i2]').forEach(el=>el.textContent=t(el.dataset.i2)); };
+ paint(); $id('langSel').addEventListener('change',()=>setTimeout(paint,90));
+
+ /* ---- IndexedDB autosave + offline restore ---- */
+ const idb={db:null,
+  open(){ return new Promise((res,rej)=>{ if(!window.indexedDB) return rej(new Error('no-idb'));
+    const r=indexedDB.open('essencecut',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('kv');
+    r.onsuccess=()=>{ idb.db=r.result; res(); }; r.onerror=()=>rej(r.error); }); },
+  async put(k,v){ if(!idb.db) await idb.open();
+    return new Promise((res,rej)=>{ const tx=idb.db.transaction('kv','readwrite');
+      tx.objectStore('kv').put(v,k); tx.oncomplete=res; tx.onerror=()=>rej(tx.error); }); },
+  async get(k){ if(!idb.db) await idb.open();
+    return new Promise((res,rej)=>{ const rq=idb.db.transaction('kv').objectStore('kv').get(k);
+      rq.onsuccess=()=>res(rq.result); rq.onerror=()=>rej(rq.error); }); } };
+ const origSave=save;
+ save=function(){ origSave();
+   const payload=Object.assign({},C.sanitizeProject(P),{_savedAt:Date.now()});
+   idb.put('project',payload).catch(()=>{}); };
+ idb.get('project').then(saved=>{ if(saved&&saved.clips&&saved.clips.length&&!P.clips.length){
+     P=Object.assign(defaultProject(),saved); applyI18n(); commit();
+     const el=$id('importStatus'); if(el) el.textContent='✓ 已由本機自動保存還原項目（離線重開）。媒體檔要重新匯入先播到原片。'; }
+ }).catch(()=>{});
+
+ /* ---- multi-import: sequential queue, progress, duplicates, mixed types ---- */
+ const importQueue=[]; let importing=false;
+ const mediaMeta=()=>[...media.values()].map(m=>({name:m.name,kind:m.type,dur:m.dur||0,size:m.size||0}));
+ function renderMediaV12(){
+   const items=C.sortMedia(mediaMeta(),($id('mediaSort')||{}).value||'manual');
+   const tot=C.mediaTotals(mediaMeta());
+   const dup=C.dedupeMedia(mediaMeta());
+   $id('mediaTotals').textContent=media.size?(t('totalMedia')+'：'+tot.count+' 檔 · '+tot.videos+' 條片 · 總時長 '+C.fmtTime(tot.totalSec)+' · '+tot.totalMB+' MB'):'';
+   $id('dupOut').innerHTML=dup.dupes.length?('<p class="hint">⚠ '+esc(t('dupWarn'))+'：'+dup.dupes.map(d=>esc(d.name)).join('、')+'</p>'):'';
+   $id('mediaList').innerHTML=media.size?[...media.values()].map(m=>
+     '<span class="chip" draggable="true" data-media="'+m.id+'" title="'+esc(m.name)+'">'+
+     (m.thumb?'<img src="'+m.thumb+'" alt="" style="width:56px;height:32px;object-fit:cover;border-radius:6px;vertical-align:middle"> ':'')+
+     esc(m.name)+' · '+C.fmtTime(m.dur||0)+' · '+((m.size||0)/1048576).toFixed(1)+'MB · '+esc(m.ext||m.type)+
+     (m.status==='failed'?' ⚠':'')+
+     ' <button data-rmmedia="'+m.id+'" aria-label="'+esc(t('removeMedia'))+'">✕</button></span>').join('')
+     :'<span class="hint">'+esc(t('noMedia'))+'</span>';
+   $id('mediaList').querySelectorAll('[data-rmmedia]').forEach(b=>b.onclick=()=>{
+     const m=media.get(b.dataset.rmmedia); if(m&&m.url) URL.revokeObjectURL(m.url);
+     media.delete(b.dataset.rmmedia); snapshot();
+     P.clips=P.clips.filter(c=>c.mediaId!==b.dataset.rmmedia); commit(); });
+   // manual drag reorder of media chips -> reorder clips from those sources
+   let dragId=null;
+   $id('mediaList').querySelectorAll('[data-media]').forEach(ch=>{
+     ch.ondragstart=()=>{ dragId=ch.dataset.media; };
+     ch.ondragover=e=>e.preventDefault();
+     ch.ondrop=e=>{ e.preventDefault(); const target=ch.dataset.media; if(!dragId||dragId===target) return;
+       const arr=[...media.entries()]; const from=arr.findIndex(([k])=>k===dragId);
+       const to=arr.findIndex(([k])=>k===target); const [it]=arr.splice(from,1); arr.splice(to,0,it);
+       media.clear(); arr.forEach(([k,v])=>media.set(k,v)); renderMediaV12(); }; });
+ }
+ renderMedia=renderMediaV12;
+ function thumbOf(el,type){ try{ if(type!=='video'||!el.videoWidth) return '';
+   const cv=document.createElement('canvas'); cv.width=112; cv.height=64;
+   cv.getContext('2d').drawImage(el,0,0,112,64); return cv.toDataURL('image/jpeg',0.6); }catch(e){ return ''; } }
+ async function importOne(file,idx,total){
+   const cls=C.classifyImport(file.name,file.type);
+   const plan=C.chunkPlan(file.size);
+   $id('importStatus').textContent='匯入緊 '+(idx+1)+'/'+total+'：'+file.name+'（'+plan.sizeMB+' MB'+(plan.warn?'，大檔逐條處理':'')+'）';
+   if(cls.kind==='subtitle'){ const text=await file.text(); snapshot();
+     const cues=C.parseSubtitles(text,file.name);
+     if(cues.length) addSubTrack(lang==='en'?'en':'zh-Hant',cues); else P.transcript=text;
+     commit(); return {ok:true,kind:'subtitle'}; }
+   if(!cls.supported){ $id('importStatus').textContent='⚠ '+file.name+' 格式唔支援（'+cls.ext+'）。建議先用桌面轉檔（如 BatchMedia Pro）轉 MP4/WebM 再匯入；其他檔案繼續。';
+     return {ok:false,kind:cls.kind,note:cls.note}; }
+   return new Promise(resolve=>{
+     const id=C.uid('media'); const url=URL.createObjectURL(file);
+     const m={id,name:file.name,url,type:cls.kind,dur:0,el:null,size:file.size,ext:cls.ext,status:'loading',thumb:''};
+     media.set(id,m); renderMediaV12();
+     const done=(dur,failed)=>{ m.dur=dur||10; m.status=failed?'failed':'ready';
+       if(m.el&&cls.kind==='video') m.thumb=thumbOf(m.el,'video');
+       snapshot();
+       P.clips.push({id:C.uid('clip'),mediaId:id,name:file.name,kind:cls.kind,source:file.name,
+         in:0,out:m.dur,srcDur:m.dur,speed:1,volume:1,muted:false,fadeIn:0,fadeOut:0});
+       commit(); resolve({ok:!failed,kind:cls.kind}); };
+     if(cls.kind==='image'){ const img=new Image(); img.onload=()=>{m.el=img;m.thumb=url;done(4);};
+       img.onerror=()=>done(4,true); img.src=url; }
+     else { const el=document.createElement(cls.kind); el.src=url; el.preload='metadata'; el.playsInline=true; m.el=el;
+       el.onloadedmetadata=()=>done(isFinite(el.duration)?el.duration:10);
+       el.onerror=()=>done(10,true); } });
+ }
+ async function runImportQueue(){
+   if(importing) return; importing=true; let ok=0,fail=0; const total=importQueue.length; let i=0;
+   while(importQueue.length){ const f=importQueue.shift();
+     try{ const r=await importOne(f,i,total); r.ok?ok++:fail++; }
+     catch(e){ fail++; $id('importStatus').textContent='⚠ '+f.name+' 匯入失敗：'+e.message+'（繼續其他檔案）'; }
+     i++; }
+   importing=false;
+   $id('importStatus').textContent='✓ 匯入完成：成功 '+ok+' 檔'+(fail?'，失敗/唔支援 '+fail+' 檔（已逐條標示）':'')+'。揀下面三種用法。';
+   renderMediaV12(); }
+ addMediaFile=function(file){ importQueue.push(file); runImportQueue(); };
+ const drop=$id('dropZone');
+ if(drop){ ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.style.outline='3px dashed var(--acc)';}));
+   ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.style.outline='';}));
+   drop.addEventListener('drop',e=>{ [...e.dataTransfer.files].forEach(f=>importQueue.push(f)); runImportQueue(); }); }
+ if($id('mediaSort')) $id('mediaSort').onchange=renderMediaV12;
+ // three ways to use multiple videos
+ const useMode=mode=>{ const plan=C.multiUsePlan(mediaMeta(),mode,
+     {episodes:+($id('epCount').value||0)||undefined,targetSec:+P.targetSec||60});
+   if(!plan.ok){ $id('importStatus').textContent='⚠ 先匯入至少一條影片。'; return; }
+   snapshot();
+   if(mode==='episodes'){ $id('epCount').value=plan.episodes;
+     $id('importStatus').textContent='✓ 每條各剪一集：共 '+plan.episodes+' 集（集數可喺系列模式改）。'+
+       plan.assignments.map(a=>'EP'+a.ep+'：'+a.sources.join('、')).join('；');
+     document.getElementById('seriesCard').scrollIntoView({behavior:'smooth'}); }
+   else if(mode==='cross'){ $id('importStatus').textContent='✓ 跨片抽精華：'+
+       plan.assignments.map(a=>a.source+' 約 '+a.shareSec+'s').join('；')+'。撳「AI 搵精華」跨片分析，片段會標來源。';
+     aiPick(); }
+   else $id('importStatus').textContent='✓ 合併成一條：'+plan.assignments.length+' 條順序入時間軸，總長 '+C.fmtTime(plan.totalSec)+'。再撳「AI 搵精華」。';
+   P.multiUse={mode,plan,at:Date.now()}; commit(); };
+ if($id('useMergeBtn')) $id('useMergeBtn').onclick=()=>useMode('merge');
+ if($id('useEpisodesBtn')) $id('useEpisodesBtn').onclick=()=>useMode('episodes');
+ if($id('useCrossBtn')) $id('useCrossBtn').onclick=()=>useMode('cross');
+
+ /* ---- reliable export: mime plan + downgrade retry ---- */
+ const supportedMimes=()=>['video/mp4;codecs=avc1,mp4a.40.2','video/mp4;codecs=avc1','video/mp4',
+   'video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']
+   .filter(m=>{ try{ return window.MediaRecorder&&MediaRecorder.isTypeSupported(m); }catch(e){ return false; } });
+ if($id('recPlanBtn')) $id('recPlanBtn').onclick=()=>{ const p=C.recorderPlan(supportedMimes());
+   $id('recPlanOut').textContent=p.ok?('✓ 呢部裝置會出 '+p.ext.toUpperCase()+'（'+p.mime+'）'+
+     (p.ext==='webm'?'；要 MP4 用桌面程式版。':'')):'⚠ 呢部裝置冇 MediaRecorder，請用桌面程式版出片。'; };
+ const origExport=exportVideo;
+ exportVideo=async function(){ const ladder=C.exportLadder(P.quality); let lastErr=null;
+   for(let attempt=0;attempt<ladder.length;attempt++){ const plan=C.exportRetryPlan(P.quality,attempt);
+     const keep=P.quality; P.quality=plan.quality;
+     try{ if(attempt) $id('exportStatus').textContent='⚠ 上次輸出失敗，自動降到 '+plan.quality+' 重試…';
+       await origExport(); P.quality=keep;
+       if(attempt) $id('exportStatus').textContent+='（已降解像度成功）';
+       return; }
+     catch(e){ lastErr=e; P.quality=keep; } }
+   $id('exportStatus').textContent='⚠ 輸出失敗：'+(lastErr?lastErr.message:'')+'。建議用桌面程式版出 MP4，或減短片段再試。'; };
+ const expBtn=$id('exportVideoBtn'); if(expBtn) expBtn.onclick=exportVideo;
+
+ /* ---- Cantonese accuracy ---- */
+ const parseGlossary=()=>($id('glossaryText').value||'').split(/\n+/).map(l=>l.split('='))
+   .filter(p=>p.length===2&&p[0].trim()).map(p=>({from:p[0].trim(),to:p[1].trim()}));
+ let lastGlossPreview=null;
+ if($id('glossPrevBtn')) $id('glossPrevBtn').onclick=()=>{ const tr=P.subTracks[0];
+   if(!tr){ $id('glossPrevOut').innerHTML='<p class="hint">⚠ 未有字幕軌。</p>'; return; }
+   lastGlossPreview=C.glossaryPreview(tr.cues,parseGlossary());
+   $id('glossPrevOut').innerHTML=lastGlossPreview.count?lastGlossPreview.changes.slice(0,20).map(c=>
+     '<p class="hint">'+C.fmtTime(c.start)+'：<s>'+esc(c.before)+'</s> → '+esc(c.after)+'</p>').join('')
+     :'<p class="hint">✓ 冇需要校正嘅句子。</p>'; };
+ if($id('glossApplyBtn')) $id('glossApplyBtn').onclick=()=>{ const tr=P.subTracks[0]; if(!tr) return;
+   snapshot(); tr.cues=C.applyGlossary(tr.cues,parseGlossary()); commit();
+   $id('glossPrevOut').innerHTML='<p class="hint">✓ 已套用詞庫校正（可復原）。</p>'; };
+ if($id('verifyBtn')) $id('verifyBtn').onclick=()=>{ const tr=P.subTracks[0];
+   const r=C.verifyChecklist(tr?tr.cues:[],parseGlossary());
+   $id('verifyOut').innerHTML=r.count?r.items.slice(0,30).map(i=>'<p class="hint">☐ '+C.fmtTime(i.start)+' '+
+     esc(i.text)+'（'+(i.type==='scripture'?'經文請人手核對原文':'專名檢查串法')+'）</p>').join('')
+     :'<p class="hint">✓ 冇偵測到經文引用/專名。</p>'; };
+ if($id('speakerListBtn')) $id('speakerListBtn').onclick=()=>{ const tr=P.subTracks[0];
+   if(!tr){ $id('speakerOut').innerHTML='<p class="hint">⚠ 未有字幕軌。</p>'; return; }
+   const names=$id('speakerNames').value.split(/[,，]/).map(s=>s.trim()).filter(Boolean);
+   const render=()=>{ $id('speakerOut').innerHTML=tr.cues.slice(0,40).map(c=>
+     '<p class="hint"><button data-cycle="'+c.id+'">'+esc(c.speaker||'（未標）')+'</button> '+
+     C.fmtTime(c.start)+' '+esc(c.text)+'</p>').join('');
+     $id('speakerOut').querySelectorAll('[data-cycle]').forEach(b=>b.onclick=()=>{
+       snapshot(); tr.cues=C.cycleSpeaker(tr.cues,b.dataset.cycle,names); save(); render(); renderSubTracks(); }); };
+   render(); };
+ if($id('transTestBtn')) $id('transTestBtn').onclick=async()=>{
+   const agent=agents.find(a=>a.baseUrl&&a.model);
+   const plan=C.translatePlan(agent,P.subTracks[0]?P.subTracks[0].cues:[],'en');
+   if(!plan.ok){ const mock=C.parseTranslateReply('["Hello","Grace"]',2);
+     $id('transTestOut').textContent='未設定 Agent：翻譯會保留原文標「待翻譯」。Mock 解析測試 '+(mock.ok?'✓ 通過':'✗')+'。設定本地/免費 Agent 後可真連接。'; return; }
+   $id('transTestOut').textContent='測試緊（'+plan.mode+'）…';
+   try{ const r=await callAgent(agent,'Reply ONLY a JSON array of 2 strings: ["OK","OK"]');
+     const parsed=C.parseTranslateReply(r,2);
+     $id('transTestOut').textContent=parsed.ok?'✓ 翻譯連接正常（'+plan.mode+'）。':'⚠ 連到但回覆格式唔啱，翻譯會保留原文。';
+   }catch(e){ $id('transTestOut').textContent='⚠ 連接失敗：'+e.message+'（CORS/Key/本地服務未開）。翻譯保留原文唔填假翻譯。'; } };
+
+ /* ---- multicam sync + proxy ---- */
+ const energiesOf=async file=>{ const buf=await file.arrayBuffer();
+   const AC=window.AudioContext||window.webkitAudioContext; const ctx=new AC();
+   const audio=await ctx.decodeAudioData(buf); const ch=audio.getChannelData(0),sr=audio.sampleRate;
+   const hop=Math.floor(sr*0.1),out=[];
+   for(let i=0;i<ch.length;i+=hop){ let s=0; for(let j=i;j<Math.min(i+hop,ch.length);j+=32) s+=ch[j]*ch[j];
+     out.push({t:i/sr,rms:Math.sqrt(s/Math.max(1,hop/32))}); }
+   ctx.close().catch(()=>{}); return out; };
+ if($id('syncBtn')) $id('syncBtn').onclick=async()=>{ const f2=$id('cam2File').files[0];
+   const main=[...media.values()].find(m=>m.type==='video'||m.type==='audio');
+   if(!f2||!main){ $id('syncOut').textContent='⚠ 先匯入主機位影片，再揀第二機位檔。'; return; }
+   $id('syncOut').textContent='分析波形緊…';
+   try{ const mainFile=await (await fetch(main.url)).blob();
+     const [a,b]=await Promise.all([energiesOf(mainFile),energiesOf(f2)]);
+     const r=C.estimateOffset(a,b,{maxLagSec:60});
+     const manual=+$id('syncOffsetInput').value||0;
+     P.multicam={offsetSec:r.offsetSec,manual,confidence:r.confidence,second:f2.name};
+     $id('syncOffsetInput').value=(r.offsetSec+manual).toFixed(1); save();
+     $id('syncOut').textContent=r.ok?('✓ 第二機位偏移約 '+r.offsetSec+' 秒（信心 '+r.confidence+'），可手動微調。主畫面/投影片切換點喺時間軸分割標記。')
+       :'⚠ 波形相似度低（信心 '+r.confidence+'），請手動對齊偏移。';
+   }catch(e){ $id('syncOut').textContent='⚠ 波形分析失敗：'+e.message+'。可手動輸入偏移。'; } };
+ if($id('proxyChk')) $id('proxyChk').onchange=e=>{ P.proxyPreview=!!e.target.checked; save();
+   if(e.target.checked){ const cv=$id('stage'); const p=C.proxyPlan(cv.width,cv.height);
+     $id('syncOut').textContent='Proxy 預覽：'+p.w+'×'+p.h+'（輸出仍用原解像度）。桌面版可用 --proxy 生成低清檔。'; } };
+
+ /* ---- handover XML / QR / encrypted backup ---- */
+ if($id('fcpxmlBtn')) $id('fcpxmlBtn').onclick=()=>{ readForm();
+   downloadText((P.title||'essencecut')+'.fcpxml',C.buildFCPXML(P),'application/xml'); };
+ if($id('premiereBtn')) $id('premiereBtn').onclick=()=>{ readForm();
+   downloadText((P.title||'essencecut')+'-premiere.xml',C.buildPremiereXML(P),'application/xml'); };
+ let lastQrSvg='';
+ const makeQr=()=>{ const text=$id('qrText').value.trim()||location.href;
+   const r=C.qrSvg(text,8); if(!r.ok){ $id('qrOut').innerHTML='<p class="hint">⚠ 文字太長（QR 本機版上限約 106 bytes），請縮短連結。</p>'; return null; }
+   lastQrSvg=r.svg; $id('qrOut').innerHTML=r.svg.replace('<svg ','<svg style="max-width:180px;height:auto" ');
+   return r; };
+ if($id('qrBtn')) $id('qrBtn').onclick=()=>{ const r=makeQr(); if(!r) return; snapshot();
+   P.clips.push({id:C.uid('clip'),mediaId:'',name:'QR 連結卡',kind:'card',
+     text:'📱 掃描 QR\n'+$id('qrText').value.trim(),in:0,out:4,srcDur:4,speed:1,volume:1,muted:true,
+     fadeIn:0.3,fadeOut:0.3,hue:160,qrSvg:lastQrSvg}); commit(); };
+ if($id('qrDlBtn')) $id('qrDlBtn').onclick=()=>{ if(makeQr()) downloadText('qr-card.svg',lastQrSvg,'image/svg+xml'); };
+ if($id('encExportBtn')) $id('encExportBtn').onclick=async()=>{ readForm();
+   const r=await C.encryptBackup(P,$id('backupPw').value);
+   if(!r.ok){ $id('encOut').textContent='⚠ 密碼最少 6 個字。密碼唔會儲存，唔見咗救唔返。'; return; }
+   downloadText((P.title||'essencecut')+'-encrypted-backup.json',JSON.stringify(r.envelope,null,2),'application/json');
+   $id('encOut').textContent='✓ 已加密匯出（AES-GCM，Key 已剔除）。'; };
+ if($id('encImportBtn')) $id('encImportBtn').onclick=()=>{ $id('encFile').click(); };
+ if($id('encFile')) $id('encFile').onchange=async e=>{ const f=e.target.files[0]; if(!f) return;
+   try{ const env=JSON.parse(await f.text());
+     const r=await C.decryptBackup(env,$id('backupPw').value);
+     if(!r.ok){ $id('encOut').textContent='⚠ 解密失敗：密碼唔啱或檔案損壞。'; return; }
+     snapshot(); P=Object.assign(defaultProject(),r.project); applyI18n(); commit();
+     $id('encOut').textContent='✓ 已解密還原項目。';
+   }catch(err){ $id('encOut').textContent='⚠ 匯入失敗：'+err.message; }
+   e.target.value=''; };
+
+ /* ---- AI image insert (BYOK direct, honest fallback) ---- */
+ if($id('aiImageBtn')) $id('aiImageBtn').onclick=async()=>{
+   const agent=agents.find(a=>a.baseUrl);
+   const prompt=$id('insertPrompt').value||P.title||'highlight cover';
+   const plan=C.imageGenPlan(agent,prompt,P.format);
+   const fallback=why=>{ snapshot();
+     P.clips.push({id:C.uid('clip'),mediaId:'',name:'AI 插入（本機圖卡）',kind:'card',text:prompt,
+       in:0,out:4,srcDur:4,speed:1,volume:1,muted:true,fadeIn:0.3,fadeOut:0.3,hue:200});
+     commit(); $id('aiImageOut').textContent='⚠ '+why+' 已降級本機動態圖卡插入。'; };
+   if(!plan.ok){ fallback('未設定生圖 Agent。'); return; }
+   $id('aiImageOut').textContent='生圖緊（'+plan.mode+'）…';
+   try{ const res=await fetch(plan.endpoint,{method:'POST',
+       headers:Object.assign({'Content-Type':'application/json'},agent.key?{Authorization:'Bearer '+agent.key}:{}),
+       body:JSON.stringify(plan.body)});
+     if(!res.ok) throw new Error('HTTP '+res.status);
+     const parsed=C.parseImageReply(await res.json());
+     if(!parsed.ok) throw new Error(parsed.note);
+     const src=parsed.kind==='b64'?'data:image/png;base64,'+parsed.data:parsed.data;
+     const img=new Image(); img.crossOrigin='anonymous';
+     img.onload=()=>{ const id=C.uid('media');
+       media.set(id,{id,name:'AI 生圖',url:src,type:'image',dur:4,el:img,size:0,ext:'png',status:'ready',thumb:src});
+       snapshot(); P.clips.push({id:C.uid('clip'),mediaId:id,name:'AI 生圖插入',kind:'image',source:'AI',
+         in:0,out:4,srcDur:4,speed:1,volume:1,muted:true,fadeIn:0.3,fadeOut:0.3});
+       commit(); $id('aiImageOut').textContent='✓ AI 生圖已插入時間軸。'; };
+     img.onerror=()=>fallback('圖片載入失敗（CORS）。');
+     img.src=src;
+   }catch(e){ fallback('生圖連接失敗：'+e.message+'（CORS/Key/本地服務）。'); } };
+
+ /* ---- audio repair / templates / performance ---- */
+ if($id('audioRepairBtn')) $id('audioRepairBtn').onclick=()=>{ const plan=C.audioRepairPlan(
+     {denoise:$id('arDenoise').checked,dereverb:$id('arDereverb').checked,loudnorm:$id('arLoud').checked});
+   P.audioRepair={denoise:$id('arDenoise').checked,dereverb:$id('arDereverb').checked,loudnorm:$id('arLoud').checked};
+   save(); $id('audioRepairOut').textContent='設定已存入項目，桌面版渲染真做：ffmpeg '+plan.ffmpeg+'。WebApp 預覽唔即時修復，唔假裝。'; };
+ if($id('tplList')){ $id('tplList').innerHTML=C.TEMPLATES_V12.map(tp=>
+     '<button class="chip" data-tpl="'+tp.id+'">'+esc(tp.scene)+'：'+esc(tp.cover.label)+'</button>').join('');
+   $id('tplList').querySelectorAll('[data-tpl]').forEach(b=>b.onclick=()=>{
+     const tp=C.TEMPLATES_V12.find(x=>x.id===b.dataset.tpl);
+     P.template=tp.id; P.titleCard=P.titleCard||tp.cover.label; save();
+     $id('tplOut').textContent='✓ 已套用「'+tp.scene+'」範本：'+tp.structure.join(' → ')+'；系列分集會用同一封面風格批量套用。';
+     syncForm(); }); }
+ let perf=[]; try{ perf=JSON.parse(localStorage.getItem('ec-perf')||'[]'); }catch(e){}
+ if($id('perfAddBtn')) $id('perfAddBtn').onclick=()=>{ perf.push({hook:$id('perfHook').value||'未標',
+     lengthBucket:$id('perfLen').value||'未標',views:+$id('perfViews').value||0,
+     completion:+$id('perfComp').value||0,at:Date.now()});
+   try{ localStorage.setItem('ec-perf',JSON.stringify(perf)); }catch(e){}
+   $id('perfOut').innerHTML='<p class="hint">✓ 已記錄（只存呢部裝置，唔上傳）。共 '+perf.length+' 條。</p>'; };
+ if($id('perfAdviceBtn')) $id('perfAdviceBtn').onclick=()=>{ const r=C.performanceAdvice(perf);
+   $id('perfOut').innerHTML=r.ok?r.advice.map(a=>'<p class="hint">💡 '+esc(a)+'</p>').join('')
+     :'<p class="hint">記錄至少 2 條表現先有學習建議（本機，唔收集上傳）。</p>'; };
+ renderMediaV12();
+},220));
+</script>
+<script>
+/* v1.2b manuscript + market-reference wiring */
+(function(){ const C=window.EssenceCore; const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function cues(){ const tr=(state.project.subTracks||[])[0]; return tr?tr.cues:[]; }
+let lastAlign=null, txBackup=null, recipes=JSON.parse(localStorage.getItem('essencecut-recipes')||'[]');
+/* manuscript templates + import */
+C.MANUSCRIPT_TEMPLATES.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.label;$('msTemplate').appendChild(o);});
+$('msTemplate').onchange=e=>{const t=C.MANUSCRIPT_TEMPLATES.find(x=>x.id===e.target.value);if(t)$('msText').value=t.text;};
+async function docxText(file){ const buf=new Uint8Array(await file.arrayBuffer());
+  const dv=new DataView(buf.buffer); let off=0;
+  while(off+30<buf.length){ if(dv.getUint32(off,true)!==0x04034b50)break;
+    const method=dv.getUint16(off+8,true), csize=dv.getUint32(off+18,true);
+    const nlen=dv.getUint16(off+26,true), elen=dv.getUint16(off+28,true);
+    const name=new TextDecoder().decode(buf.slice(off+30,off+30+nlen));
+    const data=buf.slice(off+30+nlen+elen,off+30+nlen+elen+csize);
+    if(name==='word/document.xml'){ let xml;
+      if(method===0) xml=new TextDecoder().decode(data);
+      else if(window.DecompressionStream){ const ds=new DecompressionStream('deflate-raw');
+        xml=await new Response(new Blob([data]).stream().pipeThrough(ds)).text(); }
+      else throw new Error('no-decompress');
+      return xml.replace(/<w:p[ >]/g,'\n<w:p ').replace(/<[^>]+>/g,'')
+        .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/\n{2,}/g,'\n').trim(); }
+    off+=30+nlen+elen+csize; }
+  throw new Error('document.xml not found'); }
+$('msFile').onchange=async e=>{ const f=e.target.files[0]; if(!f)return;
+  try{ $('msText').value=/\.docx$/i.test(f.name)?await docxText(f):await f.text();
+    toast('稿件已匯入'); }
+  catch(err){ toast('呢個 DOCX 解析唔到，請喺 Word 全選複製貼上嚟呢度'); } };
+$('msVoice').onclick=()=>{ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){toast('呢個瀏覽器冇語音辨識，請貼上稿件');return;}
+  const r=new SR(); r.lang='yue-Hant-HK'; r.interimResults=false;
+  r.onresult=e=>{ $('msText').value+=e.results[0][0].transcript+'\n'; };
+  r.onerror=()=>toast('語音辨識失敗，請貼上稿件'); r.start(); toast('講緊稿件大意…'); };
+function align(){ lastAlign=C.alignManuscript($('msText').value,cues(),state.project.glossary||[]);
+  if(!lastAlign.ok){ $('msResult').innerHTML='<p>⚠ 要先有逐字稿時間碼（先做語音辨識或匯入字幕）先可自動對齊。</p>'; return null; }
+  $('msResult').innerHTML='<p>對齊 '+lastAlign.matched+' 句，搵唔到 '+lastAlign.unmatched+' 句，稿外片段 '+lastAlign.offScript.length+' 段。</p>'+
+   '<table style="width:100%"><tr><th>稿</th><th>片</th><th>信心</th></tr>'+
+   lastAlign.alignments.map(a=>'<tr><td>'+esc(a.sentence.text)+(a.sentence.scripture?' <small>'+esc(a.sentence.scripture)+'</small>':'')+
+    '</td><td>'+(a.cue?esc(a.cue.text)+' <small>'+C.fmtTime(a.cue.start)+'</small>':'<b>稿有但片冇講到</b> — 可提詞器補錄／AI 配音引導／B-roll 圖卡')+
+    '</td><td>'+Math.round(a.confidence*100)+'%</td></tr>').join('')+'</table>'+
+   (lastAlign.offScript.length?'<p>片有但唔喺稿入面（你決定留唔留）：'+lastAlign.offScript.map(c=>esc(c.text)).join('；')+'</p>':'');
+  return lastAlign; }
+$('msAlign').onclick=align;
+document.querySelectorAll('[data-msmode]').forEach(b=>b.onclick=()=>{ const a=align(); if(!a)return;
+  const plan=C.manuscriptModePlan(a,cues(),b.dataset.msmode);
+  if(plan.mode==='follow'){ txBackup=JSON.parse(JSON.stringify(state.project.clips));
+    state.project.clips=C.removeTimelineRanges(state.project.clips,plan.removeRanges);
+    toast('跟稿剪：剪走稿外 '+plan.removeRanges.length+' 段（可還原）'); }
+  else if(plan.mode==='reorder'){ txBackup=JSON.parse(JSON.stringify(state.project.clips));
+    state.project.clips=plan.order.map(o=>({id:C.uid('clip'),mediaId:(state.project.media[0]||{}).id||'main',
+      in:o.start,out:o.end,speed:1,label:o.text.slice(0,30)}));
+    toast('已按稿段落重排 '+plan.order.length+' 段'); }
+  else { state.project.msBoost=plan.boostedCueIds; toast('稿做參考：精華優先揀稿入面重點段（+'+plan.boost+' 分）'); }
+  save(); renderAll(); });
+$('msToSubs').onclick=()=>{ const a=align(); if(!a)return;
+  const sub=C.manuscriptToCues(a);
+  state.project.subTracks.push({id:C.uid('track'),lang:'zh-Hant',label:'稿件底稿',cues:sub,
+    style:Object.assign({},state.project.subTracks[0].style)});
+  save(); renderAll(); toast('已生成字幕底稿軌 '+sub.length+' 句，可再改多語'); };
+/* script rescue one-click */
+$('scriptRescueBtn').onclick=()=>{ if(!$('msText').value.trim()){toast('先貼上 script');$('msText').focus();return;}
+  if(!cues().length){toast('要先有逐字稿時間碼（辨識或匯入字幕）');return;}
+  const r=C.scriptRescuePlan($('msText').value,cues(),{mediaId:(state.project.media[0]||{}).id});
+  txBackup=JSON.parse(JSON.stringify(state.project.clips));
+  state.project.clips=r.orderedClips;
+  $('msResult').innerHTML='<h3>Script 覆蓋率 '+r.coverage+'%</h3><p>齊 '+r.complete+' 句 · 得一半 '+r.partial+
+   ' 句 · 缺 '+r.missing.length+' 句。已按 script 次序重排、逐句揀最佳 take。</p>'+
+   r.rows.map(row=>'<p>'+esc(row.sentence.text)+' — '+(row.best?
+     '最佳 take '+C.fmtTime(row.best.cue.start)+'（分 '+row.best.score+'，共 '+row.takes.length+' 個 take）':'<b>缺句</b>')+
+     (row.status==='missing'?' <button data-rerecord="'+esc(row.sentence.text)+'">提詞器只重錄呢句</button>':'')+'</p>').join('')+
+   (r.cleanup.length?'<p>自動清走建議：'+r.cleanup.map(x=>x.type+' '+C.fmtTime(x.start)).join('、')+'</p>':'')+
+   (r.offScriptGood.length?'<p>稿外但好嘅即興句（你揀留唔留）：'+r.offScriptGood.map(x=>esc(x.cue.text)).join('；')+'</p>':'');
+  document.querySelectorAll('[data-rerecord]').forEach(b=>b.onclick=()=>{
+    $('tpText').value=b.dataset.rerecord; $('tpDisplay').textContent=b.dataset.rerecord;
+    toast('提詞器已載入呢句，錄完入媒體庫再插入'); $('tpText').scrollIntoView({behavior:'smooth'}); });
+  save(); renderAll(); toast('亂講救援完成：覆蓋率 '+r.coverage+'%'); };
+/* transcript editing */
+function renderTx(){ $('txList').innerHTML=cues().map(c=>'<label style="display:block"><input type="checkbox" data-txdel="'+c.id+'"> '+
+  C.fmtTime(c.start)+' '+esc(c.text)+'</label>').join('')||'<p class="hint">未有逐字稿</p>'; }
+setInterval(()=>{ if($('txList')&&!$('txList').dataset.done){renderTx();$('txList').dataset.done=1;} },1500);
+function txPlan(){ const ids=[...document.querySelectorAll('[data-txdel]:checked')].map(x=>x.dataset.txdel);
+  return C.transcriptDeletePlan(cues(),ids,state.project.clips); }
+$('txPreview').onclick=()=>{ const p=txPlan(); toast('將刪 '+p.ranges.length+' 句／約 '+p.removedSec+' 秒畫面'); };
+$('txApply').onclick=()=>{ const p=txPlan(); txBackup=JSON.parse(JSON.stringify(state.project.clips));
+  state.project.clips=p.newClips;
+  state.project.subTracks[0].cues=p.keptCues; save(); renderAll(); renderTx(); toast('已同步刪畫面，可還原'); };
+$('txUndo').onclick=()=>{ if(txBackup){state.project.clips=txBackup;save();renderAll();toast('已還原');} };
+/* virality */
+$('virBtn').onclick=()=>{ const cs=cues(); if(!cs.length){toast('未有逐字稿');return;}
+  const cand={start:cs[0].start,end:cs[Math.min(5,cs.length-1)].end,text:cs.slice(0,6).map(c=>c.text).join('')};
+  const v=C.viralityBreakdown(cand,{clarityMode:$('clarityMode').checked||state.project.church});
+  $('virResult').innerHTML='<p><b>'+(v.mode==='clarity'?'清晰度':'吸引力')+'分數 '+v.display+'</b>（估計，唔保證爆紅）</p><p>開頭 '+v.parts.hook+
+   ' · 金句 '+v.parts.quote+' · 情緒 '+v.parts.emotion+' · 完整度 '+v.parts.completeness+' · 長度 '+v.parts.length+'</p>'; };
+/* recipes */
+function renderRecipes(){ $('recipeList').innerHTML=recipes.map((r,i)=>'<option value="'+i+'">'+esc(r.name)+'</option>').join(''); }
+renderRecipes();
+$('recipeSave').onclick=()=>{ recipes.push(C.makeRecipe(state.project,$('recipeName').value||'我的配方'));
+  localStorage.setItem('essencecut-recipes',JSON.stringify(recipes)); renderRecipes(); toast('配方已存'); };
+$('recipeApply').onclick=()=>{ const r=recipes[+$('recipeList').value]; if(!r)return;
+  const res=C.applyRecipe(state.project,r); if(res.ok){state.project=res.project;save();renderAll();toast('已套用配方：'+r.name);} };
+$('recipeExport').onclick=()=>{ const r=recipes[+$('recipeList').value]; if(!r)return;
+  download(new Blob([JSON.stringify(r,null,2)],{type:'application/json'}),'recipe.json'); };
+$('recipeFile').onchange=async e=>{ try{ const r=JSON.parse(await e.target.files[0].text());
+  if(r.magic!=='ESSENCECUT-RECIPE-1')throw 0; recipes.push(r);
+  localStorage.setItem('essencecut-recipes',JSON.stringify(recipes)); renderRecipes(); toast('配方已匯入'); }
+  catch(_){ toast('唔係有效配方檔'); } };
+/* auto zoom */
+$('zoomPlanBtn').onclick=()=>{ const sen=document.body.classList.contains('sen')||
+  matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const p=C.autoZoomPlan(state.project.clips,cues(),{sen:sen||!$('autoZoomOn').checked});
+  state.project.autoZoom=p; $('zoomResult').textContent=p.enabled?
+   '縮放關鍵幀 '+p.keyframes.length+' 個':'已關（SEN/減少動畫）'; save(); };
+/* teleprompter */
+let tpTimer=null,tpStream=null,tpRec=null,tpChunks=[];
+$('tpStart').onclick=()=>{ const plan=C.teleprompterPlan($('tpText').value,{wpm:+$('tpSpeed').value,
+    elder:document.body.classList.contains('elder')});
+  $('tpDisplay').style.fontSize=(2*plan.fontScale)+'em'; let i=0;
+  clearInterval(tpTimer); const show=()=>{ if(i>=plan.lines.length){clearInterval(tpTimer);
+      $('tpDisplay').textContent='完';return;}
+    $('tpDisplay').textContent=plan.lines[i].text;
+    tpTimer=setTimeout(show,plan.lines[i].dur*1000); i++; }; show(); };
+$('tpRecord').onclick=async()=>{ try{ tpStream=await navigator.mediaDevices.getUserMedia({video:true,audio:true});
+    $('tpVideo').srcObject=tpStream; tpChunks=[];
+    tpRec=new MediaRecorder(tpStream); tpRec.ondataavailable=e=>tpChunks.push(e.data);
+    tpRec.onstop=()=>{ const blob=new Blob(tpChunks,{type:tpRec.mimeType});
+      addMediaFile(new File([blob],'提詞器錄影.webm',{type:blob.type}));
+      tpStream.getTracks().forEach(t=>t.stop()); toast('錄影已入媒體庫'); };
+    tpRec.start(); $('tpStop').disabled=false; $('tpStart').click(); }
+  catch(e){ toast('冇相機權限或裝置唔支援，請喺瀏覽器設定允許相機'); } };
+$('tpStop').onclick=()=>{ if(tpRec)tpRec.stop(); $('tpStop').disabled=true; };
+/* sub templates */
+C.SUB_TEMPLATES.forEach(t=>{ const b=document.createElement('button'); b.textContent=t.label;
+  b.onclick=()=>{ const sen=document.body.classList.contains('sen');
+    state.project.subTracks=state.project.subTracks.map(tr=>C.applySubTemplate(tr,t.id,{sen}));
+    save(); renderAll(); toast('字幕模板：'+t.label+(sen?'（低刺激）':'')); };
+  $('subTplRow').appendChild(b); });
+/* bad takes */
+$('badBtn').onclick=()=>{ const r=C.badTakeCheck(cues(),state.project.energies||[],state.project.frames||null);
+  $('badResult').innerHTML=r.count?r.issues.map(i=>'<p>'+C.fmtTime(i.start)+' '+esc(i.detail)+'</p>').join(''):
+   '<p>冇偵測到壞鏡頭'+(r.checked.frames?'':'（全黑段未檢測：冇畫面數據）')+'</p>'; };
+})();
+</script>
+</body></html>

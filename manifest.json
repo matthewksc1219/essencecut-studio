@@ -1,0 +1,28 @@
+{
+  "version": "1.2.0",
+  "files": {
+    "index.html": "8066737cae4a485b1026b60e9e040bcae4460fc55f08750797407f1bb383418a",
+    "core.js": "f10ca4a28a72e0f4d3f53fd96a1293397517594d3db1716a77de51d933ea87a3",
+    "i18n.js": "770100613efcff242dde930450235e5e07335b65d0497df88298c70ac4c516b8",
+    "manifest.webmanifest": "79bb73572b40a8a8bf6372c32a58bf54907fa0d05d94def907ca9e289479da38",
+    "sw.js": "49b73289d943420a60d2b625c9c7385c6246f03bdb3057855c788f3aaf079bbd",
+    "README.md": "9bb721006af1e47241daa91004b83e4368559f2a03394bea49da80cc7cd28644",
+    "desktop/essencecut.py": "b5cee3871468b20f766f1f43cff91e5023e3be888ba03237f48eaad11c371bc9",
+    "docs/PRODUCT_COMPARISON.md": "c46ef54245f1a0b117feda9d01501c1dfd7e4efeb4d089e825bb5b94086fc06e",
+    "docs/ROADMAP.md": "c4d8e0c9663ccd1ab3ae95e97ba10a9f9a86fd0f5394f16ce50ee217fd61e2ed",
+    "docs/NAMING.md": "b8b309277498a014f924462788e636e1d747d9c63e2b90ccc8e4a7d190f2cde2",
+    "docs/SELF_TRIAL.md": "aaf0f26e7f15eae48aefdcbd553f468c485c6c6cc6a8389345c3083595927454",
+    "docs/zh-CN/README.md": "fa2ccfa5472b1b9e3db624fd87c00759d560412f56f2417a8d6a4619915d6aa8",
+    "docs/en/README.md": "a3551f98c762b25560b96d232b9e09c5a38d314f9c4449f76902152ef9303a08",
+    "tests/test_core.js": "3875a2a57cf57d130d44da73f06b6580bdf9a3a4bcf761900177f30545ce5a6c",
+    "tests/test_cli.py": "39b0f61dd23bf15bf4bfadad1140d56670948ebd82af4fda02698c1970c343d1",
+    "scripts/automate.py": "83aa0f2eefacef934a76fe2ec525caecbe4ea5e9e7a1648c987546f09cea116a",
+    "icons/icon-64.png": "bfc7d4edd1f9f8511ea853a29de555b9e46b39e485c444866218866f2bfcea0a",
+    "icons/icon-180.png": "9d44b8a7841ca7315e992b6c9750ebb5b4de3c20d8fa0b25ecf259aa5a4e4e18",
+    "icons/icon-192.png": "52176c7bbd7e3a2d86cbb4faf0fa63b135abde561f8d0e5482d1e544b1867d7a",
+    "icons/icon-512.png": "92868d6a0368d62414aed040656656e7f4af8a78b51f009b16c50e757429fa6f",
+    ".github/workflows/ci.yml": "bdcb4ed66ab098fb7e4d37ce0de16509bda783afa7f1028388095bc15f2f0b59",
+    ".github/workflows/build.yml": "006ec20a3097eca973ca545e4dfc6e835bf9e271f2fed57b33e3e7d4a3be80c4"
+  },
+  "zip_sha256": "87aa4c0969475b10b542b2c35154e819dfd85e45321400ec565a7f5ef3c49004"
+}
