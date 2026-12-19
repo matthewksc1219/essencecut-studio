@@ -219,6 +219,52 @@ class TestWatchAutopilot(unittest.TestCase):
                                 capture_output=True, text=True)
             self.assertEqual(r3.returncode, 2)
 
+class TopicV14(unittest.TestCase):
+    def test_topic_plan(self):
+        plan = ec.topic_plan("感恩", keywords="教會,敬拜", target_sec=60)
+        self.assertTrue(plan["ok"])
+        self.assertEqual(len(plan["lines"]), 5)
+        self.assertEqual(plan["lines"][0]["keyword"], "教會")
+        self.assertTrue(plan["voice"]["id"].startswith("zh-HK-"))
+        self.assertIn("no bundled shared API key", plan["note"])
+        md = ec.topic_markdown(plan)
+        self.assertIn("Pexels", md)
+        with self.assertRaises(ValueError):
+            ec.topic_plan("  ")
+
+    def test_config_and_proxy(self):
+        with tempfile.TemporaryDirectory() as td:
+            cfg = os.path.join(td, "config.toml")
+            open(cfg, "w", encoding="utf-8").write(
+                '[essencecut]\nformat = "16:9"\ntargetSec = 45\napiKey = "sk-secret"\n')
+            loaded = ec.load_config(cfg)
+            self.assertEqual(loaded["format"], "16:9")
+            self.assertNotIn("apiKey", loaded)
+            js = os.path.join(td, "settings.json")
+            json.dump({"magic": "ESSENCECUT-SETTINGS-1",
+                       "settings": {"format": "1:1", "token": "x"}}, open(js, "w"))
+            self.assertEqual(ec.load_config(js), {"format": "1:1"})
+        env = ec.proxy_env("http://user:pass@127.0.0.1:7890")
+        self.assertEqual(env["safeUrl"], "http://127.0.0.1:7890")
+        self.assertTrue(env["hadPassword"])
+        with self.assertRaises(ValueError):
+            ec.proxy_env("ftp://example.com")
+
+    def test_topic_cli_and_portable(self):
+        cli = os.path.join(os.path.dirname(__file__), "..", "desktop", "essencecut.py")
+        with tempfile.TemporaryDirectory() as td:
+            out = os.path.join(td, "plan.md")
+            r = subprocess.run([sys.executable, cli, "--topic", "感恩",
+                                "--keywords", "教會,敬拜", "--out", out],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr[-1000:])
+            self.assertIn("主題出片計劃", open(out, encoding="utf-8").read())
+            r2 = subprocess.run([sys.executable, cli, "--portable"],
+                                capture_output=True, text=True)
+            self.assertEqual(r2.returncode, 0)
+            self.assertIn("免安裝", r2.stdout)
+            self.assertIn("唔用共享 Key", r2.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

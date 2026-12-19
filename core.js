@@ -169,7 +169,7 @@ function publishPack(project, highlights) { const title = project.title || '精�
 const SECRET_RE = /(api[_-]?key|secret|token|password|authorization|bearer|(^|[^a-z])pin([^a-z]|$))/i;
 function sanitizeProject(obj) { if (Array.isArray(obj)) return obj.map(sanitizeProject);
   if (obj && typeof obj === 'object') { const out = {};
-    for (const [k, v] of Object.entries(obj)) { if (SECRET_RE.test(k)) continue; if (k === 'agents') { out[k] = (v || []).map(a => { const c = Object.assign({}, a); delete c.key; return c; }); continue; } out[k] = sanitizeProject(v); }
+    for (const [k, v] of Object.entries(obj)) { if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue; if (SECRET_RE.test(k)) continue; if (k === 'id' && typeof v === 'string') { out[k] = v.replace(/[^A-Za-z0-9_-]/g, ''); continue; } if (k === 'agents') { out[k] = (v || []).map(a => { const c = Object.assign({}, a); delete c.key; return c; }); continue; } out[k] = sanitizeProject(v); }
     return out; }
   if (typeof obj === 'string' && /^(sk-|sk-ant-|AIza|gsk_|xai-)/.test(obj)) return '';
   return obj; }
@@ -1267,7 +1267,7 @@ function scriptRescuePlan(manuscript, cues, opts) { opts = opts || {};
 
 /* ---------- v1.3: prompt-first, Jyutping, schedule, performance, image-text,
    genre presets, link guide, dubbing guide, long-video, emoji captions, handover ---------- */
-const VERSION = '1.3.1';
+const VERSION = '1.4.0';
 const CN_NUM = { '一':1,'二':2,'兩':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'廿':20,'卅':30 };
 function cnNum(s) { s = String(s || '').trim(); if (/^\d+$/.test(s)) return +s;
   if (s.length === 1) return CN_NUM[s] || null;
@@ -1686,7 +1686,249 @@ function importHandoverPack(pack) {
     strippedSecrets: !before.clean, note: 'keys-and-pin-never-imported' };
 }
 
-return { VERSION, parsePromptRequirement, promptApplyPlan, JYUT_DICT, JYUT_WORDS, jyutpingDictSize, jyutpingOf, jyutpingTrack, jyutpingLearningRows, publishPackChecklist, schedulePlan, scheduleICS, parsePerfCSV, lengthBucket, perfAnalysis, QUOTE_SIZES, quoteCardsPlan, postCopy, imageTextPack, toSimplified, GENRE_PRESETS, genrePreset, applyGenrePreset, linkImportGuide, DUB_PROVIDERS, voiceDubGuide, dubMockPlan, longVideoPlan, analysisStateOps, EMOJI_KEYWORDS, emojiCaptionPlan, applyEmojiCaptions, verifyNoSecrets, handoverPack, importHandoverPack, recorderPlan, exportLadder, exportRetryPlan, chunkPlan, classifyImport, dedupeMedia, sortMedia, mediaTotals, multiUsePlan, glossaryPreview, cycleSpeaker, verifyChecklist, translatePlan, parseTranslateReply, estimateOffset, proxyPlan, switchPlan, buildFCPXML, buildPremiereXML, qrMatrix, qrSvg, encryptBackup, decryptBackup, imageGenPlan, parseImageReply, duckCurve, audioRepairPlan, TEMPLATES_V12, applyTemplateToSeries, performanceAdvice, removeTimelineRanges, transcriptDeletePlan, viralityBreakdown, makeRecipe, applyRecipe, autoZoomPlan, teleprompterPlan, SUB_TEMPLATES, applySubTemplate, badTakeCheck, normalizeForAlign, bigramSim, parseManuscript, alignManuscript, manuscriptModePlan, manuscriptToCues, MANUSCRIPT_TEMPLATES, takeScore, bestTakes, coverageReport, cleanupRanges, scriptRescuePlan, uid, smoothFocusKfs, pickMainFace, faceSamplesToKfs, detectBeats, beatCutPoints, snapCutsToBeats, asrCuesFromResults, asrFallbackPlan, episodeChoicePlan, splitEpisodes, episodeFileName, moveSegmentToEpisode, seriesPlaylist, bilingualRows, parseSpeakers, summarizeChapters, batchQueue, batchRun, learnGlossary, parseDurationInput, suggestSegmentCount, allocateSegments, mediaHealthCheck, threeLengths, rhythmCheck, emotionCurve, audiencePreview, brollSuggestions, repurposePack, handoverCSV, vocabCards, renderEstimate, multiVersionCandidates, hookVariants, batchCombos, applyGlossary, detectScriptureRefs, SCENES, detectCleanup, checkReadability, fixReadability, applyBrandKit, publishPackPlus, PRIVACY_CHECKLIST, focusAt, makeSnapshot, diffSummary, IDEA_ANGLES, ideaAnglesFromCues, INSPIRATION, drawInspiration, COACH_QUESTIONS, dailyPrompt, STRUCTURES, seriesCalendar, ideaLibraryOps, clamp, fmtTime, srtTime, vttTime, assTime, parseClock, parseSRT, parseVTT, parseASS, parseSubtitles,
+/* ---------- v1.4: topic-to-video (MoneyPrinterTurbo-inspired pattern, original code) ---------- */
+const VOICE_OPTIONS = [
+  { id: 'zh-HK-HiuMaanNeural', lang: 'yue', label: '廣東話女聲 HiuMaan', provider: 'edge-tts', free: true },
+  { id: 'zh-HK-HiuGaaiNeural', lang: 'yue', label: '廣東話女聲 HiuGaai', provider: 'edge-tts', free: true },
+  { id: 'zh-HK-WanLungNeural', lang: 'yue', label: '廣東話男聲 WanLung', provider: 'edge-tts', free: true },
+  { id: 'zh-CN-XiaoxiaoNeural', lang: 'zh', label: '普通話女聲 Xiaoxiao', provider: 'edge-tts', free: true },
+  { id: 'zh-TW-HsiaoChenNeural', lang: 'zh-tw', label: '台灣國語女聲 HsiaoChen', provider: 'edge-tts', free: true },
+  { id: 'en-US-AriaNeural', lang: 'en', label: 'English Aria', provider: 'edge-tts', free: true },
+  { id: 'local-system', lang: 'any', label: '本機系統語音（瀏覽器/桌面 TTS）', provider: 'local', free: true }];
+function voicePlan(opts) {
+  opts = opts || {};
+  const lang = opts.lang || 'yue';
+  const voice = VOICE_OPTIONS.find(v => v.id === opts.voiceId) ||
+    VOICE_OPTIONS.find(v => v.lang === lang) || VOICE_OPTIONS[0];
+  const rate = clamp(opts.rate == null ? 1 : +opts.rate, 0.5, 2);
+  const ratePct = Math.round((rate - 1) * 100);
+  return { voiceId: voice.id, label: voice.label, lang: voice.lang, provider: voice.provider,
+    free: true, rate, ratePct, edgeRate: (ratePct >= 0 ? '+' : '') + ratePct + '%',
+    charsPerSec: +(4.2 * rate).toFixed(2),
+    note: 'edge-tts-free-no-key-desktop-or-byok; cantonese-voices-listed-first; ' +
+      'webapp-preview-uses-browser-speech-if-available; verify-voice-language-by-listening-not-by-name' };
+}
+const TOPIC_HOOKS = [
+  t => '你有冇諗過，' + t + '其實可以好簡單？',
+  t => '三分鐘，同你講清' + t + '。',
+  t => '好多人對' + t + '都有個誤會，今日一次講明。',
+  t => '由今日開始，' + t + '唔使再估估下。'];
+const TOPIC_BEATS = ['背景', '重點一', '重點二', '例子', '方法', '提醒', '總結', '行動'];
+function topicScriptPlan(topic, opts) {
+  opts = opts || {};
+  topic = String(topic || '').trim();
+  if (!topic) return { ok: false, note: 'topic-required' };
+  const keywords = String(opts.keywords || '').split(/[,，、\s]+/).map(s => s.trim()).filter(Boolean);
+  const targetSec = clamp(opts.targetSec || 60, 10, 600);
+  const voice = voicePlan(opts);
+  const segCount = clamp(opts.segments || Math.max(3, Math.round(targetSec / 12)), 2, 30);
+  const perSec = targetSec / segCount;
+  const audience = opts.audience || 'adult';
+  const hooks = TOPIC_HOOKS.map(f => f(topic));
+  const hook = hooks[clamp(opts.hookIndex || 0, 0, hooks.length - 1)];
+  const lines = [];
+  for (let i = 0; i < segCount; i++) {
+    const beat = i === 0 ? '開頭' : i === segCount - 1 ? '結尾' : TOPIC_BEATS[Math.min(i, TOPIC_BEATS.length - 2)];
+    let text;
+    if (i === 0) text = hook;
+    else if (i === segCount - 1) text = '記住：' + topic + '，最緊要係開始行第一步。留言話我知你嘅想法。';
+    else if (beat === '例子') text = '舉個例，日常生活中' + topic + '最常見嘅情況，係我哋成日忽略細節。';
+    else if (beat === '方法') text = '方法好簡單：先定目標，再拆細步，每日做少少，' + topic + '就會見到進展。';
+    else if (beat === '提醒') text = '提提你，' + topic + '唔好急，穩陣行先至行得遠。';
+    else text = '講到' + topic + '，第' + i + '個重點係：先理解，再行動，最後檢討。';
+    const kw = keywords.length ? keywords[i % keywords.length] : topic;
+    const estSec = Math.max(2, Math.round(text.length / voice.charsPerSec));
+    lines.push({ index: i, beat, text, keyword: kw, stockKeyword: kw,
+      targetSec: +perSec.toFixed(1), estVoiceSec: estSec,
+      fit: opts.fit || 'cover', speed: 1, transition: i === 0 ? 'none' : (opts.transition || 'fade') });
+  }
+  let acc = 0;
+  const cues = lines.map(l => { const c = { id: uid('cue'), start: +acc.toFixed(2),
+    end: +(acc + Math.max(l.estVoiceSec, l.targetSec)).toFixed(2), text: l.text };
+    acc = c.end; return c; });
+  return { ok: true, topic, keywords, audience, targetSec, segments: segCount, hook, hooks,
+    lines, cues, totalEstSec: +acc.toFixed(1), voice,
+    format: opts.format || '9:16', styleId: opts.styleId || 'fresh-teach',
+    music: { volume: opts.musicVolume == null ? 0.25 : clamp(opts.musicVolume, 0, 1), ducking: true },
+    note: 'local-template-draft-edit-before-use; byok-ai-can-rewrite; stock-and-voice-are-guided-not-bundled' };
+}
+function stockSearchGuide(keyword, opts) {
+  opts = opts || {};
+  const q = encodeURIComponent(String(keyword || '').trim());
+  return { keyword: String(keyword || ''),
+    providers: [
+      { id: 'pexels', name: 'Pexels', url: 'https://www.pexels.com/search/videos/' + q + '/',
+        license: 'Pexels License：一般可免費使用，仍要睇每條素材頁面條款，唔好暗示代言。',
+        keyNote: '用家自己申請免費 API Key（唔綁卡）或手動下載；本程式唔內置共享 Key。' },
+      { id: 'pixabay', name: 'Pixabay', url: 'https://pixabay.com/videos/search/' + q + '/',
+        license: 'Pixabay Content License：一般可免費使用，仍要睇每條素材頁面條款。',
+        keyNote: '用家自己申請免費 API Key 或手動下載；本程式唔內置共享 Key。' },
+      { id: 'openverse', name: 'Openverse', url: 'https://openverse.org/search/image?q=' + q,
+        license: '逐項 CC 授權唔同，必須逐條核對標示要求。',
+        keyNote: '免 Key 搜尋；下載前核對授權。' }],
+    note: 'no-shared-api-key; download-then-import; keep-license-record-per-asset' };
+}
+function seededRand(seed) { let s = (seed || 42) % 2147483647; if (s <= 0) s += 2147483646;
+  return () => (s = s * 16807 % 2147483647) / 2147483647; }
+function matchStockSegments(lines, assets, opts) {
+  opts = opts || {};
+  const pool = (assets || []).slice();
+  const mode = opts.mode === 'random' ? 'random' : 'sequential';
+  const rnd = seededRand(opts.seed || 42);
+  const order = pool.map((a, i) => i);
+  if (mode === 'random') for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  return (lines || []).map((l, i) => {
+    const asset = pool.length ? pool[order[i % order.length]] : null;
+    return { index: i, keyword: l.keyword || l.stockKeyword || '', beat: l.beat || '',
+      assetId: asset ? (asset.id || asset.name || String(order[i % order.length])) : null,
+      assetName: asset ? (asset.name || '') : '',
+      missing: !asset, fit: l.fit || opts.fit || 'cover',
+      speed: clamp(l.speed || opts.speed || 1, 0.25, 4),
+      transition: l.transition || opts.transition || 'fade',
+      targetSec: l.targetSec || opts.perSec || 5,
+      note: asset ? 'matched-imported-asset' : 'download-stock-or-use-generated-card' };
+  });
+}
+const JOB_STAGES = ['script', 'voice', 'stock', 'captions', 'render'];
+function variantBatchPlan(base, axes, opts) {
+  base = base || {}; axes = axes || {}; opts = opts || {};
+  const hooks = axes.hooks && axes.hooks.length ? axes.hooks : [0];
+  const durations = axes.durations && axes.durations.length ? axes.durations : [base.targetSec || 60];
+  const formats = axes.formats && axes.formats.length ? axes.formats : [base.format || '9:16'];
+  const voices = axes.voices && axes.voices.length ? axes.voices : [base.voiceId || 'zh-HK-HiuMaanNeural'];
+  const cap = clamp(opts.cap || 24, 1, 100);
+  const jobs = [];
+  for (const h of hooks) for (const d of durations) for (const f of formats) for (const v of voices) {
+    if (jobs.length >= cap) break;
+    jobs.push({ id: uid('job'), topic: base.topic || '', hookIndex: h, targetSec: d, format: f,
+      voiceId: v, status: 'queued', stage: null, stageIndex: -1, progress: 0, error: null,
+      stages: JOB_STAGES.map(s => ({ id: s, status: 'pending' })) });
+  }
+  const totalCombos = hooks.length * durations.length * formats.length * voices.length;
+  return { jobs, totalCombos, capped: totalCombos > jobs.length,
+    note: 'queue-plan; render-uses-existing-export; failures-marked-per-job-retryable' };
+}
+function jobQueueOps(jobs, action, payload) {
+  payload = payload || {};
+  const list = (jobs || []).map(j => JSON.parse(JSON.stringify(j)));
+  const job = list.find(j => j.id === payload.id);
+  if (action === 'advance' && job) {
+    job.status = 'running';
+    if (job.stageIndex >= 0 && job.stages[job.stageIndex]) job.stages[job.stageIndex].status = 'done';
+    job.stageIndex++;
+    if (job.stageIndex >= JOB_STAGES.length) { job.status = 'done'; job.stage = null; job.progress = 1; }
+    else { job.stage = JOB_STAGES[job.stageIndex]; job.stages[job.stageIndex].status = 'running';
+      job.progress = +(job.stageIndex / JOB_STAGES.length).toFixed(2); }
+  } else if (action === 'fail' && job) {
+    job.status = 'failed'; job.error = payload.error || 'failed';
+    if (job.stageIndex >= 0 && job.stages[job.stageIndex]) job.stages[job.stageIndex].status = 'failed';
+  } else if (action === 'retry' && job) {
+    job.status = 'queued'; job.error = null;
+    job.stages.forEach(s => { if (s.status === 'failed') s.status = 'pending'; });
+    job.stageIndex = Math.max(-1, job.stageIndex - 1);
+  } else if (action === 'clearDone') {
+    return list.filter(j => j.status !== 'done');
+  }
+  return list;
+}
+function settingsExport(settings, opts) {
+  opts = opts || {};
+  const clean = sanitizeProject(settings || {});
+  const pack = { magic: 'ESSENCECUT-SETTINGS-1', version: VERSION,
+    exportedAt: opts.now || null, settings: clean };
+  pack.verifiedClean = verifyNoSecrets(pack).clean;
+  return pack;
+}
+function settingsImport(pack) {
+  if (!pack || pack.magic !== 'ESSENCECUT-SETTINGS-1') return { ok: false, note: 'not-a-settings-file' };
+  const before = verifyNoSecrets(pack);
+  return { ok: true, settings: sanitizeProject(pack.settings || {}),
+    strippedSecrets: !before.clean, note: 'keys-never-imported-enter-your-own' };
+}
+function configToml(settings) {
+  const s = sanitizeProject(settings || {});
+  const lines = ['# EssenceCut Studio settings (no keys in this file — enter your own in the app)',
+    '[essencecut]'];
+  const flat = {};
+  const walk = (v, prefix) => { if (v && typeof v === 'object' && !Array.isArray(v))
+      Object.entries(v).forEach(([k, x]) => walk(x, prefix ? prefix + '.' + k : k));
+    else flat[prefix] = v; };
+  walk(s, '');
+  Object.entries(flat).forEach(([k, v]) => {
+    if (typeof v === 'string') lines.push(k + ' = "' + v.replace(/"/g, '\\"') + '"');
+    else if (typeof v === 'number' || typeof v === 'boolean') lines.push(k + ' = ' + v);
+    else if (Array.isArray(v)) lines.push(k + ' = [' + v.map(x => '"' + String(x).replace(/"/g, '\\"') + '"').join(', ') + ']');
+  });
+  return lines.join('\n') + '\n';
+}
+function parseConfigToml(text) {
+  const out = {};
+  String(text || '').split(/\r?\n/).forEach(raw => {
+    const line = raw.trim();
+    if (!line || line.startsWith('#') || line.startsWith('[')) return;
+    const m = line.match(/^([A-Za-z0-9_.]+)\s*=\s*(.+)$/); if (!m) return;
+    let v = m[2].trim();
+    if (/^".*"$/.test(v)) v = v.slice(1, -1).replace(/\\"/g, '"');
+    else if (/^\[.*\]$/.test(v)) v = v.slice(1, -1).split(',').map(x => x.trim().replace(/^"|"$/g, '')).filter(Boolean);
+    else if (v === 'true') v = true; else if (v === 'false') v = false;
+    else if (!isNaN(+v)) v = +v;
+    const parts = m[1].split('.'); if (parts.some(x => ['__proto__','constructor','prototype'].includes(x))) return; let cur = out;
+    parts.slice(0, -1).forEach(p => { cur[p] = cur[p] || {}; cur = cur[p]; });
+    cur[parts[parts.length - 1]] = v;
+  });
+  return sanitizeProject(out);
+}
+function taskHistoryOps(list, entry, cap) {
+  const out = (list || []).slice();
+  if (entry) out.unshift(Object.assign({ at: entry.at || null }, entry));
+  return out.slice(0, clamp(cap || 50, 1, 500));
+}
+const SUB_STYLE_PRESETS = [
+  { id: 'clean', label: '清爽白字黑邊', font: 'sans', color: '#ffffff', bg: 'rgba(0,0,0,0.55)', stroke: '#000000', size: 1 },
+  { id: 'elder', label: '長者特大黃字', font: 'sans', color: '#ffe600', bg: 'rgba(0,0,0,0.75)', stroke: '#000000', size: 1.5 },
+  { id: 'church', label: '教會溫暖', font: 'serif', color: '#fff7e6', bg: 'rgba(60,40,20,0.6)', stroke: '#3c2814', size: 1.1 },
+  { id: 'pop', label: '短片彈跳', font: 'sans', color: '#ffffff', bg: 'rgba(230,80,40,0.85)', stroke: '#7a2400', size: 1.2 },
+  { id: 'minimal', label: '極簡無底', font: 'sans', color: '#ffffff', bg: 'transparent', stroke: '#000000', size: 0.95 },
+  { id: 'sen', label: 'SEN 低刺激', font: 'sans', color: '#f5f5f0', bg: 'rgba(40,50,60,0.8)', stroke: '#28323c', size: 1.25 }];
+function applySubStyle(project, presetId) {
+  const p = SUB_STYLE_PRESETS.find(x => x.id === presetId);
+  if (!p) return { ok: false, note: 'unknown-preset' };
+  const next = JSON.parse(JSON.stringify(project || {}));
+  next.subStyle = Object.assign({}, p);
+  return { ok: true, project: next, preset: p };
+}
+function musicDuckPreviewPlan(opts) {
+  opts = opts || {};
+  const vol = clamp(opts.volume == null ? 0.25 : opts.volume, 0, 1);
+  const duck = clamp(opts.duckLevel == null ? 0.3 : opts.duckLevel, 0, 1);
+  return { volume: vol, ducking: opts.ducking !== false, duckLevel: duck,
+    duringSpeech: +(vol * duck).toFixed(3), duringSilence: vol,
+    curve: duckCurve([{t:0,e:0},{t:1,rms:0.5},{t:2,e:0}], {musicVol: vol}),
+    note: 'preview-gain-only; final-mix-in-export-or-desktop' };
+}
+function proxyGuide(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return { ok: false, note: 'proxy-empty-optional-only-if-downloads-slow' };
+  let u; try { u = new URL(raw); } catch (e) { return { ok: false, note: 'proxy-url-invalid' }; }
+  if (!['http:', 'https:', 'socks5:'].includes(u.protocol))
+    return { ok: false, note: 'proxy-protocol-must-be-http-https-socks5' };
+  const hasPassword = !!u.password;
+  const safe = u.protocol + '//' + u.hostname + (u.port ? ':' + u.port : '');
+  return { ok: true, safeUrl: safe, hasPassword,
+    env: { HTTP_PROXY: safe, HTTPS_PROXY: safe },
+    cli: 'python3 desktop/essencecut.py --proxy-url ' + safe + ' …',
+    note: hasPassword ? 'password-detected-not-stored-not-echoed-use-env-var-yourself'
+      : 'desktop-cli-only; webapp-uses-browser-network-settings' };
+}
+function portablePlan() {
+  return { webapp: 'open-url-no-install', desktop: 'single-file-portable-no-installer',
+    settingsFile: 'one config file (JSON/TOML) import/export, keys excluded',
+    note: 'portable-build-via-github-actions-artifacts; no-admin-needed; ' +
+      'your-own-api-keys-only-no-shared-key' };
+}
+
+return { VERSION, VOICE_OPTIONS, voicePlan, TOPIC_HOOKS, topicScriptPlan, stockSearchGuide, matchStockSegments, JOB_STAGES, variantBatchPlan, jobQueueOps, settingsExport, settingsImport, configToml, parseConfigToml, taskHistoryOps, SUB_STYLE_PRESETS, applySubStyle, musicDuckPreviewPlan, proxyGuide, portablePlan, parsePromptRequirement, promptApplyPlan, JYUT_DICT, JYUT_WORDS, jyutpingDictSize, jyutpingOf, jyutpingTrack, jyutpingLearningRows, publishPackChecklist, schedulePlan, scheduleICS, parsePerfCSV, lengthBucket, perfAnalysis, QUOTE_SIZES, quoteCardsPlan, postCopy, imageTextPack, toSimplified, GENRE_PRESETS, genrePreset, applyGenrePreset, linkImportGuide, DUB_PROVIDERS, voiceDubGuide, dubMockPlan, longVideoPlan, analysisStateOps, EMOJI_KEYWORDS, emojiCaptionPlan, applyEmojiCaptions, verifyNoSecrets, handoverPack, importHandoverPack, recorderPlan, exportLadder, exportRetryPlan, chunkPlan, classifyImport, dedupeMedia, sortMedia, mediaTotals, multiUsePlan, glossaryPreview, cycleSpeaker, verifyChecklist, translatePlan, parseTranslateReply, estimateOffset, proxyPlan, switchPlan, buildFCPXML, buildPremiereXML, qrMatrix, qrSvg, encryptBackup, decryptBackup, imageGenPlan, parseImageReply, duckCurve, audioRepairPlan, TEMPLATES_V12, applyTemplateToSeries, performanceAdvice, removeTimelineRanges, transcriptDeletePlan, viralityBreakdown, makeRecipe, applyRecipe, autoZoomPlan, teleprompterPlan, SUB_TEMPLATES, applySubTemplate, badTakeCheck, normalizeForAlign, bigramSim, parseManuscript, alignManuscript, manuscriptModePlan, manuscriptToCues, MANUSCRIPT_TEMPLATES, takeScore, bestTakes, coverageReport, cleanupRanges, scriptRescuePlan, uid, smoothFocusKfs, pickMainFace, faceSamplesToKfs, detectBeats, beatCutPoints, snapCutsToBeats, asrCuesFromResults, asrFallbackPlan, episodeChoicePlan, splitEpisodes, episodeFileName, moveSegmentToEpisode, seriesPlaylist, bilingualRows, parseSpeakers, summarizeChapters, batchQueue, batchRun, learnGlossary, parseDurationInput, suggestSegmentCount, allocateSegments, mediaHealthCheck, threeLengths, rhythmCheck, emotionCurve, audiencePreview, brollSuggestions, repurposePack, handoverCSV, vocabCards, renderEstimate, multiVersionCandidates, hookVariants, batchCombos, applyGlossary, detectScriptureRefs, SCENES, detectCleanup, checkReadability, fixReadability, applyBrandKit, publishPackPlus, PRIVACY_CHECKLIST, focusAt, makeSnapshot, diffSummary, IDEA_ANGLES, ideaAnglesFromCues, INSPIRATION, drawInspiration, COACH_QUESTIONS, dailyPrompt, STRUCTURES, seriesCalendar, ideaLibraryOps, clamp, fmtTime, srtTime, vttTime, assTime, parseClock, parseSRT, parseVTT, parseASS, parseSubtitles,
   cuesToSRT, cuesToVTT, cuesToASS, transcriptToCues, scoreCue, pickHighlights, detectSilence,
   clipDur, timelineDur, splitClip, moveClip, duplicateClip, trimClip, splitCue, mergeCues, shiftCues,
   FORMATS, formatDims, PLATFORMS, STYLES, karaokeWords, duckGain, buildEDL, publishPack, sanitizeProject, estimateProvider };

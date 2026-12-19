@@ -105,6 +105,66 @@ label{max-width:100%}
    <button id="stuckOffBtn">永久關閉提示</button></p>
  </section>
 
+ <section class="card" id="v14Card" style="border:2px solid var(--acc)">
+  <h2>🎬 <span data-i2="v14"></span></h2><p class="hint" data-i2="v14Hint"></p>
+  <p class="hint"><strong data-i2="adFree"></strong></p>
+  <div class="grid g2">
+   <div>
+    <label><span data-i2="topic"></span><input id="topicText" type="text" placeholder="例：感恩嘅力量"></label>
+    <label><span data-i2="topicKw"></span><input id="topicKw" type="text" placeholder="教會,敬拜,禱告"></label>
+    <div class="grid g3">
+     <label><span data-i2="targetSec"></span><input id="topicSec" type="number" min="10" max="600" value="60"></label>
+     <label><span data-i2="segments"></span><input id="topicSegs" type="number" min="2" max="30" placeholder="自動"></label>
+     <label><span data-i2="format"></span><select id="topicFmt"><option>9:16</option><option>16:9</option><option>1:1</option><option>4:5</option></select></label>
+    </div>
+    <div class="grid g2">
+     <label><span data-i2="voiceSel"></span><select id="voiceSel"></select></label>
+     <label><span data-i2="voiceRate"></span> <span id="voiceRateVal">1.0×</span><input id="voiceRate" type="range" min="0.5" max="2" step="0.1" value="1"></label>
+    </div>
+    <div class="chips" style="margin-top:10px">
+     <button class="btn big" id="topicGenBtn" style="width:auto"></button>
+     <button id="voicePreviewBtn"></button>
+     <button id="topicApplyBtn" disabled></button>
+    </div>
+    <div id="topicOut" role="status" style="margin-top:10px"></div>
+   </div>
+   <div>
+    <h3 data-i2="stockGuide"></h3>
+    <div class="grid g2">
+     <label><span data-i2="matchMode"></span><select id="matchMode"><option value="sequential" data-i2="matchSeq"></option><option value="random" data-i2="matchRand"></option></select></label>
+     <label><span data-i2="fitMode"></span><select id="topicFit"><option value="cover" data-i2="fitCover2"></option><option value="blur" data-i2="fitBlur2"></option></select></label>
+    </div>
+    <div id="stockOut" style="margin-top:10px"></div>
+    <h3 data-i2="subStyle"></h3><div id="subStyleList" class="chips"></div>
+    <p class="hint" id="subStyleOut" role="status"></p>
+    <h3 data-i2="musicDuck"></h3>
+    <label><span data-i2="volume"></span><input id="duckVol" type="range" min="0" max="1" step="0.05" value="0.25"></label>
+    <p class="hint" id="duckOut" role="status"></p>
+   </div>
+   <div>
+    <h3 data-i2="batchVar"></h3><p class="hint" data-i2="batchHint"></p>
+    <div class="chips"><button class="btn" id="batchGenBtn"></button>
+    <button id="batchRunBtn" disabled></button></div>
+    <div id="batchOut" style="margin-top:10px"></div>
+    <h3 data-i2="taskHistory"></h3><div id="historyOut" class="hint"></div>
+   </div>
+   <div>
+    <h3 data-i2="settingsFile"></h3>
+    <div class="chips">
+     <button class="btn" id="settingsExportBtn"></button>
+     <button id="settingsTomlBtn"></button>
+     <label class="btn"><span data-i2="settingsImport"></span><input id="settingsFile" type="file" accept=".json,.toml,.txt" hidden></label>
+    </div>
+    <p class="hint" id="settingsOut" role="status"></p>
+    <h3 data-i2="proxyGuide"></h3>
+    <label>Proxy URL<input id="proxyUrl" type="url" placeholder="http://127.0.0.1:7890"></label>
+    <button class="btn" id="proxyCheckBtn" style="margin-top:8px"></button>
+    <p class="hint" id="proxyOut" role="status"></p>
+    <h3 data-i2="portable"></h3><p class="hint" data-i2="portableHint"></p>
+   </div>
+  </div>
+ </section>
+
  <section class="card" id="seriesCard"><h2>📺 <span data-i2="seriesMode"></span></h2>
   <p class="hint"><strong data-i2="chooseEps"></strong><br><span data-i2="chooseEpsHint"></span></p>
   <div class="chips" id="epPresetChips" style="margin:10px 0"></div>
@@ -481,7 +541,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'1.3.1', title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'1.4.0', title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -2007,4 +2067,104 @@ $id('handoverOut').innerHTML='<p>✓ 交接包已還原（配方 '+r.recipes.len
 }catch(err){ $id('handoverOut').innerHTML='<p class="hint">⚠ 匯入失敗：'+esc(err.message)+'</p>';}
 e.target.value='';};
 },260));
+</script>
+<script>
+setTimeout(function(){
+'use strict';
+const $id=id=>document.getElementById(id);
+if(!$id('v14Card'))return;
+let topicPlan=null,batchJobs=[];
+const historyKey='ec-task-history';
+const loadHistory=()=>{try{return JSON.parse(localStorage.getItem(historyKey)||'[]')}catch(e){return[]}};
+const renderHistory=()=>{const h=loadHistory();
+ $id('historyOut').innerHTML=h.length?h.slice(0,8).map(x=>esc(x.at||'')+'｜'+esc(x.label||'')).join('<br>'):'—';};
+const pushHistory=label=>{const h=C.taskHistoryOps(loadHistory(),{at:new Date().toLocaleString(),label},50);
+ try{localStorage.setItem(historyKey,JSON.stringify(h))}catch(e){} renderHistory();};
+const paint=()=>{document.querySelectorAll('#v14Card [data-i2]').forEach(el=>el.textContent=t(el.dataset.i2));
+ $id('topicGenBtn').textContent='🎬 '+t('topicGen');$id('topicApplyBtn').textContent=t('topicApply');
+ $id('voicePreviewBtn').textContent='🔊 '+t('voicePreview');
+ $id('batchGenBtn').textContent=t('batchGen');$id('batchRunBtn').textContent=t('batchRun');
+ $id('settingsExportBtn').textContent=t('settingsExport');$id('settingsTomlBtn').textContent=t('settingsToml');
+ $id('proxyCheckBtn').textContent=t('proxyCheck');
+ $id('voiceSel').innerHTML=C.VOICE_OPTIONS.map(v=>'<option value="'+v.id+'">'+esc(v.label)+'</option>').join('');
+ $id('subStyleList').innerHTML=C.SUB_STYLE_PRESETS.map(p=>'<button class="chip" data-substyle="'+p.id+'" style="background:'+p.bg+';color:'+p.color+';padding:10px 16px">'+esc(p.label)+'</button>').join('');
+ $id('subStyleList').querySelectorAll('[data-substyle]').forEach(b=>b.onclick=()=>{snapshot();
+  const r=C.applySubStyle(P,b.dataset.substyle);if(!r.ok)return;P=r.project;commit();
+  $id('subStyleOut').textContent='✓ '+r.preset.label;});
+ renderHistory();updateDuck();};
+const updateDuck=()=>{const plan=C.musicDuckPreviewPlan({volume:+$id('duckVol').value});
+ $id('duckOut').textContent='配樂 '+Math.round(plan.volume*100)+'% → 講嘢時壓低到 '+Math.round(plan.duringSpeech*100)+'%（ducking 預覽，合成喺輸出/桌面版）';};
+$id('duckVol').addEventListener('input',updateDuck);
+$id('voiceRate').addEventListener('input',e=>{$id('voiceRateVal').textContent=(+e.target.value).toFixed(1)+'×';});
+$id('topicGenBtn').onclick=()=>{
+ const plan=C.topicScriptPlan($id('topicText').value,{keywords:$id('topicKw').value,
+  targetSec:+$id('topicSec').value||60,segments:+$id('topicSegs').value||0,
+  format:$id('topicFmt').value,voiceId:$id('voiceSel').value,rate:+$id('voiceRate').value,
+  fit:$id('topicFit').value});
+ if(!plan.ok){$id('topicOut').innerHTML='<p class="hint">⚠ 請先輸入主題。</p>';return;}
+ topicPlan=plan;$id('topicApplyBtn').disabled=false;
+ $id('topicOut').innerHTML='<p><strong>'+esc(plan.topic)+'</strong>｜'+plan.segments+' 段｜約 '+plan.totalEstSec+' 秒｜'+esc(plan.voice.label)+' '+plan.voice.rate+'×</p>'+
+  plan.lines.map(l=>'<p>'+(l.index+1)+'. <strong>'+esc(l.beat)+'</strong>：'+esc(l.text)+
+   '<br><span class="hint">素材關鍵詞：</span><input data-kw="'+l.index+'" value="'+esc(l.keyword)+'" style="max-width:220px"></p>').join('')+
+  '<p class="hint">稿件係本機範本草稿，請改好先用；有 AI Key 可再改寫。字幕時間按語速估計，配音後逐句核對同步。</p>';
+ const matched=C.matchStockSegments(plan.lines,[],{mode:$id('matchMode').value,fit:$id('topicFit').value});
+ $id('stockOut').innerHTML=matched.map(m=>{const g=C.stockSearchGuide(m.keyword);
+  return '<p>'+(m.index+1)+'. '+esc(m.keyword)+'：'+g.providers.map(p=>'<a href="'+p.url+'" target="_blank" rel="noopener">'+p.name+'</a>').join('｜')+'</p>';}).join('')+
+  '<p class="hint">下載前睇每條素材授權，自己申請免費 Key 或手動下載再匯入；本程式唔內置共享 Key。</p>';
+ pushHistory('主題稿：'+plan.topic);};
+$id('topicApplyBtn').onclick=()=>{if(!topicPlan)return;snapshot();
+ topicPlan.lines.forEach(l=>{const inp=document.querySelector('[data-kw="'+l.index+'"]');if(inp)l.keyword=inp.value;});
+ P.title=topicPlan.topic;P.targetSec=topicPlan.targetSec;P.format=topicPlan.format;
+ P.requirement='主題模式：'+topicPlan.topic;P.transcript=topicPlan.lines.map(l=>l.text).join('\n');
+ addSubTrack('zh-Hant',topicPlan.cues);applyI18n();commit();
+ pushHistory('套用主題稿：'+topicPlan.topic);
+ $id('topicOut').insertAdjacentHTML('beforeend','<p>✓ 已套用：標題＋字幕軌。匯入素材/配音後去預覽輸出。</p>');};
+$id('voicePreviewBtn').onclick=()=>{
+ const text=topicPlan?topicPlan.lines[0].text:($id('topicText').value||'你好，呢個係配音試聽。');
+ if(!('speechSynthesis' in window)){$id('topicOut').insertAdjacentHTML('beforeend','<p class="hint">⚠ 呢部裝置瀏覽器冇語音合成；桌面版可用免費 Edge TTS 引導，唔假裝已配音。</p>');return;}
+ const u=new SpeechSynthesisUtterance(text);u.rate=+$id('voiceRate').value;
+ const v=C.voicePlan({voiceId:$id('voiceSel').value});
+ u.lang=v.lang==='yue'?'zh-HK':v.lang==='en'?'en-US':v.lang==='zh-tw'?'zh-TW':'zh-CN';
+ speechSynthesis.cancel();speechSynthesis.speak(u);
+ $id('topicOut').insertAdjacentHTML('beforeend','<p class="hint">試聽用瀏覽器語音（'+esc(u.lang)+'），正式配音聲線以桌面/供應商輸出為準，逐句聽清語言先批量。</p>');};
+const renderBatch=()=>{$id('batchOut').innerHTML=batchJobs.length?
+ batchJobs.map(j=>'<p>'+esc(j.topic)+'｜開頭'+(j.hookIndex+1)+'｜'+j.targetSec+'s｜'+j.format+'｜'+esc(j.voiceId)+
+ '｜<strong>'+j.status+'</strong>'+(j.stage?'（'+j.stage+'）':'')+' '+Math.round(j.progress*100)+'%'+
+ (j.status==='failed'?' <button data-retry="'+j.id+'">重試</button>':'')+'</p>').join(''):'';
+ $id('batchOut').querySelectorAll('[data-retry]').forEach(b=>b.onclick=()=>{
+  batchJobs=C.jobQueueOps(batchJobs,'retry',{id:b.dataset.retry});renderBatch();});};
+$id('batchGenBtn').onclick=()=>{
+ const topic=$id('topicText').value.trim()||'未命名主題';
+ const plan=C.variantBatchPlan({topic,targetSec:+$id('topicSec').value||60,format:$id('topicFmt').value},
+  {hooks:[0,1],durations:[30,60],formats:['9:16','16:9'],voices:[$id('voiceSel').value]});
+ batchJobs=plan.jobs;$id('batchRunBtn').disabled=false;renderBatch();
+ pushHistory('批量變體 '+batchJobs.length+' 條：'+topic);};
+$id('batchRunBtn').onclick=()=>{
+ batchJobs.forEach(j=>{if(j.status!=='done'&&j.status!=='failed')
+  batchJobs=C.jobQueueOps(batchJobs,'advance',{id:j.id});});
+ renderBatch();
+ if(batchJobs.every(j=>j.status==='done'))pushHistory('批量任務完成 '+batchJobs.length+' 條');};
+const currentSettings=()=>({format:P.format,targetSec:P.targetSec,styleId:P.styleId,platform:P.platform,
+ purpose:P.purpose,church:P.church,subStyle:P.subStyle||null,
+ voiceId:$id('voiceSel').value,voiceRate:+$id('voiceRate').value,lang:lang,mode:mode});
+$id('settingsExportBtn').onclick=()=>{const pack=C.settingsExport(currentSettings(),{now:new Date().toISOString()});
+ downloadText('essencecut-settings.json',JSON.stringify(pack,null,2),'application/json');
+ $id('settingsOut').textContent='✓ 設定已匯出（剔除 Key，驗證'+(pack.verifiedClean?'乾淨':'⚠')+'）';};
+$id('settingsTomlBtn').onclick=()=>{downloadText('config.toml',C.configToml(currentSettings()));
+ $id('settingsOut').textContent='✓ config.toml 已匯出（冇 Key，帶去桌面版用）';};
+$id('settingsFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{const text=await f.text();let settings;
+  if(f.name.endsWith('.toml')||f.name.endsWith('.txt'))settings=C.parseConfigToml(text);
+  else{const r=C.settingsImport(JSON.parse(text));if(!r.ok)throw new Error(r.note);settings=r.settings;}
+  if(settings.format)P.format=settings.format;if(settings.targetSec)P.targetSec=settings.targetSec;
+  if(settings.styleId)P.styleId=settings.styleId;if(settings.subStyle)P.subStyle=settings.subStyle;
+  if(settings.voiceId)$id('voiceSel').value=settings.voiceId;
+  applyI18n();commit();$id('settingsOut').textContent='✓ 設定已匯入套用（Key 唔會匯入，請入自己嘅）';
+ }catch(err){$id('settingsOut').textContent='⚠ 匯入失敗：'+err.message;}
+ e.target.value='';};
+$id('proxyCheckBtn').onclick=()=>{const g=C.proxyGuide($id('proxyUrl').value);
+ $id('proxyOut').textContent=g.ok?('桌面版指令：'+g.cli+'（密碼唔儲存唔顯示；WebApp 用瀏覽器網絡設定）')
+  :'⚠ '+g.note;};
+paint();$id('langSel').addEventListener('change',()=>setTimeout(paint,120));
+},400);
 </script>

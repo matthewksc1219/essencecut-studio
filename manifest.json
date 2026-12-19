@@ -1,22 +1,22 @@
 {
-  "version": "1.3.1",
+  "version": "1.4.0",
   "files": {
-    "index.html": "37d311e73cbdddfe75c24bc20c8fcda89fd1b1d3c442f71d90be52ec116fc712",
-    "core.js": "93ab9f6cb6fb1c9f7acb7db82cf6cdc4a0fac16a3c43f7111bf5027d75ac8462",
-    "i18n.js": "811441c30f513922b28ca349bb3e92d6fb798c0eac6f7611e548c0d616e07cf2",
+    "index.html": "51e6ec152dc931fbabb742ea0272618d464c77ba592148bcbd69bce5bfdb20d6",
+    "core.js": "ee2936da1044760b3149522ce5ff4138cdd8a916c1121a5834f8dc549d70d51f",
+    "i18n.js": "a098e261693c565bbdc9d710f0c8a4e287e8d417f756efa6228ef412052826a1",
     "manifest.webmanifest": "79bb73572b40a8a8bf6372c32a58bf54907fa0d05d94def907ca9e289479da38",
-    "sw.js": "02fcd24ae7191fc3bf9a233ec81075b62d366c0e882ca18c40c4154a7e2245f8",
-    "README.md": "8b523b8032ed9eb6774bbebe02d89ad15caca6520c062ff2f91ae1e576cbe723",
-    "desktop/essencecut.py": "7112438a40257d6feb789433f4330e8ecd72dc48aa22ec055d3524357055d87c",
-    "docs/PRODUCT_COMPARISON.md": "f81816271d76abf6cc272292cbddcfb173aa32960780224b49efe8cd931dbe51",
-    "docs/ROADMAP.md": "f7662e2ebe037785a5e1bb0163cf48ade43be1fd17bf29662e5e27510db3f5b3",
+    "sw.js": "7847c6f8a7539a04e7958b87ee6399ea85d2073db2b120df963fedb634ca7dc1",
+    "README.md": "906493b1d110701e6d65b9658f372976c88683afb45a3c74feaaf685457f2cbe",
+    "desktop/essencecut.py": "7fa698da5679348f9051b4dc41ae7c76e08d5eb66f42fac7b270c62de1936c06",
+    "docs/PRODUCT_COMPARISON.md": "3695c168a332139897dd87417a4323d0f8531ab4aec2683e341e0a69060cb884",
+    "docs/ROADMAP.md": "f5d6e3a6cb4c8d6c18d5e6b32dabb9faa36f8a527d560bcda34b245abb843bfd",
     "docs/NAMING.md": "b8b309277498a014f924462788e636e1d747d9c63e2b90ccc8e4a7d190f2cde2",
     "docs/SELF_TRIAL.md": "aaf0f26e7f15eae48aefdcbd553f468c485c6c6cc6a8389345c3083595927454",
-    "docs/zh-CN/README.md": "7af97ba51fde2d38f9b1a407c9e6328d22f3304cd30f7397373793c268fcfdfc",
-    "docs/en/README.md": "65365f0be2ed54371d63a7d7a89d01e2eefd0d751d892190e3c5ae8e03ba01ce",
-    "tests/test_core.js": "4bdbbf8a14a31e2a9a1635700ae0a52df85b53c6dad299a495afe1596da1bfa0",
-    "tests/test_cli.py": "4cd817e1ddc60ac45029eb24e5962739f239cd2e3d90d97e482d5ebc023bf22b",
-    "scripts/automate.py": "ce03f77499763fdc5327f5558d0b24a08951ca6df62babd9e38ccb7170be2eee",
+    "docs/zh-CN/README.md": "d76e04277ead177bd497d88c9d43eff56fce327bd927991de074ced2904c3b0f",
+    "docs/en/README.md": "339f05e0a71e7771486e72c89aab78f89277df6a608f91d2ecbcdf022e13e84e",
+    "tests/test_core.js": "be9a36cd4e661aa3c0157fb9d2073dda5e387469219423518d098d84cbd17c90",
+    "tests/test_cli.py": "f63f39300feb289114d22a476e6adfc083d7e7e963b2d99c4eab217f1539e605",
+    "scripts/automate.py": "be3aa853e34b31afdf236cd376c024deeb90e51a81d6ae584da74ddc752374d1",
     "icons/icon-64.png": "bfc7d4edd1f9f8511ea853a29de555b9e46b39e485c444866218866f2bfcea0a",
     "icons/icon-180.png": "9d44b8a7841ca7315e992b6c9750ebb5b4de3c20d8fa0b25ecf259aa5a4e4e18",
     "icons/icon-192.png": "52176c7bbd7e3a2d86cbb4faf0fa63b135abde561f8d0e5482d1e544b1867d7a",
@@ -24,5 +24,5 @@
     ".github/workflows/ci.yml": "bdcb4ed66ab098fb7e4d37ce0de16509bda783afa7f1028388095bc15f2f0b59",
     ".github/workflows/build.yml": "006ec20a3097eca973ca545e4dfc6e835bf9e271f2fed57b33e3e7d4a3be80c4"
   },
-  "zip_sha256": "b27e03808754786b51e729f3ef22b8d26ba4033ee82511c6a629b5e7cc6ea46d"
+  "zip_sha256": "c954672c6bf8d7d458c0a2c311bfef11bb2bbfe4d4d7dcd81a55659e9258c6fe"
 }

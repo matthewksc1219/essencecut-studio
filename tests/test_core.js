@@ -510,4 +510,78 @@ ok('ad-free: no ad slot/close/off/adsense in UI code', () => {
   const ui = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8')
     + fs.readFileSync(path.join(__dirname, '..', 'i18n.js'), 'utf8');
   assert.ok(!/adSlot|adClose|adOff|adDemo|adsense/i.test(ui)); });
-console.log('\nV1.3 total core tests: ' + n);
+ok('v1.4 topic-to-video plan', () => {
+  const p = C.topicScriptPlan('感恩', { keywords: '教會,敬拜', targetSec: 60 });
+  assert.ok(p.ok); assert.strictEqual(p.lines.length, 5); assert.strictEqual(p.cues.length, 5);
+  assert.ok(p.lines[0].text.includes('感恩')); assert.strictEqual(p.lines[0].keyword, '教會');
+  assert.strictEqual(p.lines[1].keyword, '敬拜');
+  assert.ok(p.cues[1].start >= p.cues[0].end - 0.01);
+  assert.strictEqual(C.topicScriptPlan('').ok, false);
+  const fast = C.topicScriptPlan('感恩', { targetSec: 60, rate: 1.5 });
+  assert.ok(fast.voice.charsPerSec > p.voice.charsPerSec); });
+ok('v1.4 voice plan cantonese free rate', () => {
+  const v = C.voicePlan({ lang: 'yue', rate: 1.2 });
+  assert.ok(v.voiceId.startsWith('zh-HK-')); assert.strictEqual(v.edgeRate, '+20%');
+  assert.strictEqual(C.voicePlan({ rate: 9 }).rate, 2); });
+ok('v1.4 stock guide own key no shared', () => {
+  const g = C.stockSearchGuide('church worship');
+  assert.strictEqual(g.providers.length, 3);
+  assert.ok(g.providers[0].url.includes('pexels.com'));
+  assert.ok(JSON.stringify(g).includes('唔內置共享 Key')); });
+ok('v1.4 stock matching sequential/random/fit', () => {
+  const lines = [{ keyword: 'a' }, { keyword: 'b' }, { keyword: 'c' }];
+  const assets = [{ id: '1', name: 'x.mp4' }, { id: '2', name: 'y.mp4' }];
+  const seq = C.matchStockSegments(lines, assets, {});
+  assert.deepStrictEqual(seq.map(m => m.assetId), ['1', '2', '1']);
+  const rnd1 = C.matchStockSegments(lines, assets, { mode: 'random', seed: 7 });
+  const rnd2 = C.matchStockSegments(lines, assets, { mode: 'random', seed: 7 });
+  assert.deepStrictEqual(rnd1.map(m => m.assetId), rnd2.map(m => m.assetId));
+  assert.strictEqual(C.matchStockSegments(lines, [], {})[0].missing, true);
+  assert.strictEqual(C.matchStockSegments(lines, assets, { fit: 'blur' })[0].fit, 'blur'); });
+ok('v1.4 variant batch + queue stages fail retry', () => {
+  const plan = C.variantBatchPlan({ topic: '感恩' },
+    { hooks: [0, 1], durations: [30, 60], formats: ['9:16'], voices: ['a', 'b'] });
+  assert.strictEqual(plan.jobs.length, 8); assert.strictEqual(plan.capped, false);
+  let jobs = plan.jobs; const id = jobs[0].id;
+  jobs = C.jobQueueOps(jobs, 'advance', { id });
+  assert.strictEqual(jobs[0].stage, 'script'); assert.strictEqual(jobs[0].status, 'running');
+  jobs = C.jobQueueOps(jobs, 'fail', { id, error: 'stock missing' });
+  assert.strictEqual(jobs[0].status, 'failed');
+  jobs = C.jobQueueOps(jobs, 'retry', { id });
+  assert.strictEqual(jobs[0].status, 'queued'); assert.strictEqual(jobs[0].error, null);
+  for (let i = 0; i < 6; i++) jobs = C.jobQueueOps(jobs, 'advance', { id });
+  assert.strictEqual(jobs[0].status, 'done'); assert.strictEqual(jobs[0].progress, 1); });
+ok('v1.4 settings file json+toml strip keys', () => {
+  const pack = C.settingsExport({ format: '9:16', apiKey: 'sk-secret', voiceRate: 1.2 });
+  assert.ok(pack.verifiedClean); assert.ok(!JSON.stringify(pack).includes('sk-secret'));
+  const back = C.settingsImport(pack);
+  assert.ok(back.ok); assert.strictEqual(back.settings.format, '9:16');
+  const toml = C.configToml({ format: '16:9', targetSec: 45, token: 'x' });
+  assert.ok(toml.includes('format = "16:9"')); assert.ok(!toml.includes('token'));
+  const parsed = C.parseConfigToml(toml);
+  assert.strictEqual(parsed.format, '16:9'); assert.strictEqual(parsed.targetSec, 45);
+  assert.strictEqual(C.settingsImport({}).ok, false); });
+ok('v1.4 history/substyle/duck/proxy/portable', () => {
+  let h = C.taskHistoryOps([], { at: 't1', label: 'a' }, 2);
+  h = C.taskHistoryOps(h, { at: 't2', label: 'b' }, 2);
+  h = C.taskHistoryOps(h, { at: 't3', label: 'c' }, 2);
+  assert.strictEqual(h.length, 2); assert.strictEqual(h[0].label, 'c');
+  assert.ok(C.SUB_STYLE_PRESETS.length >= 6);
+  const styled = C.applySubStyle({}, 'elder');
+  assert.ok(styled.ok && styled.project.subStyle.size > 1);
+  const duck = C.musicDuckPreviewPlan({ volume: 0.4 });
+  assert.ok(duck.duringSpeech < duck.volume); assert.ok(duck.curve.length === 3);
+  const proxy = C.proxyGuide('http://user:pass@127.0.0.1:7890');
+  assert.ok(proxy.ok && proxy.hasPassword && !proxy.safeUrl.includes('pass'));
+  assert.strictEqual(C.proxyGuide('ftp://x').ok, false);
+  assert.ok(C.portablePlan().note.includes('no-shared-key')); });
+ok('v1.4 i18n keys all langs', () => {
+  const I = require('../i18n.js').T;
+  const keys = ['v14', 'topic', 'topicGen', 'voiceSel', 'batchVar', 'settingsFile',
+    'subStyle', 'proxyGuide', 'portable', 'adFree'];
+  for (const lang of ['zh-Hant', 'zh-Hans', 'en'])
+    for (const k of keys) assert.ok(I[lang][k], lang + ' missing ' + k);
+  const counts = ['zh-Hant', 'zh-Hans', 'en'].map(l => Object.keys(I[l]).length);
+  assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
+  console.log('   i18n keys per language:', counts[0]); });
+console.log('\nV1.4 total core tests: ' + n);

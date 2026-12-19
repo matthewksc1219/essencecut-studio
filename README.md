@@ -1,4 +1,4 @@
-# 精剪工坊 EssenceCut Studio v1.3.1
+# 精剪工坊 EssenceCut Studio v1.4.0
 
 長片變精華 · 多語多軌字幕 · 冇 Idea 救援站 · 一站式剪片（WebApp PWA + 桌面 CLI）
 Long video to highlights · multi-track subtitles · No-Idea Rescue Station · all-in-one editor.
@@ -12,6 +12,14 @@ Long video to highlights · multi-track subtitles · No-Idea Rescue Station · a
    `python3 desktop/essencecut.py --project project.json --media-dir . --out out.mp4`
    選項：`--soft-subs` `--loudnorm` `--denoise` `--dereverb` `--proxy 影片` `--sync-offset A B` `--export-xml fcpxml|premiere` `--qr 文字` `--batch 資料夾` `--watch 資料夾 --once`（autopilot 草稿）`--dry-run`。需要系統 FFmpeg（watch 草稿冇 ffprobe 都行，時長標未知）。
 5. 繁/簡/英即時切換；一般/進階雙模式；長者/SEN/小朋友/教會模式。
+
+## v1.4 加強（MoneyPrinterTurbo 模式參考，借鑑唔抄碼）
+- **冇片都出片（主題模式）**：輸入主題/關鍵詞→本機範本稿件草稿（BYOK 可改寫）→逐段素材關鍵詞（可改）→Pexels/Pixabay/Openverse 免費素材搜尋引導（自己下載或自己免費 Key，逐條核對授權，**唔內置共享 Key**）→配音計劃（Edge TTS 免費優先、廣東話聲線、語速/音色自訂、瀏覽器試聽）→字幕軌+配樂 ducking 預覽→套用到項目合成。桌面：`--topic 主題 --keywords 教會,敬拜 --out plan.md`。
+- **批量生成變體**：同一主題批量唔同開頭/時長/格式/配音，任務佇列逐階段進度（稿/配音/素材/字幕/渲染），失敗逐條標示可重試；任務歷史本機。
+- **一個設定檔**：設定匯入匯出 JSON + `config.toml`（剔除 Key，桌面 `--config` 載入）；桌面版零安裝便攜（`--portable`），WebApp 開網址即用。
+- **素材匹配/字幕樣式**：順序/隨機匹配、裁切填滿/留邊、片段速度轉場；字幕樣式預設六款（長者/SEN/教會）；配樂音量 ducking 預覽。
+- **代理引導**：素材下載慢時桌面 `--proxy-url`（密碼唔儲存唔顯示）；WebApp 用瀏覽器網絡設定。
+- **冇廣告定案**：全版本冇廣告、冇付費牆，免費任何人可用（v1.3.1 已移除示範位/開關，v1.4 再掃清文案）。
 
 ## v1.3 加強
 - **一句要求剪輯（Prompt-first）**：打一句講明段數/每段秒數/總時長/受眾（青少年/長者/教會）/情緒（感動/搞笑）/格式（直橫），本機規則解析成參數預覽可改，套用到精華設定；唔使 Key，BYOK 可選。
@@ -42,7 +50,7 @@ Long video to highlights · multi-track subtitles · No-Idea Rescue Station · a
 - v1.1 三功能：人臉追蹤（瀏覽器 FaceDetector 有先自動，只偵測位置唔識別身份/唔存模板，冇就手動焦點；桌面 CLI 讀焦點關鍵幀 crop 跟隨）；本機語音辨識（瀏覽器 SpeechRecognition 廣東話優先，有先用；桌面 `--transcribe` 本地 Whisper 類，冇工具畀安裝引導，唔內置模型、唔上傳，真質素未驗）；節拍切鏡（WebAudio/CLI `--beats` 能量峰值，BPM 係估計，切點吸附可手動移）。
 - 集數由用家決定：一般模式大卡揀 1–30 集（唔預設逼 6 集），每集時長/段數自定。名稱定案「精剪工坊 EssenceCut Studio」（Kenny 2026-12-19 拍板；正式商標/域名/社交仍未查，公開前必須查，唔註冊）。
 - AI Agent 最多 5 個自帶 Key（本地/免費優先），只存裝置，匯出剔除，費用自付。
-- 冇廣告版、免費、任何人都可以用：唔賣廣告、冇廣告位、冇付費牆，教會模式一樣冇廣告。未公開、未收款。
+- 冇廣告版、免費開源、任何人都可以用全部功能：唔賣廣告、冇廣告位、冇付費牆，教會模式一樣冇廣告。本項目以 MIT License 開源（見 LICENSE 檔），免費任何人可用、可用於任何用途，保留版權聲明即可。
 - 本機功能唔設分鐘上限；長片效能視裝置，桌面版適合長片批量。
 
 ## 測試

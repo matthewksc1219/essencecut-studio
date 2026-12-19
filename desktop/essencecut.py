@@ -428,6 +428,102 @@ def watch_folder(folder, once=False, interval=30, out_dir=None, target_sec=60, s
         _time.sleep(max(5, interval))
 
 
+# --- v1.4: topic-to-video plan / one settings file / proxy guide / portable ---
+VOICES = {
+    "zh-HK-HiuMaanNeural": "廣東話女聲 HiuMaan (Edge TTS, free)",
+    "zh-HK-HiuGaaiNeural": "廣東話女聲 HiuGaai (Edge TTS, free)",
+    "zh-HK-WanLungNeural": "廣東話男聲 WanLung (Edge TTS, free)",
+    "zh-CN-XiaoxiaoNeural": "普通話女聲 Xiaoxiao (Edge TTS, free)",
+    "zh-TW-HsiaoChenNeural": "台灣國語女聲 HsiaoChen (Edge TTS, free)",
+    "en-US-AriaNeural": "English Aria (Edge TTS, free)",
+}
+
+def topic_plan(topic, keywords="", target_sec=60, segments=0, voice="zh-HK-HiuMaanNeural",
+               voice_rate=1.0, fmt="9:16"):
+    """Original local template plan (pattern inspired by topic-to-video tools; no copied code).
+    Stock/voice are guided: own free key or manual download, no bundled shared key."""
+    topic = (topic or "").strip()
+    if not topic:
+        raise ValueError("topic-required")
+    kws = [k.strip() for k in keywords.replace("，", ",").split(",") if k.strip()]
+    seg = segments or max(3, round(target_sec / 12))
+    seg = max(2, min(30, seg))
+    rate = max(0.5, min(2.0, float(voice_rate)))
+    hooks = [f"你有冇諗過，{topic}其實可以好簡單？", f"三分鐘，同你講清{topic}。",
+             f"好多人對{topic}都有個誤會，今日一次講明。", f"由今日開始，{topic}唔使再估估下。"]
+    lines = []
+    for i in range(seg):
+        beat = "開頭" if i == 0 else "結尾" if i == seg - 1 else ["背景", "重點一", "重點二", "例子", "方法", "提醒"][min(i, 5)]
+        if i == 0:
+            text = hooks[0]
+        elif i == seg - 1:
+            text = f"記住：{topic}，最緊要係開始行第一步。留言話我知你嘅想法。"
+        elif beat == "例子":
+            text = f"舉個例，日常生活中{topic}最常見嘅情況，係我哋成日忽略細節。"
+        elif beat == "方法":
+            text = f"方法好簡單：先定目標，再拆細步，每日做少少，{topic}就會見到進展。"
+        else:
+            text = f"講到{topic}，第{i}個重點係：先理解，再行動，最後檢討。"
+        kw = kws[i % len(kws)] if kws else topic
+        lines.append({"index": i, "beat": beat, "text": text, "keyword": kw,
+                      "targetSec": round(target_sec / seg, 1),
+                      "stock": {"pexels": "https://www.pexels.com/search/videos/" + kw + "/",
+                                "pixabay": "https://pixabay.com/videos/search/" + kw + "/"}})
+    return {"ok": True, "topic": topic, "keywords": kws, "targetSec": target_sec,
+            "segments": seg, "format": fmt, "hooks": hooks, "lines": lines,
+            "voice": {"id": voice, "label": VOICES.get(voice, voice), "rate": rate,
+                      "edgeRate": f"{round((rate-1)*100):+d}%",
+                      "note": "Edge TTS free, no key; verify language by listening, not by name"},
+            "note": "local template draft - edit before use; stock: own free key or manual "
+                    "download, check each asset licence; no bundled shared API key"}
+
+def topic_markdown(plan):
+    out = [f"# 主題出片計劃：{plan['topic']}", "",
+           f"- 時長 {plan['targetSec']}s｜{plan['segments']} 段｜{plan['format']}",
+           f"- 配音 {plan['voice']['label']} 語速 {plan['voice']['rate']}×（{plan['voice']['edgeRate']}）",
+           "- 素材：Pexels/Pixabay 自己下載或自己免費 Key，逐條核對授權；唔用共享 Key", ""]
+    for l in plan["lines"]:
+        out += [f"## {l['index']+1}. {l['beat']}（關鍵詞：{l['keyword']}）", l["text"],
+                f"- Pexels: {l['stock']['pexels']}", f"- Pixabay: {l['stock']['pixabay']}", ""]
+    return "\n".join(out)
+
+def load_config(path):
+    """One settings file: JSON or simple TOML (key = value). Keys/secrets are dropped."""
+    text = open(path, encoding="utf-8").read()
+    if path.endswith(".json"):
+        data = json.loads(text)
+        settings = data.get("settings", data) if isinstance(data, dict) else {}
+    else:
+        settings = {}
+        for raw in text.splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or line.startswith("[") or "=" not in line:
+                continue
+            k, v = [x.strip() for x in line.split("=", 1)]
+            if v.startswith('"') and v.endswith('"'):
+                v = v[1:-1]
+            elif v in ("true", "false"):
+                v = v == "true"
+            else:
+                try:
+                    v = float(v) if "." in v else int(v)
+                except ValueError:
+                    pass
+            settings[k.split(".")[-1]] = v
+    drop = ("key", "token", "secret", "password", "pin", "__")
+    return {k: v for k, v in settings.items()
+            if not any(d in k.lower() for d in drop)}
+
+def proxy_env(url):
+    """Validate a proxy URL for slow stock downloads; never store/echo passwords."""
+    from urllib.parse import urlparse
+    u = urlparse((url or "").strip())
+    if u.scheme not in ("http", "https", "socks5") or not u.hostname:
+        raise ValueError("proxy must be http://, https:// or socks5:// host[:port]")
+    safe = f"{u.scheme}://{u.hostname}" + (f":{u.port}" if u.port else "")
+    return {"HTTP_PROXY": safe, "HTTPS_PROXY": safe, "safeUrl": safe,
+            "hadPassword": bool(u.password)}
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="EssenceCut Studio desktop renderer / 精剪工坊桌面渲染")
     ap.add_argument("--project", help="project JSON exported from WebApp")
@@ -453,7 +549,53 @@ def main(argv=None):
     ap.add_argument("--watch-out", help="draft report output folder (default FOLDER/essencecut-drafts)")
     ap.add_argument("--watch-target", type=int, default=60, help="draft target seconds")
     ap.add_argument("--watch-segments", type=int, default=5, help="draft segment count")
+    ap.add_argument("--topic", help="topic-to-video: draft script + stock keywords plan (no footage needed)")
+    ap.add_argument("--keywords", default="", help="comma keywords for --topic stock matching")
+    ap.add_argument("--topic-sec", type=int, default=60, help="--topic target seconds")
+    ap.add_argument("--topic-segments", type=int, default=0, help="--topic segment count (0=auto)")
+    ap.add_argument("--voice", default="zh-HK-HiuMaanNeural", help="voice id (Edge TTS free; Cantonese first)")
+    ap.add_argument("--voice-rate", type=float, default=1.0, help="speech rate 0.5-2.0")
+    ap.add_argument("--format", default="9:16", help="--topic format")
+    ap.add_argument("--config", help="one settings file (JSON/TOML) with defaults; keys are dropped")
+    ap.add_argument("--proxy-url", help="proxy for slow stock downloads (desktop only; password never stored/echoed)")
+    ap.add_argument("--portable", action="store_true", help="print portable zero-install info")
     args = ap.parse_args(argv)
+    if args.portable:
+        print("精剪工坊桌面版：單檔便攜、免安裝、免管理員權限；WebApp 開網址即用。")
+        print("一個設定檔（--config config.toml / settings.json）帶住走，唔包 API Key。")
+        print("API Key 用自己嘅（免費優先），唔用共享 Key。冇廣告、免費、任何人可用。")
+        return 0
+    if args.config:
+        try:
+            cfg = load_config(args.config)
+        except Exception as e:
+            print(f"設定檔讀取失敗：{e}", file=sys.stderr); return 2
+        for k, attr in (("voice", "voice"), ("voiceRate", "voice_rate"), ("format", "format"),
+                        ("targetSec", "topic_sec")):
+            if k in cfg:
+                setattr(args, attr, cfg[k])
+        print(f"已載入設定檔（{len(cfg)} 項，Key 已剔除）")
+    if args.proxy_url:
+        try:
+            env = proxy_env(args.proxy_url)
+        except ValueError as e:
+            print(str(e), file=sys.stderr); return 2
+        os.environ.update({k: v for k, v in env.items() if k.endswith("_PROXY")})
+        print(f"代理已設定：{env['safeUrl']}" + ("（密碼唔儲存唔顯示）" if env["hadPassword"] else ""))
+    if args.topic:
+        try:
+            plan = topic_plan(args.topic, keywords=args.keywords, target_sec=args.topic_sec,
+                              segments=args.topic_segments, voice=args.voice,
+                              voice_rate=args.voice_rate, fmt=args.format)
+        except ValueError as e:
+            print(str(e), file=sys.stderr); return 2
+        text = topic_markdown(plan) if (args.out or "").endswith(".md") else \
+            json.dumps(plan, ensure_ascii=False, indent=2)
+        if args.out:
+            open(args.out, "w", encoding="utf-8").write(text); print(args.out)
+        else:
+            print(text)
+        return 0
     if args.watch:
         return watch_folder(args.watch, once=args.once, interval=args.watch_interval,
                             out_dir=args.watch_out, target_sec=args.watch_target,
