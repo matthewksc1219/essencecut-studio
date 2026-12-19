@@ -168,5 +168,57 @@ class TestV11(unittest.TestCase):
             self.assertIn("<svg", open(qr, encoding="utf-8").read())
 
 
+
+class TestWatchAutopilot(unittest.TestCase):
+    def test_highlight_draft_uniform(self):
+        plan = ec.highlight_draft("sermon.mp4", 3600, target_sec=60, segments=5)
+        self.assertEqual(len(plan["candidates"]), 5)
+        self.assertEqual(plan["status"], "draft-needs-review")
+        self.assertIn("never-auto-publish", plan["note"])
+        for c in plan["candidates"]:
+            self.assertLess(c["start"], c["end"])
+            self.assertLessEqual(c["end"], 3600)
+
+    def test_highlight_draft_unknown_duration_honest(self):
+        plan = ec.highlight_draft("x.mp4", None)
+        self.assertEqual(plan["candidates"], [])
+        self.assertIn("duration-unknown", plan["note"])
+        self.assertIn("唔自動發布", ec.draft_markdown(plan))
+
+    def test_watch_scan_once_and_dedupe(self):
+        with tempfile.TemporaryDirectory() as td:
+            open(os.path.join(td, "a.mp4"), "wb").write(b"fake")
+            open(os.path.join(td, "notes.txt"), "w").write("ignore me")
+            made = ec.watch_scan(td)
+            self.assertEqual(len(made), 1)
+            self.assertTrue(os.path.isfile(made[0]["json"]))
+            self.assertTrue(os.path.isfile(made[0]["md"]))
+            plan = json.load(open(made[0]["json"], encoding="utf-8"))
+            self.assertEqual(plan["source"], "a.mp4")
+            # second scan: unchanged file -> no new draft
+            self.assertEqual(ec.watch_scan(td), [])
+            # changed file -> new draft
+            open(os.path.join(td, "a.mp4"), "wb").write(b"fake-longer-content")
+            self.assertEqual(len(ec.watch_scan(td)), 1)
+
+    def test_watch_cli_once(self):
+        cli = os.path.join(os.path.dirname(__file__), "..", "desktop", "essencecut.py")
+        with tempfile.TemporaryDirectory() as td:
+            open(os.path.join(td, "b.mov"), "wb").write(b"fake")
+            r = subprocess.run([sys.executable, cli, "--watch", td, "--once"],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr[-1000:])
+            self.assertIn("1 條新草稿", r.stdout)
+            self.assertTrue(os.path.isfile(
+                os.path.join(td, "essencecut-drafts", "b-draft.md")))
+            r2 = subprocess.run([sys.executable, cli, "--watch", td, "--once"],
+                                capture_output=True, text=True)
+            self.assertIn("0 條新草稿", r2.stdout)
+            r3 = subprocess.run([sys.executable, cli, "--watch",
+                                 os.path.join(td, "nope"), "--once"],
+                                capture_output=True, text=True)
+            self.assertEqual(r3.returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

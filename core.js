@@ -166,7 +166,7 @@ function publishPack(project, highlights) { const title = project.title || '精�
   return { title, description: desc, hashtags: tags.join(' ') }; }
 
 /* ---------- Project sanitize: strip keys/secrets on export ---------- */
-const SECRET_RE = /(api[_-]?key|secret|token|password|authorization|bearer)/i;
+const SECRET_RE = /(api[_-]?key|secret|token|password|authorization|bearer|(^|[^a-z])pin([^a-z]|$))/i;
 function sanitizeProject(obj) { if (Array.isArray(obj)) return obj.map(sanitizeProject);
   if (obj && typeof obj === 'object') { const out = {};
     for (const [k, v] of Object.entries(obj)) { if (SECRET_RE.test(k)) continue; if (k === 'agents') { out[k] = (v || []).map(a => { const c = Object.assign({}, a); delete c.key; return c; }); continue; } out[k] = sanitizeProject(v); }
@@ -1265,7 +1265,428 @@ function scriptRescuePlan(manuscript, cues, opts) { opts = opts || {};
       action: 'teleprompter-rerecord-one-sentence-then-auto-insert' })),
     note: 'reordered-to-script-best-takes-chosen' }; }
 
-return { recorderPlan, exportLadder, exportRetryPlan, chunkPlan, classifyImport, dedupeMedia, sortMedia, mediaTotals, multiUsePlan, glossaryPreview, cycleSpeaker, verifyChecklist, translatePlan, parseTranslateReply, estimateOffset, proxyPlan, switchPlan, buildFCPXML, buildPremiereXML, qrMatrix, qrSvg, encryptBackup, decryptBackup, imageGenPlan, parseImageReply, duckCurve, audioRepairPlan, TEMPLATES_V12, applyTemplateToSeries, performanceAdvice, removeTimelineRanges, transcriptDeletePlan, viralityBreakdown, makeRecipe, applyRecipe, autoZoomPlan, teleprompterPlan, SUB_TEMPLATES, applySubTemplate, badTakeCheck, normalizeForAlign, bigramSim, parseManuscript, alignManuscript, manuscriptModePlan, manuscriptToCues, MANUSCRIPT_TEMPLATES, takeScore, bestTakes, coverageReport, cleanupRanges, scriptRescuePlan, uid, smoothFocusKfs, pickMainFace, faceSamplesToKfs, detectBeats, beatCutPoints, snapCutsToBeats, asrCuesFromResults, asrFallbackPlan, episodeChoicePlan, splitEpisodes, episodeFileName, moveSegmentToEpisode, seriesPlaylist, bilingualRows, parseSpeakers, summarizeChapters, batchQueue, batchRun, learnGlossary, parseDurationInput, suggestSegmentCount, allocateSegments, mediaHealthCheck, threeLengths, rhythmCheck, emotionCurve, audiencePreview, brollSuggestions, repurposePack, handoverCSV, vocabCards, renderEstimate, multiVersionCandidates, hookVariants, batchCombos, applyGlossary, detectScriptureRefs, SCENES, detectCleanup, checkReadability, fixReadability, applyBrandKit, publishPackPlus, PRIVACY_CHECKLIST, focusAt, makeSnapshot, diffSummary, IDEA_ANGLES, ideaAnglesFromCues, INSPIRATION, drawInspiration, COACH_QUESTIONS, dailyPrompt, STRUCTURES, seriesCalendar, ideaLibraryOps, clamp, fmtTime, srtTime, vttTime, assTime, parseClock, parseSRT, parseVTT, parseASS, parseSubtitles,
+/* ---------- v1.3: prompt-first, Jyutping, schedule, performance, image-text,
+   genre presets, link guide, dubbing guide, long-video, emoji captions, handover ---------- */
+const VERSION = '1.3.0';
+const CN_NUM = { '一':1,'二':2,'兩':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'廿':20,'卅':30 };
+function cnNum(s) { s = String(s || '').trim(); if (/^\d+$/.test(s)) return +s;
+  if (s.length === 1) return CN_NUM[s] || null;
+  if (s[0] === '十') return 10 + (CN_NUM[s[1]] || 0);
+  if (s[1] === '十') return (CN_NUM[s[0]] || 0) * 10 + (CN_NUM[s[2]] || 0);
+  return null; }
+function parsePromptRequirement(text) {
+  const s = String(text || ''); const matched = [];
+  const num = '(\\d+|[一二兩两三四五六七八九十廿卅]+)';
+  let segments = null, perSegSec = null, totalSec = null, episodes = null;
+  let m = new RegExp('每(?:段|集|條|条)(?:約|约|大概)?\\s*' + num + '\\s*(秒|分鐘|分钟|分)').exec(s)
+       || new RegExp('each[^0-9]{0,12}(\\d+)\\s*(s|sec|seconds)','i').exec(s);
+  if (m) { perSegSec = cnNum(m[1]) * (/分/.test(m[2]) ? 60 : 1); matched.push('perSegSec'); }
+  m = new RegExp(num + '\\s*(?:段|個片段|个片段|segments?|clips?)','i').exec(s);
+  if (m) { segments = cnNum(m[1]); matched.push('segments'); }
+  m = new RegExp(num + '\\s*(?:集|episodes?)','i').exec(s);
+  if (m) { episodes = cnNum(m[1]); matched.push('episodes'); }
+  m = new RegExp('(?:總共|总共|一共|剪成|做成|整成|total(?:ly)?)\\s*(?:約|约)?\\s*' + num + '\\s*(秒|分鐘|分钟|分|seconds?|minutes?)','i').exec(s)
+   || new RegExp(num + '\\s*(秒|分鐘|分钟)\\s*(?:精華|精华|短片|片|highlight)','i').exec(s);
+  if (m) { totalSec = cnNum(m[1]) * (/分|minute/i.test(m[2]) ? 60 : 1); matched.push('totalSec'); }
+  if (!totalSec && segments && perSegSec) totalSec = segments * perSegSec;
+  if (!perSegSec && totalSec && segments) perSegSec = Math.round(totalSec / segments);
+  if (!segments && totalSec && perSegSec) segments = Math.max(1, Math.round(totalSec / perSegSec));
+  const audMap = [['青少年|年青人|年輕人|年輕|中學生|teen','teen'],['長者|老人家|elder|senior','elder'],
+    ['教會|教会|弟兄姊妹|會眾|会众|church','church'],['小朋友|兒童|儿童|kids?|children','child'],
+    ['家長|家长|父母|parents?','parent'],['家庭|家人|family','family']];
+  let audience = null; for (const [re, v] of audMap) if (new RegExp(re, 'i').test(s)) { audience = v; matched.push('audience'); break; }
+  const emoMap = [['感動|感动|催淚|touching','touching'],['搞笑|好笑|笑位|funny','funny'],
+    ['溫馨|温馨|暖心|warm','warm'],['震撼|熱血|热血|exciting','exciting'],['嚴肅|严肃|莊重|庄重|serious','serious'],
+    ['輕鬆|轻松|chill|relax','relaxed'],['勵志|励志|inspiring','inspiring']];
+  let emotion = null; for (const [re, v] of emoMap) if (new RegExp(re, 'i').test(s)) { emotion = v; matched.push('emotion'); break; }
+  let format = null;
+  if (/9\s*[:：]\s*16|直(?:度|片|版|式)|豎屏|竖屏|vertical|portrait/i.test(s)) format = '9:16';
+  else if (/16\s*[:：]\s*9|橫(?:度|片|版|式)|横(?:屏|版)|horizontal|landscape/i.test(s)) format = '16:9';
+  else if (/1\s*[:：]\s*1|方形|square/i.test(s)) format = '1:1';
+  else if (/4\s*[:：]\s*5/.test(s)) format = '4:5';
+  if (format) matched.push('format');
+  let platform = null;
+  if (/shorts/i.test(s)) platform = 'shorts'; else if (/reels/i.test(s)) platform = 'reels';
+  else if (/tiktok|抖音/i.test(s)) platform = 'tiktok'; else if (/youtube|油管/i.test(s)) platform = 'youtube';
+  else if (/教會投影|教会投影|投影/.test(s)) platform = 'church';
+  if (platform) { matched.push('platform'); if (!format) format = (PLATFORMS.find(p => p.id === platform) || {}).ratio || null; }
+  const clause = (re) => { const mm = re.exec(s); if (!mm) return [];
+    return mm[1].split(/[,，、和同與与]/).map(x => x.trim()).filter(x => x && x.length <= 12); };
+  const keep = clause(/(?:保留|留低|keep)\s*([^，。；;]+)/i);
+  const avoid = clause(/(?:唔要|不要|剪走|刪走|删走|去掉|avoid|remove)\s*([^，。；;]+)/i);
+  if (keep.length) matched.push('keep'); if (avoid.length) matched.push('avoid');
+  return { segments, perSegSec, totalSec, episodes, audience, emotion, format, platform, keep, avoid, matched,
+    note: matched.length ? 'local-rule-parse-preview-editable-byok-optional' : 'nothing-recognised-edit-manually' };
+}
+function promptApplyPlan(parsed, current) {
+  parsed = parsed || {}; current = current || {}; const settings = {}; const changes = [];
+  const set = (k, v, label) => { if (v != null && v !== '' && current[k] !== v) { settings[k] = v; changes.push(label + ' → ' + v); } };
+  set('targetSec', parsed.totalSec, '總時長(秒)'); set('segCount', parsed.segments, '段數');
+  set('format', parsed.format, '格式'); set('platform', parsed.platform, '平台');
+  if (parsed.audience === 'church') { set('purpose', 'church', '用途'); set('styleId', 'church', '風格'); settings.church = true; changes.push('教會模式 → 開（永不賣廣告）'); }
+  if (parsed.audience === 'elder') set('styleId', 'elder', '風格');
+  if (parsed.audience === 'teen' && parsed.emotion === 'funny') set('styleId', 'vlog', '風格');
+  if (parsed.keep && parsed.keep.length) set('keep', parsed.keep.join(','), '保留關鍵字');
+  if (parsed.avoid && parsed.avoid.length) set('avoid', parsed.avoid.join(','), '唔要內容');
+  return { settings, changes, episodes: parsed.episodes || null,
+    note: 'preview-only-apply-after-user-confirms' };
+}
+
+/* Jyutping (粵語拼音) local dictionary: common Cantonese + church vocabulary.
+   One common reading per character; word table overrides polyphones.
+   Unknown characters are honestly marked, never guessed silently. */
+const JYUT_DICT_SRC = [
+'我ngo5 你nei5 佢keoi5 哋dei6 們mun4 呢ni1 嗰go2 邊bin1 度dou6 點dim2 樣joeng6 咩me1 乜mat1 嘢je5 係hai6 唔m4 有jau5 冇mou5 嘅ge3 咗zo2 喺hai2 嚟lai4 去heoi3 到dou3 咁gam3 呀aa3 啦laa1 喎wo3 啲di1 曬saai3 晒saai3 埋maai4 添tim1 咋zaa3 啫ze1 喇laa3 啊aa3 囉lo1 嘛maa3 啩gwaa3 掛gwaa3 滯zai6 勁ging6 掂dim6 啱ngaam1 錯co3 對deoi3',
+'講gong2 聽teng1 睇tai2 食sik6 飲jam2 行haang4 走zau2 跑paau2 坐co5 企kei5 瞓fan3 起hei2 做zou6 買maai5 賣maai6 畀bei2 拎ling1 攞lo2 放fong3 開hoi1 關gwaan1 閂saan1 入jap6 出ceot1 上soeng5 落lok6 過gwo3 返faan1 知zi1 明ming4 白baak6 諗nam2 覺gok3 得dak1 想soeng2 要jiu3 會wui5 可ho2 以ji5 能nang4 應jing1 該goi1 敢gam2 肯hang2 願jyun6 意ji3 愛oi3 恨han6 怕paa3 驚geng1 笑siu3 喊haam3 叫giu3 問man6 答daap3 話waa6 讀duk6 寫se2 學hok6 教gaau3 練lin6 習zaap6 玩waan2 唱coeng3 跳tiu3 舞mou5 畫waak6 影jing2 打daa2 幫bong1 助zo6 等dang2 搵wan2 揀gaan2 選syun2 換wun6 改goi2 整zing2 修sau1 洗sai2 煮zyu2 燒siu1 炒caau2 蒸zing1 焗guk6 切cit3 斬zaam2 死sei2 活wut6 生saang1 病beng6 痛tung3 醫ji1 治zi6 療liu4 救gau3 護wu6 照ziu3 顧gu3 養joeng5 育juk6 訓fan3 沖cung1 涼loeng4 刷caat3 著zoek3 除ceoi4 遊jau4 泳wing6 踢tek3 拍paak3 錄luk6 播bo3 剪zin2 貼tip3 傳cyun4 送sung3 收sau1 發faat3 寄gei3 借ze3 還waan4 欠him3 賺zaan6 蝕sit6 輸syu1 贏jeng4 考haau2 試si3 溫wan1 習zaap6 功gung1 課fo3 測cak1 驗jim6 畢bat1 業jip6 入jap6 職zik1 辭ci4 職zik1 升sing1 職zik1 加gaa1 薪san1 減gaam2 薪san1 退休teoi3 休jau1',
+'人jan4 男naam4 女neoi5 仔zai2 囡naam4 父fu6 母mou5 爸baa1 媽maa1 哥go1 姐ze2 弟dai6 妹mui6 朋pang4 友jau5 老lou5 師si1 先sin1 小siu2 太taai3 牧muk6 傳cyun4 兄hing1 姊zi2 眾zung3 基gei1 督duk1 耶je4 穌sou1 神san4 帝dai3 聖sing3 靈ling4 經ging1 文man4 福fuk1 音jam1 祈kei4 禱tou2 敬ging3 拜baai3 詩si1 歌go1 恩jan1 典din2 信seon3 心sam1 盼paan3 望mong6 喜hei2 樂lok6 平ping4 安on1 希hei1 兒ji4 童tung4 青cing1 年nin4 長zoeng2 者ze2 家gaa1 庭ting4 夫fu1 妻cai1 婚fan1 姻jan1 孩haai4 子zi2 孫syun1 爺je4 嫲maa4 公gung1 婆po4 叔suk1 伯baak3 姑gu1 姨ji4 舅kau5 甥sang1 姪zat6 鄰leon4 居geoi1 同tung4 事si6 上soeng6 司si1 老lou5 細sai3 客haak3 戶wu6 顧gu3 客haak3 醫ji1 生saang1 護wu6 士si6 警ging2 察caat3 消siu1 防fong4 員jyun4 司si1 機gei1 廚cyu4 師si1 侍si6 應jing3 售sau6 貨fo3 員jyun4 收sau1 銀ngan4 員jyun4 保bou2 安on1 清cing1 潔git3 工gung1 農nung4 民man4 工gung1 人jan4 商soeng1 人jan4 律leot6 師si1 會wui6 計gai3 師si1 工gung1 程cing4 師si1 設cit3 計gai3 師si1 記gei3 者ze2 主zyu2 持ci4 人jan4 演jin2 員jyun4 歌go1 手sau2 作zok3 家gaa1 畫waak6 家gaa1 科fo1 學hok6 家gaa1',
+'一jat1 二ji6 三saam1 四sei3 五ng5 六luk6 七cat1 八baat3 九gau2 十sap6 百baak3 千cin1 萬maan6 億jik1 零ling4 第dai6 年nin4 月jyut6 日jat6 時si4 分fan1 秒miu5 鐘zung1 今gam1 天tin1 明ming4 昨zok6 晚maan5 早zou2 朝ziu1 下haa6 午ng5 夜je6 晝zau3 星sing1 期kei4 禮lai5 周zau1 末mut6 春ceon1 夏haa6 秋cau1 冬dung1 季gwai3 節zit3 誕daan3 新san1 尋cam4 琴kam4 聽ting1 晝zau3 傍pong4 晚maan5 深sam1 夜je6 凌ling4 晨san4 上soeng6 午ng5 中zung1 午ng5 下haa6 午ng5 黃wong4 昏fan1 半bun3 夜je6 每mui5 逐zuk6 全cyun4 部bou6 分fan6 半bun3 齊cai4 幾gei2 多do1 少siu2 啲di1 點dim2 解gaai2 邊bin1 個go3 邊bin1 度dou6 幾gei2 時si4 邊bin1 啲di1 呢ni1 啲di1 嗰go2 啲di1',
+'大daai6 小siu2 多do1 少siu2 好hou2 壞waai6 新san1 舊gau6 長coeng4 短dyun2 高gou1 低dai1 快faai3 慢maan6 熱jit6 冷laang5 暖nyun5 涼loeng4 乾gon1 濕sap1 光gwong1 暗am3 亮loeng6 黑hak1 白baak6 紅hung4 黃wong4 藍laam4 綠luk6 紫zi2 灰fui1 粉fan2 橙caang2 金gam1 銀ngan4 銅tung4 鐵tit3 靚leng3 醜cau2 美mei5 麗lai6 淨zing6 污wu1 糟zou1 忙mong4 閒haan4 累leoi6 攰gui6 精zing1 神san4 傷soeng1 感gam2 動dung6 搞gaau2 趣ceoi3 悶mun6 重cung5 輕heng1 硬ngaang6 軟jyun5 粗cou1 幼jau3 厚hau5 薄bok6 闊fut3 窄zaak3 深sam1 淺cin2 遠jyun5 近kan5 左zo2 右jau6 前cin4 後hau6 內noi6 外ngoi6 中zung1 間gaan1 旁pong4 頂ding2 底dai2 滿mun5 空hung1 實sat6 虛heoi1 真zan1 假gaa2 正zing3 確kok3 難naan4 易ji6 簡gaan2 單daan1 複fuk1 雜zaap6 特dak6 別bit6 普pou2 通tung1 凡faan4 偉wai5 強koeng4 弱joek6 富fu3 貴gwai3 窮kung4 貧pan4 健gin6 康hong1 壯zong3 瘦sau3 肥fei4 圓jyun4 方fong1 直zik6 彎waan1 尖zim1 鈍deon6 利lei6 滑waat6 澀sap1 香hoeng1 臭cau3 甜tim4 酸syun1 苦fu2 辣laat6 鹹haam4 淡daam6 鮮sin1 腥seng1 濃nung4 稀hei1 密mat6 疏so1 鬆sung1 緊gan2 彈daan6 性sing3 穩wan2 定ding6 危ngai4 險him2 安on1 全cyun4 舒syu1 服fuk6 辛san1 苦fu2 幸hang6 福fuk1 快faai3 樂lok6 悲bei1 傷soeng1 憤fan5 怒nou6 恐hung2 懼geoi6 驚ging1 喜hei2 意ji3 外ngoi6 失sat1 望mong6 滿mun5 足zuk1 感gam2 恩jan1 驕giu1 傲ngou6 謙him1 虛heoi1 勇jung5 敢gam2 膽daam2 小siu2 聰cung1 明ming4 蠢ceon2 笨ban6 勤kan4 力lik6 懶laan5 惰do6 誠sing4 實sat6 謊fong1 言jin4 善sin6 良loeng4 惡ok3 毒duk6',
+'屋uk1 房fong4 門mun4 窗coeng1 牆coeng4 樓lau4 梯tai1 街gaai1 路lou6 橋kiu4 車ce1 船syun4 飛fei1 機gei1 火fo2 地dei6 鐵tit3 巴baa1 士si2 的dik1 店dim3 舖pou3 市si5 場coeng4 超ciu1 級kap1 校haau6 院jyun2 園jyun4 山saan1 河ho4 海hoi2 湖wu4 島dou2 森sam1 林lam4 樹syu6 花faa1 草cou2 葉jip6 果gwo2 菜coi3 飯faan6 麵min6 包baau1 茶caa4 啡fe1 酒zau2 水seoi2 奶naai5 糖tong4 鹽jim4 油jau4 肉juk6 魚jyu4 雞gai1 豬zyu1 牛ngau4 羊joeng4 蝦haa1 蟹haai5 蛋daan2 湯tong1 粥zuk1 餅beng2 糕gou1 廚cyu4 房fong4 廁ci3 所so2 浴juk6 室sat1 客haak3 廳teng1 睡seoi6 房fong4 書syu1 房fong4 陽joeng4 台toi4 天tin1 台toi4 地dei6 下haa6 停ting4 車ce1 場coeng4 商soeng1 場coeng4 街gaai1 市si5 超ciu1 市si5 便bin6 利lei6 店dim3 餐caan1 廳teng1 茶caa4 餐caan1 廳teng1 酒zau2 樓lau4 咖gaa3 啡fe1 店dim3 書syu1 店dim3 藥joek6 房fong4 醫ji1 院jyun2 診can2 所so2 學hok6 校haau6 幼jau3 稚zi6 園jyun4 小siu2 學hok6 中zung1 學hok6 大daai6 學hok6 圖tou4 書syu1 館gun2 博bok3 物mat6 館gun2 戲hei3 院jyun2 音jam1 樂ngok6 廳teng1 體tai2 育juk6 館gun2 游jau4 泳wing6 池ci4 公gung1 園jyun4 遊jau4 樂lok6 場coeng4 動dung6 物mat6 園jyun4 植zik6 物mat6 園jyun4 海hoi2 洋joeng4 公gung1 園jyun4 沙saa1 灘taan1 碼maa5 頭tau4 機gei1 場coeng4 火fo2 車ce1 站zaam6 巴baa1 士si2 站zaam6 地dei6 鐵tit3 站zaam6',
+'頭tau4 臉lim5 眼ngaan5 耳ji5 鼻bei6 口hau2 嘴zeoi2 牙ngaa4 舌sit6 頸geng2 肩gin1 手sau2 指zi2 腳goek3 腿teoi2 膝sat1 肚tou5 背bui3 胸hung1 肝gon1 肺fai3 腦nou5 血hyut3 骨gwat1 皮pei4 毛mou4 髮faat3 眉mei4 睫zit6 毛mou4 眼ngaan5 睛zing1 眼ngaan5 淚leoi6 汗hon6 鼻bei6 涕tai3 口hau2 水seoi2 喉hau4 嚨lung4 聲seng1 帶daai3 肺fai3 部bou6 心sam1 臟zong6 胃wai6 腸coeng4 腎san6 脾pei4 膽daam2 膀pong4 胱gwong1 子zi2 宮gung1 乳jyu5 房fong4 陰jam1 道dou6 陰jam1 莖ging1 睪gou1 丸jyun2 肛gong1 門mun4 屁pei3 股gu2 大daai6 腿teoi2 小siu2 腿teoi2 腳goek3 趾zi2 腳goek3 跟gan1 手sau2 掌zoeng2 手sau2 指zi2 甲gaap3 手sau2 肘zau2 手sau2 臂bei3',
+'事si6 情cing4 題tai4 方fong1 法faat3 原jyun4 因jan1 結git3 果gwo2 目muk6 的dik1 義ji6 價gaa3 值zik6 夢mung6 希hei1 望mong6 未mei6 來lai4 過gwo3 去heoi3 現jin6 在zoi6 世sai3 界gaai3 社se5 文man4 化faa3 歷lik6 史si2 地dei6 理lei5 科fo1 數sou3 語jyu5 言jin4 英jing1 中zung1 廣gwong2 東dung1 普pou2 通tung1 樂ngok6 電din6 影jing2 視si6 頻pan4 片pin3 字zi6 幕mok6 聲seng1 圖tou4 書syu1 報bou3 紙zi2 筆bat1 腦nou5 手sau2 機gei1 網mong5 絡lok3 錢cin4 銀ngan4 行hong4 工gung1 職zik1 業jip6 公gung1 司si1 生saang1 意ji3 客haak3 戶wu6 服fuk6 務mou6 產caan2 品ban2 折zit3 扣kau3 免min5 費fai3 時si4 間gaan1 空hung1 間gaan1 環waan4 境ging2 自zi6 然jin4 天tin1 氣hei3 雨jyu5 雪syut3 風fung1 雲wan4 霧mou6 雷leoi4 電din6 陽joeng4 光gwong1 月jyut6 亮loeng6 星sing1 星sing1 地dei6 球kau4 太taai3 陽joeng4 系hai6 宇jyu5 宙zau6 生saang1 命ming6 死sei2 亡mong4 出ceot1 生saang1 成sing4 長zoeng2 老lou5 化faa3 疾zat6 病beng6 健gin6 康hong1 醫ji1 療liu4 藥joek6 物mat6 手sau2 術seot6 康hong1 復fuk6 心sam1 理lei5 情cing4 緒seoi5 思si1 想soeng2 觀gun1 念nim6 價gaa3 值zik6 觀gun1 信seon3 仰joeng5 宗zung1 教gaau3 佛fat6 教gaau3 道dou6 教gaau3 伊ji1 斯si1 蘭laan4 教gaau3 天tin1 主zyu2 教gaau3 基gei1 督duk1 教gaau3',
+'同tung4 埋maai4 與jyu5 及kap6 或waak6 但daan6 因jan1 為wai6 所so2 以ji5 如jyu4 果gwo2 就zau6 都dou1 也jaa5 仲zung6 再zoi3 又jau6 先sin1 後hau6 然jin4 之zi1 前cin4 已ji5 經ging1 未mei6 曾cang4 剛gong1 馬maa5 上soeng5 立lap6 即zik1 慢maan6 仔zi2 細sai3 認jing6 真zan1 定ding6 必bit1 須seoi1 使sai2 用jung6 俾bei2 讓joeng6 被bei6 把baa2 將zoeng1 對deoi3 於jyu1 關gwaan1 依ji1 照ziu3 根gan1 據geoi3 通tung1 過gwo3 向hoeng3 從cung4 自zi6 達daat6 離lei4 距keoi5 雖seoi1 然jin4 只zi2 要jiu3 除ceoi4 非fei1 無mou4 論leon6 總zung2 跟gan1 住zyu6 首sau2 其kei4 次ci3 最zeoi3 終zung1 啱ngaam1 頭tau4 差caa1 完jyun4 全cyun4 部bou6 逐zuk6 句geoi3 段dyun6 每mui5 個go3 日jat6 年nin4 月jyut6 星sing1 期kei4',
+'講gong2 道dou6 見gin3 證zing3 敬ging3 拜baai3 祈kei4 禱tou2 經ging1 文man4 金gam1 句geoi3 恩jan1 典din2 信seon3 心sam1 盼paan3 望mong6 喜hei2 樂lok6 平ping4 安on1 救gau3 恩jan1 十sap6 字zi6 架gaa3 復fuk6 活wut6 永wing5 生saang1 天tin1 國gwok3 靈ling4 修sau1 團tyun4 契kai3 小siu2 組zou2 崇sung4 拜baai3 主zyu2 日jat6 奉fung6 獻hin3 宣syun1 教gaau3 福fuk1 音jam1 洗sai2 禮lai5 聖sing3 餐caan1 罪zeoi6 悔fui3 改goi2 赦se3 免min5 饒jiu4 恕syu3 憐lin4 憫man5 慈ci4 愛oi3 良loeng4 善sin6 溫wan1 柔jau4 節zit3 制zai3 忍jan2 耐noi6 謙him1 卑bei1 順seon6 服fuk6 聽teng1 從cung4 依ji1 靠kaau3 交gaau1 託tok3 仰joeng5 望mong6 讚zaan3 美mei5 榮wing4 耀jiu6 尊zyun1 貴gwai3 權kyun4 能nang4 智zi3 慧wai6 知zi1 識sik1 真zan1 理lei5 道dou6 路lou6 生saang1 命ming6 光gwong1 明ming4 黑hak1 暗am3 創cong3 造zou6 起hei2 初co1 太taai3 初co1 天tin1 地dei6 萬maan6 物mat6 人jan4 類leoi6 亞aa3 當dong1 夏haa6 娃waa1 挪no4 亞aa3 摩mo1 西sai1 大daai6 衛wai6 所so2 羅lo4 門mun4 以ji5 色sik1 列lit6 猶jau4 太taai3 耶je4 路lou6 撒saat3 冷laang5 伯baak3 利lei6 恆hang4 加gaa1 利lei6 利lei6 約joek3 翰hon6 彼bei2 得dak1 保bou2 羅lo4 馬maa5 太taai3 馬maa5 可ho2 路lou6 加gaa1 使si2 徒tou4 先sin1 知zi1 祭zai3 司si1 法faat3 利lei6 賽coi3 文man4 士si6 詩si1 篇pin1 箴zam1 言jin4 傳cyun4 道dou6 書syu1 以ji5 賽coi3 亞aa3 耶je4 利lei6 米mai5 以ji5 西sai1 結git3 但daan6 以ji5 理lei5 何ho4 西sai1 阿aa3 約joek3 珥ji5 阿aa3 摩mo1 司si1 俄ngo4 巴baa1 底dai2 亞aa3 約joek3 拿naa4 彌mei4 迦gaa1 那naa5 鴻hung4 哈haa1 巴baa1 谷guk1 西sai1 番faan1 雅ngaa5 哈haa1 該goi1 撒saat3 迦gaa1 利lei6 亞aa3 瑪maa5 拉laai1 基gei1',
+'香hoeng1 港gong2 九gau2 龍lung4 新san1 界gaai3 屯tyun4 門mun4 元jyun4 朗long5 荃cyun4 灣waan1 葵kwai4 青cing1 沙saa1 田tin4 大daai6 埔bou3 北bak1 區keoi1 西sai1 貢gung3 將zoeng1 軍gwan1 澳ou3 觀gun1 塘tong4 黃wong4 大daai6 仙sin1 九gau2 龍lung4 城sing4 油jau4 尖zim1 旺wong6 深sam1 水seoi2 埗bou2 中zung1 西sai1 灣waan1 仔zai2 東dung1 區keoi1 南naam4 區keoi1 離lei4 島dou2 長coeng4 洲zau1 大daai6 嶼jyu4 山saan1 南naam4 丫aa1 島dou2 坪ping4 洲zau1 梅mui4 窩wo1 東dung1 涌cung1 天tin1 水seoi2 圍wai4 洪hung4 水seoi2 橋kiu4 錦gam2 田tin4 上soeng6 水seoi2 粉fan2 嶺ling5 大daai6 埔bou3 墟heoi1 火fo2 炭taan3 馬maa5 鞍on1 山saan1 烏wu1 溪kai1 沙saa1 西sai1 貢gung3 坑haang1 口hau2 清cing1 水seoi2 灣waan1 調diu6 景ging2 嶺ling5 油jau4 塘tong4 藍laam4 田tin4 秀sau3 茂mau6 坪ping4 順seon6 利lei6 邨cyun1 牛ngau4 頭tau4 角gok3 九gau2 龍lung4 灣waan1 彩coi2 虹hung4 鑽zyun3 石sek6 山saan1 樂lok6 富fu3 黃wong4 大daai6 仙sin1 慈ci4 雲wan4 山saan1 牛ngau4 池ci4 灣waan1 鑽zyun3 石sek6 山saan1',
+'謝ze6 該goi1 住zyu6 要jiu3 謂wai6 但daan6 便bin6 其kei4 實sat6 即zik1 刻haak1 家gaa1 且ce2 不bat1 過gwo3 謂wai6 是si6 但daan6 隨ceoi4 便bin6 求kau4 其kei4 差caa1 唔m4 多do1 一jat1 齊cai4 大daai6 家gaa1 今gam1 日jat6 聽ting1 日jat6 尋cam4 日jat6 琴kam4 日jat6 今gam1 晚maan5 朝ziu1 早zou2 下haa6 晝zau3 夜je6 晚maan5 星sing1 期kei4 禮lai5 拜baai3 生saang1 日jat6 聖sing3 誕daan3 新san1 年nin4 朋pang4 友jau5 老lou5 師si1 學hok6 生saang1 先sin1 生saang1 小siu2 姐ze2 太taai3 太taai2 牧muk6 師si1 傳cyun4 道dou6 弟dai6 兄hing1 姊zi2 妹mui6 會wui6 眾zung3 小siu2 朋pang4 友jau5 年nin4 青cing1 人jan4 年nin4 輕hing1 人jan4 長zoeng2 者ze2 老lou5 人jan4 家gaa1 屋uk1 企kei2 返faan1 工gung1 返faan1 學hok6 放fong3 工gung1 放fong3 假gaa3 食sik6 飯faan6 飲jam2 茶caa4 飲jam2 水seoi2 瞓fan3 覺gaau3 起hei2 身san1 沖cung1 涼loeng4 刷caat3 牙ngaa4 洗sai2 面min6 著zoek3 衫saam1 除ceoi4 鞋haai4 行haang4 街gaai1 買maai5 嘢je5 睇tai2 戲hei3 睇tai2 書syu1 聽teng1 歌go1 唱coeng3 歌go1 跳tiu3 舞mou5 運wan6 動dung6 跑paau2 步bou6 游jau4 水seoi2 打daa2 波bo1 踢tek3 波bo1 電din6 話waa2 電din6 腦nou5 手sau2 機gei1 電din6 視si6 電din6 影jing2 字zi6 幕mok6 聲seng1 音jam1 圖tou4 片pin2 影jing2 片pin2 短dyun2 片pin2 精zing1 華waa4 重zung6 點dim2'
+];
+const JYUT_DICT = {};
+for (const line of JYUT_DICT_SRC) for (const tok of line.split(/\s+/)) {
+  const m = /^([\u4e00-\u9fff])([a-z]+[1-6])$/.exec(tok); if (m && !JYUT_DICT[m[1]]) JYUT_DICT[m[1]] = m[2]; }
+const JYUT_WORDS = { '銀行':'ngan4 hong4','行路':'haang4 lou6','音樂':'jam1 ngok6','快樂':'faai3 lok6',
+ '重要':'zung6 jiu3','重複':'cung4 fuk6','長大':'zoeng2 daai6','長短':'coeng4 dyun2','覺得':'gok3 dak1',
+ '睡覺':'seoi6 gaau3','瞓覺':'fan3 gaau3','教會':'gaau3 wui6','教育':'gaau3 juk6','方便':'fong1 bin6',
+ '便宜':'pin4 ji4','參加':'caam1 gaa1','人參':'jan4 sam1','香港':'hoeng1 gong2','廣東話':'gwong2 dung1 waa2',
+ '普通話':'pou2 tung1 waa2','唔該':'m4 goi1','多謝':'do1 ze6','對唔住':'deoi3 m4 zyu6','冇問題':'mou5 man6 tai4',
+ '講道':'gong2 dou6','見證':'gin3 zing3','敬拜':'ging3 baai3','祈禱':'kei4 tou2','經文':'ging1 man4',
+ '金句':'gam1 geoi3','弟兄姊妹':'dai6 hing1 zi2 mui6','耶穌基督':'je4 sou1 gei1 duk1','聖靈':'sing3 ling4',
+ '天父':'tin1 fu6','上帝':'soeng6 dai3','信心':'seon3 sam1','盼望':'paan3 mong6','喜樂':'hei2 lok6',
+ '平安':'ping4 on1','恩典':'jan1 din2','救恩':'gau3 jan1','十字架':'sap6 zi6 gaa3','復活':'fuk6 wut6',
+ '永生':'wing5 saang1','天國':'tin1 gwok3','靈修':'ling4 sau1','團契':'tyun4 kai3','崇拜':'sung4 baai3',
+ '主日學':'zyu2 jat6 hok6','奉獻':'fung6 hin3','宣教':'syun1 gaau3','福音':'fuk1 jam1','洗禮':'sai2 lai5',
+ '聖餐':'sing3 caan1','悔改':'fui3 goi2','饒恕':'jiu4 syu3','讚美':'zaan3 mei5','榮耀':'wing4 jiu6',
+ '智慧':'zi3 wai6','真理':'zan1 lei5','生命':'saang1 ming6','創造':'cong3 zou6','起初':'hei2 co1',
+ '天地':'tin1 dei6','萬物':'maan6 mat6','以色列':'ji5 sik1 lit6','耶路撒冷':'je4 lou6 saat3 laang5',
+ '約翰福音':'joek3 hon6 fuk1 jam1','點解':'dim2 gaai2','點樣':'dim2 joeng6','邊度':'bin1 dou6',
+ '邊個':'bin1 go3','幾多':'gei2 do1','幾時':'gei2 si4','而家':'ji4 gaa1','頭先':'tau4 sin1',
+ '啱啱':'ngaam1 ngaam1','跟住':'gan1 zyu6','然後':'jin4 hau6','因為':'jan1 wai6','所以':'so2 ji5',
+ '如果':'jyu4 gwo2','雖然':'seoi1 jin4','但是':'daan6 si6','不過':'bat1 gwo3','其實':'kei4 sat6',
+ '即係':'zik1 hai6','唔係':'m4 hai6','冇錯':'mou5 co3','唔好':'m4 hou2','唔使':'m4 sai2',
+ '唔緊要':'m4 gan2 jiu3','冇所謂':'mou5 so2 wai6','是但':'si6 daan6','隨便':'ceoi4 bin6',
+ '求其':'kau4 kei4','差唔多':'caa1 m4 do1','一齊':'jat1 cai4','逐個':'zuk6 go3','逐句':'zuk6 geoi3',
+ '大家':'daai6 gaa1','今日':'gam1 jat6','聽日':'ting1 jat6','尋日':'cam4 jat6','琴日':'kam4 jat6',
+ '今晚':'gam1 maan5','朝早':'ziu1 zou2','下晝':'haa6 zau3','夜晚':'je6 maan5','星期':'sing1 kei4',
+ '禮拜':'lai5 baai3','生日':'saang1 jat6','聖誕':'sing3 daan3','新年':'san1 nin4','朋友':'pang4 jau5',
+ '老師':'lou5 si1','學生':'hok6 saang1','先生':'sin1 saang1','小姐':'siu2 ze2','牧師':'muk6 si1',
+ '傳道':'cyun4 dou6','弟兄':'dai6 hing1','姊妹':'zi2 mui6','會眾':'wui6 zung3','小朋友':'siu2 pang4 jau5',
+ '年青人':'nin4 cing1 jan4','長者':'zoeng2 ze2','老人家':'lou5 jan4 gaa1','屋企':'uk1 kei2',
+ '返屋企':'faan1 uk1 kei2','返工':'faan1 gung1','返學':'faan1 hok6','放工':'fong3 gung1','放假':'fong3 gaa3',
+ '食飯':'sik6 faan6','飲茶':'jam2 caa4','飲水':'jam2 seoi2','起身':'hei2 san1','沖涼':'cung1 loeng4',
+ '刷牙':'caat3 ngaa4','洗面':'sai2 min6','著衫':'zoek3 saam1','除鞋':'ceoi4 haai4','行街':'haang4 gaai1',
+ '買嘢':'maai5 je5','睇戲':'tai2 hei3','睇書':'tai2 syu1','聽歌':'teng1 go1','唱歌':'coeng3 go1',
+ '跳舞':'tiu3 mou5','做運動':'zou6 wan6 dung6','運動':'wan6 dung6','跑步':'paau2 bou6','游水':'jau4 seoi2',
+ '打波':'daa2 bo1','踢波':'tek3 bo1','電話':'din6 waa2','電腦':'din6 nou5','手機':'sau2 gei1',
+ '電視':'din6 si6','電影':'din6 jing2','字幕':'zi6 mok6','聲音':'seng1 jam1','圖片':'tou4 pin2',
+ '影片':'jing2 pin2','短片':'dyun2 pin2','精華':'zing1 waa4','重點':'zung6 dim2','冇問題':'mou5 man6 tai4' };
+const JYUT_WORD_KEYS = Object.keys(JYUT_WORDS).sort((a, b) => b.length - a.length);
+function jyutpingDictSize() { return Object.keys(JYUT_DICT).length; }
+function jyutpingOf(text, opts) {
+  opts = opts || {}; const unknownMode = opts.unknown || 'mark'; // 'mark' -> 字? ; 'keep' -> 字
+  const s = String(text || ''); const tokens = []; let cjk = 0, known = 0; const unknownChars = [];
+  let i = 0;
+  while (i < s.length) {
+    const rest = s.slice(i);
+    const word = JYUT_WORD_KEYS.find(w => rest.startsWith(w));
+    if (word) { const syl = JYUT_WORDS[word].split(' ');
+      [...word].forEach((ch, k) => { tokens.push({ char: ch, jyutping: syl[k] || '?', confidence: 0.95, known: true }); cjk++; known++; });
+      i += word.length; continue; }
+    const ch = s[i];
+    if (/[\u4e00-\u9fff]/.test(ch)) { cjk++;
+      if (JYUT_DICT[ch]) { tokens.push({ char: ch, jyutping: JYUT_DICT[ch], confidence: 0.85, known: true }); known++; }
+      else { tokens.push({ char: ch, jyutping: unknownMode === 'keep' ? ch : ch + '?', confidence: 0, known: false });
+        if (!unknownChars.includes(ch)) unknownChars.push(ch); }
+    } else if (/\s/.test(ch)) tokens.push({ char: ch, jyutping: ' ', confidence: 1, known: true, space: true });
+    else tokens.push({ char: ch, jyutping: ch, confidence: 1, known: true, punct: true });
+    i++;
+  }
+  const out = tokens.map(t => t.jyutping).join(' ').replace(/\s+([，。！？、；：,.!?;:])/g, '$1')
+    .replace(/\s{2,}/g, ' ').trim();
+  return { text: out, tokens, coverage: cjk ? +(known / cjk).toFixed(3) : 1,
+    unknownChars, note: unknownChars.length ? 'unknown-marked-not-guessed' : 'all-known-common-reading' };
+}
+function jyutpingTrack(track, opts) {
+  opts = opts || {}; const cues = (track && track.cues) || [];
+  let covSum = 0; const unknown = new Set();
+  const newCues = cues.map(c => { const r = jyutpingOf(c.text, opts); covSum += r.coverage;
+    r.unknownChars.forEach(x => unknown.add(x));
+    return { id: uid('cue'), start: c.start, end: c.end,
+      text: opts.bilingual === false ? r.text : (c.text + '\n' + r.text),
+      jyutping: r.text, coverage: r.coverage, source: 'jyutping-local-dict' }; });
+  return { id: uid('track'), lang: 'yue-jyutping', label: '粵語拼音 Jyutping（學習）',
+    visible: true, karaoke: false, learning: true,
+    style: Object.assign({}, (track && track.style) || {}, { size: Math.max(24, (((track || {}).style || {}).size || 42) - 8) }),
+    cues: newCues, coverage: cues.length ? +(covSum / cues.length).toFixed(3) : 1,
+    unknownChars: [...unknown], dictSize: jyutpingDictSize(),
+    note: 'local-dictionary-common-reading-unknown-marked-check-before-teaching' };
+}
+function jyutpingLearningRows(cues) {
+  return (cues || []).map(c => { const r = jyutpingOf(c.text);
+    return { start: c.start, end: c.end, original: c.text, jyutping: r.text,
+      tokens: r.tokens.filter(t => !t.space && !t.punct), coverage: r.coverage }; });
+}
+
+/* Schedule calendar (draft only: never auto-publishes; each post needs approval) */
+function publishPackChecklist(ep) {
+  ep = ep || {};
+  return ['影片檔（格式/解像度核對）', '封面圖', '標題', '說明', 'Hashtag', '字幕檔（SRT/VTT）',
+    '逐次批准先公開上載（唔自動發布）'].map((item, i) => ({ item, done: false, order: i + 1, ep: ep.ep || null }));
+}
+function schedulePlan(episodes, opts) {
+  opts = opts || {}; const start = opts.startDate || '2026-12-21';
+  const time = /^\d{2}:\d{2}$/.test(opts.time || '') ? opts.time : '19:00';
+  const interval = clamp(opts.intervalDays || 1, 1, 30);
+  const base = new Date(start + 'T00:00:00Z');
+  if (isNaN(base)) return { ok: false, note: 'bad-start-date', items: [] };
+  const items = (episodes || []).map((e, i) => {
+    const d = new Date(base.getTime() + i * interval * 86400000);
+    const dateISO = d.toISOString().slice(0, 10);
+    return { ep: e.ep || i + 1, title: e.title || e.name || ('第 ' + (i + 1) + ' 集'),
+      dateISO, time, datetime: dateISO + 'T' + time + ':00', approved: false,
+      pack: publishPackChecklist({ ep: e.ep || i + 1 }) }; });
+  return { ok: true, items, note: 'draft-calendar-never-auto-publish-each-post-needs-approval' };
+}
+function icsEscape(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); }
+function scheduleICS(plan, opts) {
+  opts = opts || {}; const items = (plan && plan.items) || plan || [];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//EssenceCut Studio//Schedule Draft//ZH'];
+  items.forEach((it, i) => { const dt = String(it.datetime || '').replace(/[-:]/g, '').replace('T', 'T').slice(0, 15);
+    lines.push('BEGIN:VEVENT', 'UID:essencecut-ep' + it.ep + '-' + dt + '@local',
+      'DTSTART:' + dt, 'SUMMARY:' + icsEscape('發布草稿 第' + it.ep + '集 ' + it.title),
+      'DESCRIPTION:' + icsEscape('發布包清單：' + (it.pack || []).map(p => p.item).join('；') +
+        '。唔自動公開上載，逐次批准先發布。'), 'END:VEVENT'); });
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n') + '\r\n';
+}
+
+/* Local performance analysis (manual/CSV only, nothing uploaded) */
+function parsePerfCSV(text) {
+  const rows = String(text || '').replace(/\r/g, '').split('\n').filter(x => x.trim());
+  if (rows.length < 2) return { ok: false, note: 'need-header-plus-rows', records: [] };
+  const split = (line) => { const out = []; let cur = '', q = false;
+    for (const ch of line) { if (ch === '"') q = !q; else if (ch === ',' && !q) { out.push(cur); cur = ''; } else cur += ch; }
+    out.push(cur); return out.map(x => x.trim()); };
+  const head = split(rows[0]).map(h => h.toLowerCase());
+  const col = (names) => head.findIndex(h => names.some(n => h.includes(n)));
+  const idx = { ep: col(['集', 'episode', 'ep']), title: col(['標題', '标题', 'title']),
+    views: col(['觀看', '观看', 'views']), likes: col(['讚', '赞', 'likes']),
+    comments: col(['留言', 'comments']), hook: col(['開頭', '开头', 'hook']),
+    length: col(['長度', '长度', 'length', 'duration', '秒']) };
+  const records = rows.slice(1).map((line, i) => { const c = split(line);
+    const num = (k) => idx[k] >= 0 ? (parseFloat(String(c[idx[k]]).replace(/[^0-9.]/g, '')) || 0) : 0;
+    return { ep: idx.ep >= 0 ? c[idx.ep] : String(i + 1), title: idx.title >= 0 ? c[idx.title] : '',
+      views: num('views'), likes: num('likes'), comments: num('comments'),
+      hook: idx.hook >= 0 && c[idx.hook] ? c[idx.hook] : '未標', lengthSec: num('length') }; });
+  return { ok: true, records, note: 'parsed-locally-not-uploaded' };
+}
+function lengthBucket(sec) { sec = +sec || 0; return sec <= 30 ? '≤30s' : sec <= 60 ? '31–60s' : sec <= 90 ? '61–90s' : '90s+'; }
+function perfAnalysis(records) {
+  const recs = (records || []).filter(r => (+r.views || 0) > 0);
+  if (recs.length < 2) return { ok: false, note: 'need-at-least-2-records-with-views-local-only', advice: [] };
+  const group = (keyFn) => { const m = {};
+    for (const r of recs) { const k = keyFn(r); (m[k] = m[k] || []).push(r); }
+    return Object.entries(m).map(([k, rs]) => ({ k, n: rs.length,
+      avgViews: Math.round(rs.reduce((a, r) => a + (+r.views || 0), 0) / rs.length),
+      avgEngagement: +(rs.reduce((a, r) => a + ((+r.likes || 0) + (+r.comments || 0)) / Math.max(1, +r.views || 1), 0) / rs.length * 100).toFixed(2) }))
+      .sort((a, b) => b.avgViews - a.avgViews || b.avgEngagement - a.avgEngagement); };
+  const hooks = group(r => r.hook || '未標');
+  const lengths = group(r => lengthBucket(r.lengthSec));
+  const advice = [];
+  if (hooks.length) advice.push('開頭「' + hooks[0].k + '」平均觀看最高（' + hooks[0].avgViews + '，' + hooks[0].n + ' 條），下次優先試呢種開頭');
+  if (lengths.length) advice.push('長度「' + lengths[0].k + '」表現最好（平均觀看 ' + lengths[0].avgViews + '）');
+  const best = [...recs].sort((a, b) => (+b.views || 0) - (+a.views || 0))[0];
+  return { ok: true, hooks, lengths, best, advice,
+    recipeSuggestion: { hook: hooks[0] && hooks[0].k, lengthBucket: lengths[0] && lengths[0].k,
+      note: 'small-sample-local-records-not-a-guarantee' },
+    note: 'local-records-only-not-uploaded' };
+}
+
+/* One video -> image-text pack */
+const QUOTE_SIZES = [{ ratio: '1:1', w: 1080, h: 1080 }, { ratio: '9:16', w: 1080, h: 1920 }, { ratio: '16:9', w: 1920, h: 1080 }];
+function wrapQuote(text, perLine) { const s = String(text || ''); const lines = [];
+  for (let i = 0; i < s.length; i += perLine) lines.push(s.slice(i, i + perLine));
+  return lines.length ? lines : ['']; }
+function quoteCardsPlan(quotes, opts) {
+  opts = opts || {}; const sizes = opts.sizes || QUOTE_SIZES;
+  const cards = [];
+  (quotes || []).filter(Boolean).forEach((q, qi) => sizes.forEach(sz => {
+    const perLine = sz.ratio === '16:9' ? 18 : sz.ratio === '9:16' ? 10 : 12;
+    cards.push({ quote: q, ratio: sz.ratio, w: sz.w, h: sz.h, lines: wrapQuote(q, perLine),
+      fontSize: Math.round(sz.w / (perLine + 2)), filename: 'quote-' + (qi + 1) + '-' + sz.ratio.replace(':', 'x') + '.png' }); }));
+  return { cards, note: 'canvas-png-download-local' };
+}
+const T2S = { '這':'这','個':'个','們':'们','為':'为','與':'与','點':'点','樣':'样','邊':'边','時':'时','間':'间','開':'开','關':'关','聽':'听','講':'讲','話':'话','語':'语','廣':'广','東':'东','樂':'乐','愛':'爱','歡':'欢','謝':'谢','請':'请','讓':'让','還':'还','進':'进','遠':'远','運':'运','動':'动','學':'学','習':'习','書':'书','讀':'读','寫':'写','見':'见','證':'证','禱':'祷','經':'经','靈':'灵','聖':'圣','禱':'祷','讚':'赞','榮':'荣','耀':'耀','實':'实','現':'现','來':'来','過':'过','後':'后','裡':'里','麼':'么','麼':'么','長':'长','門':'门','問':'问','題':'题','頭':'头','臉':'脸','髮':'发','風':'风','雲':'云','電':'电','話':'话','視':'视','頻':'频','圖':'图','片':'片','精':'精','華':'华','重':'重','點':'点','金':'金','句':'句','分':'分','享':'享','給':'给','朋':'朋','友':'友','家':'家','人':'人' };
+function toSimplified(s) { return [...String(s || '')].map(ch => T2S[ch] || ch).join(''); }
+function postCopy(project, quotes) {
+  project = project || {}; const title = project.title || '精華短片';
+  const q = (quotes || []).filter(Boolean);
+  const tags = '#精華 #短片 #廣東話' + (project.church ? ' #教會 #講道精華' : '');
+  const zhHant = title + '\n' + q.map(x => '「' + x + '」').join('\n') + '\n完整版喺影片入面，歡迎分享畀朋友。\n' + tags;
+  const zhHans = toSimplified(title) + '\n' + q.map(x => '「' + toSimplified(x) + '」').join('\n') +
+    '\n完整版在影片里面，欢迎分享给朋友。\n' + toSimplified(tags);
+  const en = title + '\n' + q.map(x => '"' + x + '"').join('\n') +
+    '\nWatch the full highlight in the video and share it with a friend.\n#highlights #shorts #cantonese';
+  return { zhHant, zhHans, en, note: 'template-copy-edit-before-posting-simplified-is-basic-conversion-check-wording' };
+}
+function imageTextPack(project, quotes) {
+  const plan = quoteCardsPlan(quotes); const copy = postCopy(project, quotes);
+  return { cards: plan.cards, copy,
+    checklist: ['金句圖卡 PNG（1:1 / 9:16 / 16:9）', '帖文文案（繁/簡/英，發布前自己校對）',
+      'Hashtag', '逐次批准先公開發布（唔自動上載）'].map((item, i) => ({ item, done: false, order: i + 1 })),
+    files: plan.cards.map(c => c.filename).concat(['post-copy.txt']),
+    note: 'local-pack-never-auto-post' };
+}
+
+/* Genre presets (8) */
+const GENRE_PRESETS = [
+ { id:'sermon', label:{'zh-Hant':'講道','zh-Hans':'讲道','en':'Sermon'}, targetSec:60, segments:5, format:'9:16', styleId:'church', church:true, hook:'金句先行', structure:['金句開頭','經文背景','重點','生活應用','禱告結尾'], keep:['金句','經文'], avoid:['寒暄','報告事項'], subSize:46, emoji:false },
+ { id:'teach', label:{'zh-Hant':'教學','zh-Hans':'教学','en':'Teaching'}, targetSec:90, segments:6, format:'16:9', styleId:'fresh-teach', hook:'問題先行', structure:['問題','概念','例子','練習','總結'], keep:['重點','例子'], avoid:['離題'], subSize:44, emoji:true },
+ { id:'interview', label:{'zh-Hant':'訪問','zh-Hans':'访问','en':'Interview'}, targetSec:60, segments:4, format:'9:16', styleId:'news', hook:'最勁一句先行', structure:['金句','背景','問答精華','結語'], keep:['金句'], avoid:['寒暄','重複'], subSize:42, emoji:false },
+ { id:'product', label:{'zh-Hant':'產品','zh-Hans':'产品','en':'Product'}, targetSec:45, segments:4, format:'9:16', styleId:'promo', hook:'痛點先行', structure:['痛點','示範','證明','行動呼籲'], keep:['價錢','規格'], avoid:['冗長介紹'], subSize:48, emoji:true },
+ { id:'family', label:{'zh-Hant':'家庭','zh-Hans':'家庭','en':'Family'}, targetSec:60, segments:5, format:'16:9', styleId:'vlog', hook:'溫馨畫面先行', structure:['溫馨開頭','故事','笑位/感動位','祝福結尾'], keep:[], avoid:['爭拗'], subSize:46, emoji:true },
+ { id:'meeting', label:{'zh-Hant':'會議','zh-Hans':'会议','en':'Meeting'}, targetSec:120, segments:6, format:'16:9', styleId:'news', hook:'結論先行', structure:['結論','背景','討論重點','決定','下一步'], keep:['決定','下一步'], avoid:['閒聊'], subSize:40, emoji:false },
+ { id:'game', label:{'zh-Hant':'遊戲','zh-Hans':'游戏','en':'Gaming'}, targetSec:45, segments:6, format:'9:16', styleId:'anime', hook:'高潮先行', structure:['高潮','背景','過程精華','結果'], keep:['勝負','笑位'], avoid:['等待','讀取畫面'], subSize:48, emoji:true },
+ { id:'live', label:{'zh-Hant':'直播精華','zh-Hans':'直播精华','en':'Livestream highlights'}, targetSec:60, segments:6, format:'9:16', styleId:'vlog', hook:'熱點先行', structure:['熱點','互動精華','金句','下次預告'], keep:['金句','互動'], avoid:['冷場','技術問題'], subSize:46, emoji:true } ];
+function genrePreset(id) { return GENRE_PRESETS.find(g => g.id === id) || null; }
+function applyGenrePreset(project, id) {
+  const g = genrePreset(id); if (!g) return { ok: false, note: 'unknown-genre' };
+  const p = Object.assign({}, project || {}, { targetSec: g.targetSec, segCount: g.segments,
+    format: g.format, styleId: g.styleId, genre: g.id, hook: g.hook, structure: g.structure,
+    keep: g.keep.join(','), avoid: g.avoid.join(','), emojiCaptions: g.emoji });
+  if (g.church) p.church = true;
+  return { ok: true, project: p, preset: g, note: 'one-tap-preset-editable-after' };
+}
+
+/* Link import guide (honest: no direct fetching, no bypassing) */
+function linkImportGuide(url) {
+  const s = String(url || '').trim(); let host = '';
+  try { host = new URL(s).hostname.replace(/^www\./, ''); } catch (e) { /* not a URL */ }
+  const map = [['youtube.com','YouTube'],['youtu.be','YouTube'],['vimeo.com','Vimeo'],
+    ['facebook.com','Facebook'],['instagram.com','Instagram'],['tiktok.com','TikTok'],
+    ['bilibili.com','Bilibili'],['drive.google.com','Google Drive'],['dropbox.com','Dropbox'],
+    ['onedrive.live.com','OneDrive']];
+  const hit = map.find(([h]) => host === h || host.endsWith('.' + h));
+  const platform = hit ? hit[1] : (host ? '其他網站（' + host + '）' : '未辨識（唔係有效連結）');
+  return { url: s, host, platform, canDirectFetch: false, ownContentOnly: true,
+    warnings: ['只下載/剪輯你自己有權使用嘅內容（自己拍、已獲授權、或平台容許下載嘅）',
+      '唔繞過登入、付費牆、DRM 或地區限制；本工具唔會假裝可以直接抓片',
+      '轉載他人內容要先取得授權，發布時標明來源'],
+    steps: ['1. 喺原平台用官方功能下載你自己嘅影片（如 YouTube Studio 下載自己影片）',
+      '2. 或用平台容許嘅匯出/分享方式取得檔案',
+      '3. 返嚟呢度匯入檔案剪精華（檔案只喺裝置處理）',
+      '4. 記錄授權來源（授權記錄庫），發布前逐次批准'],
+    note: 'guide-only-no-fetching-no-bypass' };
+}
+
+/* Dubbing / translation guide (free + local first, honest capability) */
+const DUB_PROVIDERS = [
+ { id:'browser-tts', tier:'local', label:'瀏覽器內置朗讀（Web Speech）', capability:'即時朗讀預覽；聲線/語言視裝置，唔保證廣東話，唔係克隆聲', cost:'免費' },
+ { id:'local-tts', tier:'local', label:'本地 TTS（Piper / Coqui 等，自行安裝）', capability:'完全本機唔上傳；要自己裝模型，廣東話聲線有限，質素自己驗', cost:'免費（硬件自付）' },
+ { id:'ollama-translate', tier:'local', label:'本地 LLM 翻譯（Ollama / LM Studio）', capability:'只做文字翻譯，唔出聲音；配本地 TTS 先成配音流程', cost:'免費（硬件自付）' },
+ { id:'cloud-free', tier:'free', label:'雲端免費額度 TTS/翻譯（自帶 Key）', capability:'額度/語言以供應商為準，唔綁卡優先；文字會上傳供應商', cost:'免費額度，超出自付' },
+ { id:'cloud-paid', tier:'paid', label:'付費配音/克隆服務（可選，明示收費）', capability:'聲線較自然；克隆真人聲必須有本人書面同意', cost:'付費，費用自付' } ];
+function voiceDubGuide(opts) {
+  opts = opts || {};
+  return { providers: DUB_PROVIDERS,
+    consentWarnings: ['克隆或模仿真人聲音必須先取得本人明確同意，唔可用嚟冒充他人',
+      '教會/機構同工聲音要先講明用途同發布範圍', '配音內容要自己校對，唔好將 AI 講錯嘅嘢當真'],
+    workflow: ['1. 先有準確字幕軌（粵語原文校對）', '2. 翻譯成普通話/英文稿（本地優先，逐句校對）',
+      '3. 揀配音方式（本地 TTS → 免費額度 → 付費可選）', '4. 逐句生成對齊時間碼，唔啱就重錄/改稿',
+      '5. 三版（粵/普/英）分別匯出，發布前逐次批准'],
+    targets: ['yue', 'zh-Hans', 'en'],
+    note: 'guide-and-mock-only-no-fake-voice-clone' };
+}
+function dubMockPlan(cues, targetLang) {
+  return { ok: true, mock: true, targetLang: targetLang || 'en',
+    lines: (cues || []).map(c => ({ start: c.start, end: c.end, original: c.text,
+      translated: '[mock 待真配音] ' + c.text })),
+    note: 'mock-test-only-not-a-real-dub' };
+}
+
+/* Long-video segmented analysis + resumable state */
+function longVideoPlan(totalSec, opts) {
+  opts = opts || {}; const total = Math.max(0, +totalSec || 0);
+  const chunkSec = clamp(opts.chunkSec || 600, 60, 3600);
+  const chunks = []; for (let t = 0, i = 0; t < total; t += chunkSec, i++)
+    chunks.push({ index: i, start: t, end: Math.min(total, t + chunkSec), status: 'pending' });
+  const hours = total / 3600;
+  const memoryHint = hours >= 2 ? '長片（2 小時+）：建議桌面版或分段分析，關閉其他分頁，預留裝置空間'
+    : hours >= 0.5 ? '中長片：分段分析會穩陣啲' : '短片：可直接分析';
+  return { totalSec: total, chunkSec, chunks, chunkCount: chunks.length, memoryHint,
+    resumeKey: 'ec-longvideo-state', note: 'segmented-plan-pause-resume-state-saved-locally' };
+}
+function analysisStateOps(state, action, payload) {
+  payload = payload || {};
+  let s = state && state.totalChunks != null ? JSON.parse(JSON.stringify(state))
+    : { totalChunks: payload.totalChunks || 0, done: [], status: 'idle' };
+  if (action === 'start') { s.totalChunks = payload.totalChunks || s.totalChunks; s.status = 'running'; }
+  else if (action === 'pause') s.status = 'paused';
+  else if (action === 'resume') s.status = 'running';
+  else if (action === 'completeChunk') { if (!s.done.includes(payload.index)) s.done.push(payload.index);
+    s.done.sort((a, b) => a - b);
+    if (s.totalChunks && s.done.length >= s.totalChunks) s.status = 'done'; }
+  else if (action === 'reset') s = { totalChunks: payload.totalChunks || 0, done: [], status: 'idle' };
+  s.progress = s.totalChunks ? +(s.done.length / s.totalChunks).toFixed(3) : 0;
+  s.remaining = Math.max(0, s.totalChunks - s.done.length);
+  if (payload.now) s.updatedAt = payload.now;
+  return s;
+}
+
+/* Emoji keyword captions (off by default for SEN / church) */
+const EMOJI_KEYWORDS = [['愛','❤️'],['感恩','🙏'],['祈禱','🙏'],['喜樂','😊'],['笑','😂'],['驚喜','😲'],
+  ['重要','⭐'],['金句','✨'],['音樂','🎵'],['歌','🎵'],['食物','🍽️'],['食','🍽️'],['運動','🏃'],
+  ['學習','📚'],['家庭','🏠'],['屋企','🏠'],['錢','💰'],['時間','⏰'],['心','💛'],['光','💡'],['火','🔥']];
+function emojiCaptionPlan(opts) {
+  opts = opts || {};
+  const defaultOff = !!(opts.sen || opts.church || opts.persona === 'sen' || opts.persona === 'child');
+  const enabled = opts.enabled != null ? !!opts.enabled : !defaultOff;
+  return { enabled, defaultOff, note: defaultOff ? 'default-off-sen-church-child' : 'optional-toggle' };
+}
+function applyEmojiCaptions(cues, plan) {
+  if (!plan || !plan.enabled) return (cues || []).map(c => Object.assign({}, c));
+  return (cues || []).map(c => { const hit = EMOJI_KEYWORDS.find(([k]) => String(c.text).includes(k));
+    return hit ? Object.assign({}, c, { text: c.text + ' ' + hit[1] }) : Object.assign({}, c); });
+}
+
+/* Team handover pack (project + recipes + glossary; keys/PIN stripped + verified) */
+function verifyNoSecrets(obj) {
+  let clean = true; const hits = [];
+  const walk = (v, path) => { if (Array.isArray(v)) return v.forEach((x, i) => walk(x, path + '[' + i + ']'));
+    if (v && typeof v === 'object') return Object.entries(v).forEach(([k, x]) => {
+      if (SECRET_RE.test(k) || /(^|[^a-z])pin([^a-z]|$)/i.test(k)) { clean = false; hits.push(path + '.' + k); }
+      walk(x, path + '.' + k); });
+    if (typeof v === 'string' && /^(sk-|sk-ant-|AIza|gsk_|xai-)/.test(v)) { clean = false; hits.push(path); } };
+  walk(obj, '$'); return { clean, hits };
+}
+function handoverPack(project, recipes, glossary, opts) {
+  opts = opts || {};
+  const pack = { magic: 'ESSENCECUT-HANDOVER-1', version: VERSION,
+    exportedAt: opts.now || null,
+    project: sanitizeProject(project || {}),
+    recipes: sanitizeProject(recipes || []),
+    glossary: sanitizeProject(glossary || []) };
+  const check = verifyNoSecrets(pack);
+  pack.verifiedClean = check.clean; pack.hits = check.hits;
+  return pack;
+}
+function importHandoverPack(pack) {
+  if (!pack || pack.magic !== 'ESSENCECUT-HANDOVER-1') return { ok: false, note: 'not-a-handover-pack' };
+  const before = verifyNoSecrets(pack);
+  const clean = { project: sanitizeProject(pack.project || {}),
+    recipes: sanitizeProject(pack.recipes || []), glossary: sanitizeProject(pack.glossary || []) };
+  return { ok: true, project: clean.project, recipes: clean.recipes, glossary: clean.glossary,
+    strippedSecrets: !before.clean, note: 'keys-and-pin-never-imported' };
+}
+
+return { VERSION, parsePromptRequirement, promptApplyPlan, JYUT_DICT, JYUT_WORDS, jyutpingDictSize, jyutpingOf, jyutpingTrack, jyutpingLearningRows, publishPackChecklist, schedulePlan, scheduleICS, parsePerfCSV, lengthBucket, perfAnalysis, QUOTE_SIZES, quoteCardsPlan, postCopy, imageTextPack, toSimplified, GENRE_PRESETS, genrePreset, applyGenrePreset, linkImportGuide, DUB_PROVIDERS, voiceDubGuide, dubMockPlan, longVideoPlan, analysisStateOps, EMOJI_KEYWORDS, emojiCaptionPlan, applyEmojiCaptions, verifyNoSecrets, handoverPack, importHandoverPack, recorderPlan, exportLadder, exportRetryPlan, chunkPlan, classifyImport, dedupeMedia, sortMedia, mediaTotals, multiUsePlan, glossaryPreview, cycleSpeaker, verifyChecklist, translatePlan, parseTranslateReply, estimateOffset, proxyPlan, switchPlan, buildFCPXML, buildPremiereXML, qrMatrix, qrSvg, encryptBackup, decryptBackup, imageGenPlan, parseImageReply, duckCurve, audioRepairPlan, TEMPLATES_V12, applyTemplateToSeries, performanceAdvice, removeTimelineRanges, transcriptDeletePlan, viralityBreakdown, makeRecipe, applyRecipe, autoZoomPlan, teleprompterPlan, SUB_TEMPLATES, applySubTemplate, badTakeCheck, normalizeForAlign, bigramSim, parseManuscript, alignManuscript, manuscriptModePlan, manuscriptToCues, MANUSCRIPT_TEMPLATES, takeScore, bestTakes, coverageReport, cleanupRanges, scriptRescuePlan, uid, smoothFocusKfs, pickMainFace, faceSamplesToKfs, detectBeats, beatCutPoints, snapCutsToBeats, asrCuesFromResults, asrFallbackPlan, episodeChoicePlan, splitEpisodes, episodeFileName, moveSegmentToEpisode, seriesPlaylist, bilingualRows, parseSpeakers, summarizeChapters, batchQueue, batchRun, learnGlossary, parseDurationInput, suggestSegmentCount, allocateSegments, mediaHealthCheck, threeLengths, rhythmCheck, emotionCurve, audiencePreview, brollSuggestions, repurposePack, handoverCSV, vocabCards, renderEstimate, multiVersionCandidates, hookVariants, batchCombos, applyGlossary, detectScriptureRefs, SCENES, detectCleanup, checkReadability, fixReadability, applyBrandKit, publishPackPlus, PRIVACY_CHECKLIST, focusAt, makeSnapshot, diffSummary, IDEA_ANGLES, ideaAnglesFromCues, INSPIRATION, drawInspiration, COACH_QUESTIONS, dailyPrompt, STRUCTURES, seriesCalendar, ideaLibraryOps, clamp, fmtTime, srtTime, vttTime, assTime, parseClock, parseSRT, parseVTT, parseASS, parseSubtitles,
   cuesToSRT, cuesToVTT, cuesToASS, transcriptToCues, scoreCue, pickHighlights, detectSilence,
   clipDur, timelineDur, splitClip, moveClip, duplicateClip, trimClip, splitCue, mergeCues, shiftCues,
   FORMATS, formatDims, PLATFORMS, STYLES, karaokeWords, duckGain, buildEDL, publishPack, sanitizeProject, estimateProvider };

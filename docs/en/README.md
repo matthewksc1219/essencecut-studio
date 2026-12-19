@@ -1,6 +1,7 @@
-# EssenceCut Studio
+# EssenceCut Studio v1.3.0
 Open index.html (first open needs network, then offline PWA). Import a long video →
 No-Idea Rescue Station → AI highlights → multi-track subtitles → custom duration/segments →
 export WebM; desktop CLI renders MP4/MKV. Files stay on-device; bring-your-own AI keys,
 local/free first; church mode never shows ads.
 v1.2: multi-video import (merge / episode-per-video / cross-video highlights), reliable export with downgrade retry, IndexedDB autosave, multicam waveform sync, FCPXML/Premiere XML subset, local QR cards, AES-GCM encrypted backup, BYOK AI image insert with local fallback, desktop audio repair + music ducking, templates, transcript editing, virality score breakdown (estimate only), recipes, auto-zoom, teleprompter recording, dynamic caption templates, bad-take checklist.
+v1.3: prompt-first one-sentence editing (local rule parsing with editable preview), Cantonese Jyutping caption learning track (958-character local dictionary, unknowns marked ?), publish schedule draft calendar + ICS (never auto-posts), local performance analysis from CSV/manual entry, image-text pack (quote cards in 1:1/9:16/16:9 + trilingual post copy), eight genre presets, link import guide (own-rights content only, no bypassing), desktop --watch folder autopilot draft reports, dubbing/translation guide (free/local first + voice consent warnings), long-video segmented analysis with pause/resume, emoji caption toggle (off by default for SEN/church), team handover pack (keys/PIN stripped and verified).

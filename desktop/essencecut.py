@@ -337,6 +337,97 @@ def proxy_command(src, out_path, max_long=854):
             "-crf","28","-c:a","aac","-b:a","96k",out_path]
 
 
+# ---------- v1.3 autopilot draft: watch folder, highlight draft reports ----------
+VIDEO_EXTS = (".mp4", ".mov", ".mkv", ".webm", ".m4v", ".avi")
+WATCH_STATE = ".essencecut-watch.json"
+
+def probe_duration(path):
+    """ffprobe duration seconds; None when unavailable (honest, no guessing)."""
+    if not shutil.which("ffprobe"):
+        return None
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                            "-of", "json", path], capture_output=True, text=True, timeout=30)
+        return float(json.loads(r.stdout)["format"]["duration"])
+    except Exception:
+        return None
+
+def highlight_draft(name, duration, target_sec=60, segments=5):
+    """Uniform-sampling highlight draft plan (labelled draft, needs review)."""
+    plan = {"source": name, "durationSec": duration, "targetSec": target_sec,
+            "segments": segments, "status": "draft-needs-review",
+            "note": "autopilot-draft-never-auto-publish-approve-each-post"}
+    if duration and duration > 0:
+        seg = min(30.0, target_sec / max(1, segments))
+        plan["candidates"] = [
+            {"start": round(max(0.0, duration * (i + 0.5) / segments - seg / 2), 2),
+             "end": round(min(duration, duration * (i + 0.5) / segments + seg / 2), 2),
+             "reason": "均勻取樣草稿（匯入字幕/逐字稿可提升準確度）"}
+            for i in range(segments)]
+    else:
+        plan["candidates"] = []
+        plan["note"] += "; duration-unknown-no-ffprobe-or-unreadable"
+    return plan
+
+def draft_markdown(plan):
+    lines = [f"# 精華草稿：{plan['source']}", "",
+             f"- 時長：{plan['durationSec'] if plan['durationSec'] else '未知（冇 ffprobe 或讀唔到）'} 秒",
+             f"- 目標：{plan['targetSec']} 秒／{plan['segments']} 段",
+             "- 狀態：草稿，要人手檢視；唔自動發布，逐次批准先公開。", "", "## 候選片段"]
+    for i, c in enumerate(plan["candidates"], 1):
+        lines.append(f"{i}. {c['start']}s – {c['end']}s（{c['reason']}）")
+    if not plan["candidates"]:
+        lines.append("（未有候選：時長未知，請喺 WebApp 匯入再剪）")
+    return "\n".join(lines) + "\n"
+
+def watch_scan(folder, out_dir=None, target_sec=60, segments=5):
+    """One scan pass: new/changed videos -> draft JSON+MD reports. Returns list."""
+    out_dir = out_dir or os.path.join(folder, "essencecut-drafts")
+    os.makedirs(out_dir, exist_ok=True)
+    state_path = os.path.join(out_dir, WATCH_STATE)
+    state = {}
+    if os.path.isfile(state_path):
+        try:
+            state = json.load(open(state_path, encoding="utf-8"))
+        except Exception:
+            state = {}
+    made = []
+    for name in sorted(os.listdir(folder)):
+        path = os.path.join(folder, name)
+        if not os.path.isfile(path) or not name.lower().endswith(VIDEO_EXTS):
+            continue
+        sig = f"{os.path.getsize(path)}:{int(os.path.getmtime(path))}"
+        if state.get(name) == sig:
+            continue
+        plan = highlight_draft(name, probe_duration(path), target_sec, segments)
+        stem = os.path.splitext(name)[0]
+        json_path = os.path.join(out_dir, stem + "-draft.json")
+        md_path = os.path.join(out_dir, stem + "-draft.md")
+        with open(json_path, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(plan, ensure_ascii=False, indent=2))
+        with open(md_path, "w", encoding="utf-8") as fh:
+            fh.write(draft_markdown(plan))
+        state[name] = sig
+        made.append({"source": name, "json": json_path, "md": md_path})
+    with open(state_path, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(state, ensure_ascii=False, indent=2))
+    return made
+
+def watch_folder(folder, once=False, interval=30, out_dir=None, target_sec=60, segments=5):
+    import time as _time
+    if not os.path.isdir(folder):
+        print(f"監察資料夾唔存在：{folder}", file=sys.stderr)
+        return 2
+    while True:
+        made = watch_scan(folder, out_dir=out_dir, target_sec=target_sec, segments=segments)
+        for m in made:
+            print(f"草稿已生成：{m['source']} -> {m['md']}（唔自動發布）")
+        if once:
+            print(f"掃描完成：{len(made)} 條新草稿")
+            return 0
+        _time.sleep(max(5, interval))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="EssenceCut Studio desktop renderer / 精剪工坊桌面渲染")
     ap.add_argument("--project", help="project JSON exported from WebApp")
@@ -356,7 +447,17 @@ def main(argv=None):
     ap.add_argument("--qr", metavar="TEXT", help="generate QR SVG locally via bundled core.js (node)")
     ap.add_argument("--batch", help="folder of project JSONs; renders each to --out folder (queue)")
     ap.add_argument("--dry-run", action="store_true", help="print ffmpeg command only")
+    ap.add_argument("--watch", metavar="FOLDER", help="autopilot draft: watch folder, new videos get highlight draft reports (never auto-publish)")
+    ap.add_argument("--once", action="store_true", help="with --watch: single scan pass then exit (test mode)")
+    ap.add_argument("--watch-interval", type=int, default=30, help="watch poll seconds (default 30)")
+    ap.add_argument("--watch-out", help="draft report output folder (default FOLDER/essencecut-drafts)")
+    ap.add_argument("--watch-target", type=int, default=60, help="draft target seconds")
+    ap.add_argument("--watch-segments", type=int, default=5, help="draft segment count")
     args = ap.parse_args(argv)
+    if args.watch:
+        return watch_folder(args.watch, once=args.once, interval=args.watch_interval,
+                            out_dir=args.watch_out, target_sec=args.watch_target,
+                            segments=args.watch_segments)
     if args.transcribe:
         try:
             srt = transcribe_local(args.transcribe, lang=args.asr_lang, model=args.asr_model)
@@ -410,7 +511,7 @@ def main(argv=None):
         if r.returncode: print(r.stderr.strip(), file=sys.stderr); return r.returncode
         open(args.out,"w",encoding="utf-8").write(r.stdout); print(args.out); return 0
     if not args.project or not args.out:
-        ap.error("--project and --out are required unless --transcribe/--beats/--proxy/--sync-offset/--export-xml/--qr")
+        ap.error("--project and --out are required unless --transcribe/--beats/--proxy/--sync-offset/--export-xml/--qr/--watch")
     if args.batch:
         os.makedirs(args.out, exist_ok=True); rc = 0
         for name in sorted(os.listdir(args.batch)):

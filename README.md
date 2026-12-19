@@ -1,4 +1,4 @@
-# 精剪工坊 EssenceCut Studio v1.2.0
+# 精剪工坊 EssenceCut Studio v1.3.0
 
 長片變精華 · 多語多軌字幕 · 冇 Idea 救援站 · 一站式剪片（WebApp PWA + 桌面 CLI）
 Long video to highlights · multi-track subtitles · No-Idea Rescue Station · all-in-one editor.
@@ -10,8 +10,21 @@ Long video to highlights · multi-track subtitles · No-Idea Rescue Station · a
 3. 講要求、揀風格/格式、自定總時長+段數，撳「AI 搵精華」，套用候選。
 4. 預覽後輸出 WebM（MP4 視瀏覽器）；桌面版出 MP4/MKV：
    `python3 desktop/essencecut.py --project project.json --media-dir . --out out.mp4`
-   選項：`--soft-subs` `--loudnorm` `--denoise` `--dereverb` `--proxy 影片` `--sync-offset A B` `--export-xml fcpxml|premiere` `--qr 文字` `--batch 資料夾` `--dry-run`。需要系統 FFmpeg。
+   選項：`--soft-subs` `--loudnorm` `--denoise` `--dereverb` `--proxy 影片` `--sync-offset A B` `--export-xml fcpxml|premiere` `--qr 文字` `--batch 資料夾` `--watch 資料夾 --once`（autopilot 草稿）`--dry-run`。需要系統 FFmpeg（watch 草稿冇 ffprobe 都行，時長標未知）。
 5. 繁/簡/英即時切換；一般/進階雙模式；長者/SEN/小朋友/教會模式。
+
+## v1.3 加強
+- **一句要求剪輯（Prompt-first）**：打一句講明段數/每段秒數/總時長/受眾（青少年/長者/教會）/情緒（感動/搞笑）/格式（直橫），本機規則解析成參數預覽可改，套用到精華設定；唔使 Key，BYOK 可選。
+- **粵語拼音字幕軌（Jyutping）**：本機常用字字典（958 字＋詞彙表處理破音字）由現有字幕軌生成學習軌，原文＋拼音一齊顯示；查唔到標「?」唔亂估，覆蓋率如實顯示。差異化功能，教學前請校對多音字。
+- **發布排程日曆（草稿）**：系列集數排日期時間、逐集發布包清單、匯出 ICS；唔自動公開上載，逐次批准先發布。
+- **表現分析（本機）**：匯入 CSV/手動輸入（集數/標題/觀看/讚/留言/開頭類型/長度），分析邊種開頭同長度表現好，畀配方建議；唔上傳，樣本細唔保證。
+- **一片變圖文**：金句圖卡 Canvas 多尺寸（1:1/9:16/16:9 PNG 下載）、帖文文案三語生成（簡體基本轉換要校對）、圖文包清單。
+- **類型預設擴充**：講道/教學/訪問/產品/家庭/會議/遊戲/直播精華八類，各有策略參數一鍵套用。
+- **連結匯入引導**：貼連結辨識平台＋版權警告＋只下載自己有權內容嘅步驟；唔繞過限制，唔假裝直抓。
+- **桌面監察資料夾（Autopilot 草稿）**：`--watch 資料夾` 輪詢，新片出精華草稿報告 JSON/MD，`--once` 單次掃描；唔自動發布。
+- **配音翻譯引導**：供應商清單免費本地優先（本地 TTS/本地 LLM 翻譯誠實標能力）、聲音授權同意警告、粵/普/英三版流程、mock 測試；唔假裝克隆聲。
+- **長片效能**：3 小時切段分析計劃（每段 10 分鐘）、暫停/續跑狀態存本機、記憶體提示；字幕重點詞 emoji 可開關（SEN/教會/小朋友預設關）。
+- **團隊交接包**：項目＋配方＋詞庫打包 JSON，剔除 Key/PIN 並驗證乾淨，匯入還原。
 
 ## v1.2 加強
 - **匯入多條影片**：一次多選/拖放多檔/逐次追加，音訊/圖片/字幕混合；媒體庫縮圖/時長/大小/格式/總計、排序/拖動/移除/重複提示；三種用法大卡（合併剪精華／每條各剪一集集數可改／跨片抽精華標來源）；大檔逐條進度、失敗逐條標示、唔支援格式誠實提示轉檔。

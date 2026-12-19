@@ -347,3 +347,162 @@ ok('cleanup false start repeat pause', () => {
     {id:'c',start:9,end:11,text:'同一句'},{id:'d',start:11,end:13,text:'同一句'}];
   const r=C.cleanupRanges(cues,new Set(['b']));
   assert.ok(r.some(x=>x.type==='long-pause')); assert.ok(r.some(x=>x.type==='repeat')); });
+
+// v1.3 batch: prompt-first / Jyutping / schedule / performance / image-text /
+// genre / link guide / dubbing / long-video / emoji / handover
+ok('v1.3 prompt-first parse zh', () => {
+  const p = C.parsePromptRequirement('剪成5段，每段12秒，畀青少年睇，感動啲，直度，保留金句，唔要寒暄');
+  assert.strictEqual(p.segments, 5); assert.strictEqual(p.perSegSec, 12);
+  assert.strictEqual(p.totalSec, 60); assert.strictEqual(p.audience, 'teen');
+  assert.strictEqual(p.emotion, 'touching'); assert.strictEqual(p.format, '9:16');
+  assert.deepStrictEqual(p.keep, ['金句']); assert.deepStrictEqual(p.avoid, ['寒暄']); });
+ok('v1.3 prompt-first chinese numerals + church + landscape', () => {
+  const p = C.parsePromptRequirement('做成三分鐘精華，分六集，畀教會弟兄姊妹，橫度投影，搞笑少少');
+  assert.strictEqual(p.totalSec, 180); assert.strictEqual(p.episodes, 6);
+  assert.strictEqual(p.audience, 'church'); assert.strictEqual(p.format, '16:9');
+  assert.strictEqual(p.emotion, 'funny');
+  const plan = C.promptApplyPlan(p, {});
+  assert.strictEqual(plan.settings.targetSec, 180); assert.strictEqual(plan.settings.church, true);
+  assert.strictEqual(plan.settings.styleId, 'church'); });
+ok('v1.3 prompt-first english + empty honest', () => {
+  const p = C.parsePromptRequirement('make 4 clips, each 15 seconds, vertical for shorts');
+  assert.strictEqual(p.segments, 4); assert.strictEqual(p.perSegSec, 15);
+  assert.strictEqual(p.platform, 'shorts'); assert.strictEqual(p.format, '9:16');
+  assert.strictEqual(C.parsePromptRequirement('').matched.length, 0); });
+ok('v1.3 jyutping dict size + common sentence', () => {
+  assert.ok(C.jyutpingDictSize() >= 600, 'dict ' + C.jyutpingDictSize());
+  const r = C.jyutpingOf('弟兄姊妹，今日我哋一齊睇經文，記住信心同盼望。');
+  assert.strictEqual(r.coverage, 1);
+  assert.ok(r.text.startsWith('dai6 hing1 zi2 mui6'));
+  assert.ok(r.text.includes('gam1 jat6')); assert.ok(r.text.includes('seon3 sam1')); });
+ok('v1.3 jyutping polyphone words + unknown marked', () => {
+  assert.strictEqual(C.jyutpingOf('銀行').text, 'ngan4 hong4');
+  assert.strictEqual(C.jyutpingOf('行路').text, 'haang4 lou6');
+  assert.strictEqual(C.jyutpingOf('音樂同快樂').text, 'jam1 ngok6 tung4 faai3 lok6');
+  const u = C.jyutpingOf('龘');
+  assert.strictEqual(u.coverage, 0); assert.ok(u.text.includes('?'));
+  assert.deepStrictEqual(u.unknownChars, ['龘']);
+  assert.strictEqual(C.jyutpingOf('龘', { unknown: 'keep' }).text, '龘'); });
+ok('v1.3 jyutping track from subtitle track + learning rows', () => {
+  const track = { lang: 'zh-Hant', style: { size: 46 }, cues: [
+    { id: 'a', start: 0, end: 3, text: '大家好，今日講信心' },
+    { id: 'b', start: 3, end: 6, text: '耶穌基督嘅恩典' }] };
+  const jt = C.jyutpingTrack(track, {});
+  assert.strictEqual(jt.lang, 'yue-jyutping'); assert.strictEqual(jt.cues.length, 2);
+  assert.ok(jt.cues[0].text.includes('\n')); assert.ok(jt.cues[0].jyutping.includes('daai6 gaa1 hou2'));
+  assert.ok(jt.cues[1].jyutping.includes('je4 sou1 gei1 duk1'));
+  assert.ok(jt.coverage > 0.9);
+  const rows = C.jyutpingLearningRows(track.cues);
+  assert.strictEqual(rows.length, 2); assert.ok(rows[0].tokens.length >= 5); });
+ok('v1.3 schedule plan + ICS + checklist', () => {
+  const plan = C.schedulePlan([{ ep: 1, title: '信心' }, { ep: 2, title: '盼望' }, { ep: 3, title: '愛' }],
+    { startDate: '2026-12-21', time: '19:30', intervalDays: 2 });
+  assert.ok(plan.ok); assert.strictEqual(plan.items[0].dateISO, '2026-12-21');
+  assert.strictEqual(plan.items[1].dateISO, '2026-12-23');
+  assert.strictEqual(plan.items[0].approved, false);
+  assert.ok(plan.items[0].pack.some(p => p.item.includes('逐次批准')));
+  const ics = C.scheduleICS(plan);
+  assert.ok(ics.includes('BEGIN:VCALENDAR')); assert.ok(ics.includes('DTSTART:20261221T193000'));
+  assert.ok(ics.includes('唔自動公開上載'));
+  assert.strictEqual(C.schedulePlan([], { startDate: 'bad' }).ok, false); });
+ok('v1.3 perf CSV parse + analysis', () => {
+  const csv = '集,標題,觀看,讚,留言,開頭,長度\n1,金句片,12000,800,60,金句型,45\n2,問題片,8000,400,30,問題型,75\n3,金句片2,15000,900,80,金句型,50';
+  const parsed = C.parsePerfCSV(csv);
+  assert.ok(parsed.ok); assert.strictEqual(parsed.records.length, 3);
+  assert.strictEqual(parsed.records[0].views, 12000); assert.strictEqual(parsed.records[0].hook, '金句型');
+  const a = C.perfAnalysis(parsed.records);
+  assert.ok(a.ok); assert.strictEqual(a.hooks[0].k, '金句型');
+  assert.strictEqual(a.lengths[0].k, '31–60s');
+  assert.strictEqual(a.recipeSuggestion.hook, '金句型');
+  assert.strictEqual(C.perfAnalysis([{ views: 10 }]).ok, false);
+  assert.strictEqual(C.lengthBucket(20), '≤30s'); assert.strictEqual(C.lengthBucket(120), '90s+'); });
+ok('v1.3 quote cards + post copy + image-text pack', () => {
+  const plan = C.quoteCardsPlan(['喜樂的心乃是良藥']);
+  assert.strictEqual(plan.cards.length, 3);
+  assert.deepStrictEqual(plan.cards.map(c => c.ratio), ['1:1', '9:16', '16:9']);
+  assert.strictEqual(plan.cards[1].h, 1920);
+  const copy = C.postCopy({ title: '講道精華', church: true }, ['喜樂的心乃是良藥']);
+  assert.ok(copy.zhHant.includes('喜樂的心')); assert.ok(copy.zhHans.includes('讲道精华'));
+  assert.ok(copy.en.includes('#cantonese'));
+  const pack = C.imageTextPack({ title: 'T' }, ['金句一句']);
+  assert.strictEqual(pack.files.length, 4);
+  assert.ok(pack.checklist.some(x => x.item.includes('逐次批准'))); });
+ok('v1.3 genre presets 8 + apply', () => {
+  assert.strictEqual(C.GENRE_PRESETS.length, 8);
+  assert.deepStrictEqual(C.GENRE_PRESETS.map(g => g.id),
+    ['sermon', 'teach', 'interview', 'product', 'family', 'meeting', 'game', 'live']);
+  for (const g of C.GENRE_PRESETS) {
+    assert.ok(g.label['zh-Hant'] && g.label['zh-Hans'] && g.label.en);
+    assert.ok(g.structure.length >= 3 && g.targetSec > 0 && g.segments > 0); }
+  const r = C.applyGenrePreset({ title: 'x' }, 'sermon');
+  assert.ok(r.ok); assert.strictEqual(r.project.church, true);
+  assert.strictEqual(r.project.emojiCaptions, false);
+  assert.strictEqual(C.applyGenrePreset({}, 'nope').ok, false); });
+ok('v1.3 link import guide honest', () => {
+  const g = C.linkImportGuide('https://www.youtube.com/watch?v=abc');
+  assert.strictEqual(g.platform, 'YouTube'); assert.strictEqual(g.canDirectFetch, false);
+  assert.strictEqual(g.ownContentOnly, true);
+  assert.ok(g.warnings.some(w => w.includes('唔繞過')));
+  assert.strictEqual(C.linkImportGuide('https://www.tiktok.com/@x/video/1').platform, 'TikTok');
+  assert.ok(C.linkImportGuide('not a url').platform.includes('未辨識')); });
+ok('v1.3 dubbing guide + mock', () => {
+  const g = C.voiceDubGuide({});
+  assert.strictEqual(g.providers[0].tier, 'local');
+  assert.ok(g.providers.some(p => p.tier === 'free'));
+  assert.ok(g.providers.some(p => p.tier === 'paid'));
+  assert.ok(g.consentWarnings.some(w => w.includes('同意')));
+  assert.strictEqual(g.workflow.length, 5);
+  const mock = C.dubMockPlan([{ start: 0, end: 3, text: '你好' }], 'en');
+  assert.ok(mock.mock); assert.ok(mock.lines[0].translated.includes('mock')); });
+ok('v1.3 long video plan 3h + state ops', () => {
+  const plan = C.longVideoPlan(3 * 3600, {});
+  assert.strictEqual(plan.chunkCount, 18);
+  assert.strictEqual(plan.chunks[17].end, 10800);
+  assert.ok(plan.memoryHint.includes('桌面'));
+  let s = C.analysisStateOps(null, 'start', { totalChunks: 18 });
+  assert.strictEqual(s.status, 'running');
+  s = C.analysisStateOps(s, 'completeChunk', { index: 0 });
+  s = C.analysisStateOps(s, 'pause', {});
+  assert.strictEqual(s.status, 'paused'); assert.strictEqual(s.remaining, 17);
+  s = C.analysisStateOps(s, 'resume', {});
+  for (let i = 1; i < 18; i++) s = C.analysisStateOps(s, 'completeChunk', { index: i });
+  assert.strictEqual(s.status, 'done'); assert.strictEqual(s.progress, 1); });
+ok('v1.3 emoji captions default off sen/church + apply', () => {
+  assert.strictEqual(C.emojiCaptionPlan({ sen: true }).enabled, false);
+  assert.strictEqual(C.emojiCaptionPlan({ church: true }).enabled, false);
+  assert.strictEqual(C.emojiCaptionPlan({ persona: 'child' }).enabled, false);
+  assert.strictEqual(C.emojiCaptionPlan({}).enabled, true);
+  assert.strictEqual(C.emojiCaptionPlan({ church: true, enabled: true }).enabled, true);
+  const cues = [{ id: 'a', start: 0, end: 3, text: '記住呢句金句' }, { id: 'b', start: 3, end: 6, text: '普通一句' }];
+  const on = C.applyEmojiCaptions(cues, { enabled: true });
+  assert.ok(on[0].text.includes('✨')); assert.strictEqual(on[1].text, '普通一句');
+  const off = C.applyEmojiCaptions(cues, { enabled: false });
+  assert.strictEqual(off[0].text, '記住呢句金句'); });
+ok('v1.3 handover pack strips key/pin + import restores', () => {
+  const project = { title: '講道', apiKey: 'sk-secretvalue123456', pin: '1234',
+    agents: [{ name: 'local', key: 'sk-abc' }], clips: [] };
+  const pack = C.handoverPack(project, [{ name: '配方', token: 'x' }], [['耶穌基都', '耶穌基督']],
+    { now: '2026-12-19T00:00:00Z' });
+  assert.strictEqual(pack.magic, 'ESSENCECUT-HANDOVER-1');
+  assert.strictEqual(pack.verifiedClean, true);
+  const json = JSON.stringify(pack);
+  assert.ok(!json.includes('sk-secret')); assert.ok(!json.includes('"pin"'));
+  assert.ok(C.verifyNoSecrets(pack).clean);
+  assert.strictEqual(C.verifyNoSecrets({ a: { password: 'x' } }).clean, false);
+  const back = C.importHandoverPack(pack);
+  assert.ok(back.ok); assert.strictEqual(back.project.title, '講道');
+  assert.strictEqual(back.recipes.length, 1); assert.strictEqual(back.glossary.length, 1);
+  assert.strictEqual(C.importHandoverPack({}).ok, false);
+  const dirty = C.importHandoverPack({ magic: 'ESSENCECUT-HANDOVER-1',
+    project: { title: 't', apiKey: 'sk-xyz' }, recipes: [], glossary: [] });
+  assert.ok(dirty.ok && dirty.strippedSecrets && !dirty.project.apiKey); });
+ok('v1.3 i18n keys all langs', () => {
+  const I = require('../i18n.js').T;
+  const keys = ['v13', 'promptFirst', 'jyutping', 'schedule', 'perfAnalysis', 'imageText',
+    'genrePresets', 'linkGuide', 'dubGuide', 'longVideo', 'emojiCap', 'handover', 'watchCli'];
+  for (const lang of ['zh-Hant', 'zh-Hans', 'en'])
+    for (const k of keys) assert.ok(I[lang][k], lang + ' missing ' + k);
+  const counts = ['zh-Hant', 'zh-Hans', 'en'].map(l => Object.keys(I[l]).length);
+  assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
+  console.log('   i18n keys per language:', counts[0]); });
+console.log('\nV1.3 total core tests: ' + n);

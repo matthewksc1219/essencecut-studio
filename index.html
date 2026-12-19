@@ -11,14 +11,14 @@ body.hc{--bg:#000;--card:#111;--ink:#fff;--mut:#ddd;--line:#555;--acc:#00e0a4;--
 body.rm *{animation:none!important;transition:none!important}
 header{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .logo{width:44px;height:44px;border-radius:12px}.brand{font-weight:800;font-size:1.25em}.tag{color:var(--mut);font-size:.85em}
-.sp{flex:1}button,select,input,textarea{font:inherit;border-radius:12px;border:1px solid var(--line);padding:10px 14px;background:var(--card);color:var(--ink)}
+.sp{flex:1}button,select,input,textarea{font:inherit;max-width:100%;border-radius:12px;border:1px solid var(--line);padding:10px 14px;background:var(--card);color:var(--ink)}
 button{cursor:pointer;min-height:44px}button:hover{border-color:var(--acc)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
 .btn{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}.btn2{background:var(--acc2);color:#fff;border-color:var(--acc2);font-weight:700}
 .seg{display:flex;gap:6px}.seg button.on{background:var(--acc);color:#fff}
 main{max-width:1280px;margin:0 auto;padding:18px 16px 60px;display:grid;gap:18px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:20px}
 .card h2{margin:0 0 6px;font-size:1.2em}.hint{color:var(--mut);font-size:.92em}
-.grid{display:grid;gap:14px}.g2{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.grid{display:grid;gap:14px}.grid>*{min-width:0}label{min-width:0}.g2{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 label{display:grid;gap:6px;font-weight:600}textarea{width:100%;min-height:76px}input[type=range]{padding:0}
 .big{font-size:1.1em;padding:16px 22px;border-radius:16px;width:100%}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chip{border-radius:999px;padding:8px 14px}.chip.on{background:var(--acc);color:#fff}
@@ -38,6 +38,8 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px so
 body.general .advOnly{display:none!important}body.child .hideChild{display:none!important}
 details{border:1px solid var(--line);border-radius:14px;padding:12px 16px}summary{cursor:pointer;font-weight:700;min-height:32px}
 .progress{height:12px;background:var(--line);border-radius:99px;overflow:hidden}.progress i{display:block;height:100%;background:var(--acc);width:0}
+input:not([type=checkbox]):not([type=range]):not([type=color]),select,textarea{width:100%}
+header select,header input{width:auto}
 @media(max-width:640px){main{padding:12px 10px 50px}.card{padding:16px}canvas#stage{max-height:52vh}}
 </style></head><body class="general">
 <header>
@@ -401,6 +403,56 @@ details{border:1px solid var(--line);border-radius:14px;padding:12px 16px}summar
 <h4 data-i18n="badTakes">壞鏡頭偵測清單</h4>
 <button id="badBtn">檢查（停頓/重複/音量爆；全黑要畫面數據先標）</button><div id="badResult"></div>
 </section>
+
+<section class="card" id="v13Card"><h2>🌟 <span data-i2="v13"></span></h2>
+ <div class="grid g2">
+  <div><h3 data-i2="promptFirst"></h3><p class="hint" data-i2="promptHint"></p>
+   <textarea id="promptText" aria-label="prompt" placeholder="例：剪成 5 段，每段 12 秒，畀青少年睇，感動啲，直度，保留金句，唔要寒暄"></textarea>
+   <div class="chips" style="margin-top:10px"><button class="btn big" id="promptParseBtn" style="width:auto"></button>
+   <button id="promptApplyBtn" disabled></button></div>
+   <div id="promptOut" role="status" style="margin-top:10px"></div></div>
+  <div><h3 data-i2="genrePresets"></h3><div id="genreList" class="chips"></div>
+   <p class="hint" id="genreOut" role="status"></p>
+   <h3 data-i2="jyutping"></h3><p class="hint" data-i2="jyutpingHint"></p>
+   <button class="btn big" id="jyutBtn" style="width:auto"></button>
+   <div id="jyutOut" role="status" style="margin-top:10px"></div></div>
+  <div><h3 data-i2="schedule"></h3><p class="hint" data-i2="scheduleHint"></p>
+   <div class="grid g3"><label><span data-i2="startDate"></span><input id="schedDate" type="date" value="2026-12-21"></label>
+   <label><span data-i2="publishTime"></span><input id="schedTime" type="time" value="19:00"></label>
+   <label><span data-i2="intervalDays"></span><input id="schedInterval" type="number" min="1" max="30" value="1"></label></div>
+   <div class="chips" style="margin-top:10px"><button class="btn" id="schedGenBtn"></button>
+   <button id="schedIcsBtn"></button></div><div id="schedOut" style="margin-top:10px"></div></div>
+  <div><h3 data-i2="perfAnalysis"></h3><p class="hint" data-i2="perfHint"></p>
+   <label><span data-i2="perfManual"></span><textarea id="perfText" placeholder="1,金句開頭片,12000,800,60,金句型,45&#10;2,問題開頭片,8000,400,30,問題型,75"></textarea></label>
+   <div class="chips" style="margin-top:10px"><label class="btn"><span data-i2="perfCsv"></span><input id="perfFile" type="file" accept=".csv,.txt" hidden></label>
+   <button class="btn" id="perfRunBtn"></button></div><div id="perfAnalysisOut" style="margin-top:10px"></div></div>
+  <div><h3 data-i2="imageText"></h3><p class="hint" data-i2="imageTextHint"></p>
+   <label><span data-i2="quoteText"></span><textarea id="quoteText"></textarea></label>
+   <div class="chips" style="margin-top:10px"><button class="btn" id="quoteGenBtn"></button>
+   <button id="copyGenBtn"></button></div><div id="imageTextOut" style="margin-top:10px"></div></div>
+  <div><h3 data-i2="linkGuide"></h3><p class="hint" data-i2="linkHint"></p>
+   <label>URL<input id="linkUrl" type="url" placeholder="https://…"></label>
+   <button class="btn" id="linkCheckBtn" style="margin-top:10px"></button>
+   <div id="linkOut" style="margin-top:10px"></div>
+   <h3 data-i2="dubGuide"></h3><p class="hint" data-i2="dubHint"></p>
+   <div class="chips"><button id="dubGuideBtn">供應商清單／流程</button><button id="dubMockBtn"></button></div>
+   <div id="dubOut" style="margin-top:10px"></div></div>
+  <div><h3 data-i2="longVideo"></h3><p class="hint" data-i2="longHint"></p>
+   <label>總長度（分鐘）<input id="longMin" type="number" min="1" max="600" value="180"></label>
+   <div class="chips" style="margin-top:10px"><button class="btn" id="longPlanBtn"></button>
+   <button id="longPauseBtn">暫停</button><button id="longResumeBtn">續跑</button></div>
+   <div id="longOut" style="margin-top:10px"></div>
+   <h3 data-i2="emojiCap"></h3><p class="hint" data-i2="emojiHint"></p>
+   <label><input type="checkbox" id="emojiChk"> <span data-i2="emojiCap"></span></label>
+   <button id="emojiApplyBtn" style="margin-top:8px">套用到字幕軌</button>
+   <p class="hint" id="emojiOut" role="status"></p></div>
+  <div><h3 data-i2="handover"></h3><p class="hint" data-i2="handoverHint"></p>
+   <div class="chips"><button class="btn" id="handoverExportBtn"></button>
+   <label class="btn"><span data-i2="handoverImport"></span><input id="handoverFile" type="file" accept=".json" hidden></label></div>
+   <div id="handoverOut" style="margin-top:10px"></div>
+   <h3 data-i2="watchCli"></h3><p class="hint" data-i2="watchHint"></p></div>
+ </div>
+</section>
 </main>
 <script src="core.js"></script><script src="i18n.js"></script>
 <script>
@@ -413,7 +465,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'1.2.0', title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'1.3.0', title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -1755,3 +1807,196 @@ $('badBtn').onclick=()=>{ const r=C.badTakeCheck(cues(),state.project.energies||
 })();
 </script>
 </body></html>
+<script>
+/* v1.3 wiring: prompt-first / Jyutping / schedule / performance / image-text /
+genre presets / link guide / dubbing guide / long-video / emoji / handover.
+Also repairs v1.2b card globals (state/toast) it referenced but never defined. */
+document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{
+const $id=id=>document.getElementById(id);
+window.toast=window.toast||(msg=>{ let el=$id('ecToast');
+if(!el){ el=document.createElement('div'); el.id='ecToast'; el.setAttribute('role','status');
+el.style.cssText='position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--acc);color:#fff;padding:12px 20px;border-radius:14px;z-index:99;max-width:90vw;text-align:center';
+document.body.appendChild(el);}
+el.textContent=msg; el.style.display=''; clearTimeout(el._t);
+el._t=setTimeout(()=>el.style.display='none',3200);});
+if(!window.state){ P.media=P.media||[]; P.glossary=P.glossary||[];
+window.state={}; Object.defineProperty(window.state,'project',
+{get:()=>P,set:v=>{P=v;}});}
+const paint=()=>{ document.querySelectorAll('#v13Card [data-i2]').forEach(el=>el.textContent=t(el.dataset.i2));
+$id('promptParseBtn').textContent='✨ '+t('promptParse'); $id('promptApplyBtn').textContent=t('promptApply');
+$id('jyutBtn').textContent=t('jyutpingGen'); $id('schedGenBtn').textContent=t('scheduleGen');
+$id('schedIcsBtn').textContent=t('scheduleIcs'); $id('perfRunBtn').textContent=t('perfRun');
+$id('quoteGenBtn').textContent=t('quoteGen'); $id('copyGenBtn').textContent=t('copyGen');
+$id('linkCheckBtn').textContent=t('linkCheck'); $id('dubMockBtn').textContent=t('dubMock');
+$id('longPlanBtn').textContent=t('longPlan'); $id('handoverExportBtn').textContent=t('handoverExport');
+renderGenres(); syncEmojiDefault();};
+const renderGenres=()=>{ $id('genreList').innerHTML=C.GENRE_PRESETS.map(g=>
+'<button class="chip" data-genre="'+g.id+'" style="font-size:1.05em;padding:12px 18px">'+
+esc(g.label[lang]||g.label['zh-Hant'])+'</button>').join('');
+$id('genreList').querySelectorAll('[data-genre]').forEach(b=>b.onclick=()=>{ snapshot();
+const r=C.applyGenrePreset(P,b.dataset.genre); if(!r.ok)return; P=r.project;
+$id('segCount').value=r.preset.segments; $id('segMode').value='custom';
+applyI18n(); commit(); updateAvg();
+$id('genreOut').textContent='✓ '+esc(r.preset.label[lang]||r.preset.label['zh-Hant'])+
+'：'+r.preset.targetSec+'s／'+r.preset.segments+' 段／'+r.preset.format+'／'+r.preset.hook+
+'（'+r.preset.structure.join(' → ')+'）';});};
+const syncEmojiDefault=()=>{ const plan=C.emojiCaptionPlan(
+{sen:document.body.classList.contains('sen')||$id('personaSel').value==='sen',
+church:!!P.church, persona:$id('personaSel').value});
+if(P.emojiCaptions==null) $id('emojiChk').checked=plan.enabled;
+$id('emojiOut').textContent=plan.defaultOff?'（SEN／教會／小朋友預設關，你可手動開）':'';};
+paint(); $id('langSel').addEventListener('change',()=>setTimeout(paint,100));
+$id('churchChk').addEventListener('change',syncEmojiDefault);
+$id('personaSel').addEventListener('change',syncEmojiDefault);
+
+/* 1. Prompt-first */
+let lastParsed=null;
+$id('promptParseBtn').onclick=()=>{ const text=$id('promptText').value.trim()||$id('reqText').value;
+lastParsed=C.parsePromptRequirement(text);
+const plan=C.promptApplyPlan(lastParsed,P);
+$id('promptOut').innerHTML='<p><strong>解析預覽（本機規則，可改）</strong></p><p class="hint">'+
+esc(JSON.stringify({段數:lastParsed.segments,每段秒:lastParsed.perSegSec,總時長秒:lastParsed.totalSec,
+集數:lastParsed.episodes,受眾:lastParsed.audience,情緒:lastParsed.emotion,格式:lastParsed.format,
+平台:lastParsed.platform,保留:lastParsed.keep,唔要:lastParsed.avoid}))+'</p>'+
+(plan.changes.length?'<p>將套用：'+plan.changes.map(esc).join('；')+'</p>'
+:'<p class="hint">未辨識到可套用參數，請講明段數/時長/格式，或手動設定。</p>');
+$id('promptApplyBtn').disabled=!plan.changes.length;};
+$id('promptApplyBtn').onclick=()=>{ if(!lastParsed)return; snapshot();
+const plan=C.promptApplyPlan(lastParsed,P); Object.assign(P,plan.settings);
+if(plan.settings.segCount){ $id('segCount').value=plan.settings.segCount; $id('segMode').value='custom';}
+if(plan.episodes) $id('epCount').value=Math.min(30,plan.episodes);
+$id('reqText').value=$id('promptText').value||$id('reqText').value;
+applyI18n(); commit(); updateAvg(); toast('已套用一句要求參數');};
+
+/* 2. Jyutping track */
+$id('jyutBtn').onclick=()=>{ const src=P.subTracks.find(tr=>tr.lang!=='yue-jyutping'&&tr.cues.length);
+if(!src){ $id('jyutOut').innerHTML='<p class="hint">⚠ 先有字幕軌（匯入字幕/逐字稿生成/示範項目）先可生成拼音軌。</p>'; return;}
+snapshot(); const track=C.jyutpingTrack(src,{});
+P.subTracks.push(track); commit();
+const rows=C.jyutpingLearningRows(src.cues).slice(0,6);
+$id('jyutOut').innerHTML='<p>✓ 已加粵語拼音軌（字典 '+track.dictSize+' 字，覆蓋 '+
+Math.round(track.coverage*100)+'%'+(track.unknownChars.length?'，未識字：'+esc(track.unknownChars.join(' '))+'（已標?）':'')+
+'）。學習模式：原文＋拼音一齊顯示。</p>'+rows.map(r=>'<p>'+esc(r.original)+'<br><span class="hint">'+
+esc(r.jyutping)+'</span></p>').join('');};
+
+/* 3. Schedule calendar */
+let lastSchedule=null;
+const buildSchedule=()=>{ const n=C.clamp(+$id('epCount').value||6,1,30);
+const eps=Array.from({length:n},(_,i)=>({ep:i+1,title:(P.title||'精華')+' 第'+(i+1)+'集'}));
+lastSchedule=C.schedulePlan(eps,{startDate:$id('schedDate').value||'2026-12-21',
+time:$id('schedTime').value||'19:00',intervalDays:+$id('schedInterval').value||1});
+return lastSchedule;};
+$id('schedGenBtn').onclick=()=>{ const plan=buildSchedule();
+$id('schedOut').innerHTML=plan.ok?plan.items.map(it=>'<p><strong>'+it.dateISO+' '+it.time+
+'</strong> 第'+it.ep+'集 '+esc(it.title)+'<br><span class="hint">發布包：'+
+it.pack.map(p=>esc(p.item)).join('；')+'</span></p>').join('')+
+'<p class="hint">草稿排程：唔自動公開上載，逐次批准先發布。</p>'
+:'<p class="hint">⚠ 日期唔啱，請重新揀開始日期。</p>';};
+$id('schedIcsBtn').onclick=()=>{ const plan=lastSchedule||buildSchedule();
+downloadText('essencecut-schedule.ics',C.scheduleICS(plan),'text/calendar');};
+
+/* 4. Performance analysis */
+let perfRecords=[];
+$id('perfFile').onchange=async e=>{ const f=e.target.files[0]; if(!f)return;
+const r=C.parsePerfCSV(await f.text()); perfRecords=r.records;
+$id('perfAnalysisOut').innerHTML='<p class="hint">已匯入 '+perfRecords.length+' 條（本機，唔上傳），撳「分析表現」。</p>';};
+$id('perfRunBtn').onclick=()=>{ let recs=perfRecords;
+const manual=$id('perfText').value.trim();
+if(manual){ const r=C.parsePerfCSV('集,標題,觀看,讚,留言,開頭,長度\n'+manual); recs=r.records;}
+const a=C.perfAnalysis(recs);
+$id('perfAnalysisOut').innerHTML=a.ok?
+a.advice.map(x=>'<p>💡 '+esc(x)+'</p>').join('')+
+'<p class="hint">開頭：'+a.hooks.map(h=>esc(h.k)+' 平均觀看 '+h.avgViews+'（互動 '+h.avgEngagement+'%）').join('；')+
+'<br>長度：'+a.lengths.map(h=>esc(h.k)+' 平均觀看 '+h.avgViews).join('；')+
+'<br>配方建議：開頭用「'+esc(a.recipeSuggestion.hook||'')+'」、長度「'+esc(a.recipeSuggestion.lengthBucket||'')+
+'」（樣本細，唔保證）</p>'
+:'<p class="hint">⚠ 至少要有 2 條有觀看數嘅記錄先分析到（本機，唔上傳）。</p>';};
+
+/* 5. Image-text pack */
+const quotesOf=()=>{ const lines=$id('quoteText').value.split('\n').map(x=>x.trim()).filter(Boolean);
+if(lines.length)return lines;
+const cues=(P.subTracks[0]||{}).cues||[];
+return cues.filter(c=>/金句|記住|重要/.test(c.text)).slice(0,3).map(c=>c.text)
+.concat(cues.length&&!lines.length?[cues[0].text]:[]).slice(0,3);};
+$id('quoteGenBtn').onclick=()=>{ const quotes=quotesOf();
+if(!quotes.length){ $id('imageTextOut').innerHTML='<p class="hint">⚠ 先打金句，或先有字幕軌。</p>'; return;}
+const plan=C.quoteCardsPlan(quotes);
+plan.cards.forEach(card=>{ const cv=document.createElement('canvas'); cv.width=card.w; cv.height=card.h;
+const ctx=cv.getContext('2d'); const grad=ctx.createLinearGradient(0,0,card.w,card.h);
+grad.addColorStop(0,'#0b5d4e'); grad.addColorStop(1,'#0e9f7a'); ctx.fillStyle=grad;
+ctx.fillRect(0,0,card.w,card.h); ctx.fillStyle='#ffffff'; ctx.textAlign='center';
+ctx.font='700 '+card.fontSize+'px "Noto Sans TC","PingFang HK",sans-serif';
+const lh=card.fontSize*1.5, y0=card.h/2-(card.lines.length-1)*lh/2;
+card.lines.forEach((line,i)=>ctx.fillText(line,card.w/2,y0+i*lh));
+ctx.font='400 '+Math.round(card.fontSize*0.45)+'px sans-serif';
+ctx.fillText(P.title||'精剪工坊 EssenceCut Studio',card.w/2,card.h-card.fontSize);
+cv.toBlob(b=>download(card.filename,b),'image/png');});
+const pack=C.imageTextPack(P,quotes);
+$id('imageTextOut').innerHTML='<p>✓ 已生成 '+plan.cards.length+' 張金句圖卡 PNG（1:1／9:16／16:9）。</p>'+
+'<p class="hint">圖文包清單：'+pack.checklist.map(x=>esc(x.item)).join('；')+'</p>';};
+$id('copyGenBtn').onclick=()=>{ const quotes=quotesOf(); const copy=C.postCopy(P,quotes);
+downloadText('post-copy.txt','\n'+copy.zhHant+'\n\n\n'+copy.zhHans+'\n\n\n'+copy.en);
+$id('imageTextOut').innerHTML='<p>✓ 帖文文案三語已下載（發布前自己校對，簡體係基本轉換）。</p><p class="hint">'+
+esc(copy.zhHant).replace(/\n/g,'<br>')+'</p>';};
+
+/* 7. Link guide */
+$id('linkCheckBtn').onclick=()=>{ const g=C.linkImportGuide($id('linkUrl').value);
+$id('linkOut').innerHTML='<p><strong>平台：'+esc(g.platform)+'</strong>（唔會直接抓片）</p>'+
+g.warnings.map(w=>'<p class="hint">⚠ '+esc(w)+'</p>').join('')+
+g.steps.map(s=>'<p>'+esc(s)+'</p>').join('');};
+
+/* 9. Dubbing guide */
+$id('dubGuideBtn').onclick=()=>{ const g=C.voiceDubGuide({});
+$id('dubOut').innerHTML=g.providers.map(p=>'<p><strong>'+esc(p.label)+'</strong>（'+esc(p.cost)+'）<br><span class="hint">'+
+esc(p.capability)+'</span></p>').join('')+
+g.consentWarnings.map(w=>'<p class="hint">⚠ '+esc(w)+'</p>').join('')+
+g.workflow.map(s=>'<p>'+esc(s)+'</p>').join('');};
+$id('dubMockBtn').onclick=()=>{ const cues=(P.subTracks[0]||{}).cues||[];
+const r=C.dubMockPlan(cues.length?cues:[{start:0,end:3,text:'示範一句'}],'en');
+$id('dubOut').innerHTML='<p>Mock 配音計劃（測試用，唔係真配音）：'+r.lines.length+' 句 → '+esc(r.targetLang)+'</p>'+
+r.lines.slice(0,4).map(l=>'<p class="hint">'+esc(l.original)+' → '+esc(l.translated)+'</p>').join('');};
+
+/* 10. Long video + emoji */
+let longState=null;
+try{ longState=JSON.parse(localStorage.getItem('ec-longvideo-state')||'null');}catch(e){}
+const saveLong=()=>{ try{localStorage.setItem('ec-longvideo-state',JSON.stringify(longState));}catch(e){}};
+const showLong=plan=>{ $id('longOut').innerHTML='<p>'+esc(plan.memoryHint)+'</p><p>切成 '+
+plan.chunkCount+' 段（每段 '+Math.round(plan.chunkSec/60)+' 分鐘）：'+
+plan.chunks.slice(0,12).map(c=>C.fmtTime(c.start)+'–'+C.fmtTime(c.end)).join('、')+
+(plan.chunkCount>12?' …':'')+'</p>'+(longState?'<p class="hint">狀態：'+esc(longState.status)+
+'，完成 '+longState.done.length+'/'+longState.totalChunks+' 段（'+Math.round((longState.progress||0)*100)+'%），可暫停續跑。</p>':'');};
+$id('longPlanBtn').onclick=()=>{ const total=(+$id('longMin').value||180)*60;
+const plan=C.longVideoPlan(total,{}); P.longVideo={totalSec:total,chunkCount:plan.chunkCount};
+longState=C.analysisStateOps(null,'start',{totalChunks:plan.chunkCount,now:Date.now()});
+saveLong(); save(); showLong(plan);};
+$id('longPauseBtn').onclick=()=>{ if(longState){ longState=C.analysisStateOps(longState,'pause',{now:Date.now()});
+saveLong(); $id('longOut').innerHTML='<p>已暫停，進度存本機，隨時續跑。</p>';}};
+$id('longResumeBtn').onclick=()=>{ if(longState){ longState=C.analysisStateOps(longState,'resume',{now:Date.now()});
+saveLong(); $id('longOut').innerHTML='<p>續跑中：完成 '+longState.done.length+'/'+longState.totalChunks+' 段。</p>';}};
+$id('emojiApplyBtn').onclick=()=>{ snapshot(); P.emojiCaptions=$id('emojiChk').checked;
+const plan=C.emojiCaptionPlan({enabled:P.emojiCaptions,
+sen:document.body.classList.contains('sen'),church:!!P.church});
+P.subTracks.forEach(tr=>{ if(tr.lang!=='yue-jyutping') tr.cues=C.applyEmojiCaptions(tr.cues,plan);});
+commit(); $id('emojiOut').textContent=plan.enabled?'✓ Emoji 重點詞已套用到字幕軌':'Emoji 已關，字幕唔加';};
+
+/* 11. Handover pack */
+$id('handoverExportBtn').onclick=()=>{ readForm();
+let recipes=[]; try{ recipes=JSON.parse(localStorage.getItem('essencecut-recipes')||'[]');}catch(e){}
+let glossary=[]; try{ glossary=JSON.parse(localStorage.getItem('ec-glossary')||'[]');}catch(e){}
+const pack=C.handoverPack(P,recipes,glossary,{now:new Date().toISOString()});
+downloadText('essencecut-handover.json',JSON.stringify(pack,null,2),'application/json');
+$id('handoverOut').innerHTML='<p>✓ 交接包已匯出（項目＋'+recipes.length+' 配方＋詞庫），Key/PIN 已剔除並驗證：'+
+(pack.verifiedClean?'乾淨':'⚠ 發現疑似密鑰')+'。</p>';};
+$id('handoverFile').onchange=async e=>{ const f=e.target.files[0]; if(!f)return;
+try{ const r=C.importHandoverPack(JSON.parse(await f.text()));
+if(!r.ok){ $id('handoverOut').innerHTML='<p class="hint">⚠ 唔係有效交接包。</p>'; return;}
+snapshot(); P=Object.assign(defaultProject(),r.project);
+try{ localStorage.setItem('essencecut-recipes',JSON.stringify(r.recipes));
+localStorage.setItem('ec-glossary',JSON.stringify(r.glossary));}catch(err){}
+applyI18n(); commit();
+$id('handoverOut').innerHTML='<p>✓ 交接包已還原（配方 '+r.recipes.length+' 個'+
+(r.strippedSecrets?'，已剔除疑似密鑰':'')+'）。</p>';
+}catch(err){ $id('handoverOut').innerHTML='<p class="hint">⚠ 匯入失敗：'+esc(err.message)+'</p>';}
+e.target.value='';};
+},260));
+</script>
