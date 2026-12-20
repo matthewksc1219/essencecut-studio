@@ -840,11 +840,14 @@ def score_text(text, must, priority, avoid):
              "avoid": len(avoid_hits) * -200}
     return sum(parts.values()), parts, must_hits, pri_hits, avoid_hits
 
+MODE_SIGNALS = {"sermon": "金句,經文,聖經,恩典,信心,應用,禱告",
+                "teaching": "步驟,方法,例子,例如,重點,練習,總結",
+                "interview": "我認為,經歷,故事,最難忘"}
 def pick_essence(sources, total_sec=60, seg_count=5, min_seg=3, max_seg=60,
-                 must="", priority="", avoid=""):
+                 must="", priority="", avoid="", mode="general"):
     """Explainable cross-source highlight picker (mirrors core.js pickEssence).
     sources: [{id,name,dur,cues}] -> dict with segments/backups/missingMust."""
-    must_k, pri_k, avoid_k = parse_keywords(must), parse_keywords(priority), parse_keywords(avoid)
+    must_k, pri_k, avoid_k = parse_keywords(must), parse_keywords(priority) + parse_keywords(MODE_SIGNALS.get(mode, "")), parse_keywords(avoid)
     total_sec = max(5, min(3600, float(total_sec)))
     seg_count = max(1, min(50, int(seg_count)))
     avg = total_sec / seg_count
@@ -1031,7 +1034,7 @@ def essence_project(video_paths, total_sec=60, seg_count=5, min_seg=3, max_seg=6
                     must="", priority="", avoid="", ratio="9:16", quality="1080p",
                     fps=30, tier="standard", title="EssenceCut 精華",
                     transcribe=False, asr_lang="yue", asr_model="small", asr_chunk_sec=600,
-                    transcribe_fn=None):
+                    transcribe_fn=None, mode="general"):
     """Probe videos (+ sidecar .srt with same basename), pick highlights,
     return (project_dict, report). Rendering is build_command's job."""
     sources = []
@@ -1054,7 +1057,7 @@ def essence_project(video_paths, total_sec=60, seg_count=5, min_seg=3, max_seg=6
                     fh.write(cues_to_srt(cues))
         sources.append({"id": f"src{i}", "name": os.path.basename(path),
                         "path": path, "dur": dur, "cues": cues})
-    report = pick_essence(sources, total_sec, seg_count, min_seg, max_seg, must, priority, avoid)
+    report = pick_essence(sources, total_sec, seg_count, min_seg, max_seg, must, priority, avoid, mode=mode)
     by_id = {s["id"]: s for s in sources}
     clips = [{"id": f"clip{i}", "mediaId": seg["sourceId"],
               "name": by_id[seg["sourceId"]]["path"], "source": seg["sourceName"],
@@ -1064,7 +1067,7 @@ def essence_project(video_paths, total_sec=60, seg_count=5, min_seg=3, max_seg=6
               "title": "、".join(seg["mustHits"]), "text": seg["text"]}
              for i, seg in enumerate(report["segments"])]
     cues = retime_cues(report["segments"])
-    project = {"version": "1.6.0", "title": title, "format": ratio, "quality": quality,
+    project = {"version": "1.7.0", "title": title, "format": ratio, "quality": quality,
                "fps": fps, "tier": tier, "fit": "cover", "clips": clips,
                "subTracks": ([{"id": "track0", "lang": "zh-Hant", "visible": True,
                                "style": {"size": 44, "color": "#ffffff", "position": "bottom"},
@@ -1075,6 +1078,169 @@ def essence_project(video_paths, total_sec=60, seg_count=5, min_seg=3, max_seg=6
                "transition": "fade", "music": {"name": "", "volume": 0.35, "duck": True}}
     return project, report
 
+
+# ---------- v1.7 batch variants / publish pack / privacy ----------
+def safe_stem(name):
+    s = re.sub(r"\.[a-z0-9]{2,5}$", "", str(name or "essencecut"), flags=re.I)
+    s = re.sub(r'[\\/:*?"<>|]+', "-", s)
+    s = re.sub(r"\s+", "-", s)
+    s = re.sub(r"-+", "-", s).strip("-")[:60]
+    return s or "essencecut"
+
+def variant_jobs(project, ratios=None, qualities=None, totals=None, hooks=None):
+    ratios = [r for r in (ratios or [project.get("format", "9:16")])
+              if r in ("9:16", "16:9", "1:1", "4:5")]
+    qualities = [q for q in (qualities or [project.get("quality", "1080p")])
+                 if q in ("480p", "720p", "1080p", "1440p", "4K")]
+    totals = [float(t) for t in (totals or [project.get("targetSec", 60)]) if float(t) > 0]
+    hooks = hooks or [""]
+    jobs, seen, names = [], set(), set()
+    for ratio in ratios:
+        for quality in qualities:
+            for total in totals:
+                for hook in hooks:
+                    key = (ratio, quality, total, hook)
+                    if key in seen or len(jobs) >= 24:
+                        continue
+                    seen.add(key)
+                    stem = (f"{safe_stem(project.get('title'))}-{ratio.replace(':', 'x')}"
+                            f"-{quality}-{int(round(total))}s"
+                            + (f"-{safe_stem(hook)}" if hook else ""))
+                    name, i = stem + ".mp4", 2
+                    while name in names:
+                        name = f"{stem}-{i}.mp4"; i += 1
+                    names.add(name)
+                    w, h = dims(ratio, quality)
+                    jobs.append({"id": f"job-{len(jobs)+1}", "ratio": ratio,
+                                 "quality": quality, "totalSec": total, "hook": hook,
+                                 "w": w, "h": h, "fileName": name, "status": "queued"})
+    return jobs
+
+def variant_project(project, job):
+    import copy
+    p = copy.deepcopy(project)
+    p["format"] = job["ratio"]; p["quality"] = job["quality"]
+    p["targetSec"] = job["totalSec"]
+    clips = p.get("clips") or []
+    total = sum(max(0.1, (c.get("out", 0) - c.get("in", 0)) / (c.get("speed") or 1))
+                for c in clips)
+    if clips and total > 0 and abs(total - job["totalSec"]) > 0.5:
+        scale = job["totalSec"] / total
+        for c in clips:
+            dur = (c.get("out", 0) - c.get("in", 0)) * scale
+            c["out"] = round(c.get("in", 0) + max(0.5, dur), 3)
+            if c.get("srcDur"):
+                c["out"] = min(c["out"], c["srcDur"])
+    if job.get("hook") and clips:
+        # hook variant: strongest/last clip first is too destructive; label title card
+        p["titleCard"] = job["hook"]
+    return p
+
+def render_variants(project, media_dir, out_dir, ratios=None, qualities=None,
+                    totals=None, hooks=None, dry_run=False, runner=None):
+    os.makedirs(out_dir, exist_ok=True)
+    jobs = variant_jobs(project, ratios, qualities, totals, hooks)
+    results = []
+    for job in jobs:
+        out_path = os.path.join(out_dir, job["fileName"])
+        if os.path.exists(out_path):
+            stem, ext = os.path.splitext(out_path); i = 2
+            while os.path.exists(f"{stem}-{i}{ext}"):
+                i += 1
+            out_path = f"{stem}-{i}{ext}"
+            job = dict(job, fileName=os.path.basename(out_path))
+        job["status"] = "running"
+        print(f"[{job['id']}] {job['fileName']} {job['w']}x{job['h']} {job['totalSec']}s")
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                cmd, _ = build_command(variant_project(project, job), media_dir,
+                                       out_path, workdir=td)
+                print(" ".join(cmd))
+                rc = 0 if dry_run else (runner(cmd) if runner else subprocess.run(cmd).returncode)
+            job["status"] = "done" if rc == 0 else "failed"
+            if rc:
+                job["error"] = f"ffmpeg exit {rc}"
+        except Exception as e:  # one failure never stops the queue
+            job["status"] = "failed"; job["error"] = str(e)
+        results.append(job)
+    return results
+
+def privacy_scan_text(text, sensitive=()):
+    findings = []
+    for kind, pat, label in (
+            ("email", r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", "疑似電郵"),
+            ("phone", r"(?:\+?852[-\s]?)?[569]\d{3}[-\s]?\d{4}\b", "疑似香港電話"),
+            ("hkid", r"\b[A-Z]{1,2}\d{6}\(?[0-9A]\)?\b", "疑似身份證號碼")):
+        for hit in re.findall(pat, text or "", flags=re.I)[:5]:
+            findings.append({"kind": kind, "label": label,
+                             "sample": hit[:3] + "***", "action": "輸出前遮蔽或刪除"})
+    for w in sensitive or ():
+        if w and w in (text or ""):
+            findings.append({"kind": "sensitive-word", "label": "敏感字",
+                             "sample": w, "action": "確認可公開或遮蔽"})
+    return findings
+
+def publish_pack_zip(project, media_dir, out_zip):
+    import zipfile
+    title = project.get("title") or "精華短片"
+    stem = safe_stem(title)
+    clips = project.get("clips") or []
+    chapters, t = [], 0.0
+    for i, c in enumerate(clips):
+        chapters.append(f"{int(t//60)}:{int(t%60):02d} {c.get('chapter') or c.get('title') or '精華 ' + str(i+1)}")
+        t += max(0.1, (c.get("out", 0) - c.get("in", 0)) / (c.get("speed") or 1))
+    cues = []
+    for tr in project.get("subTracks") or []:
+        if tr.get("visible") is not False:
+            cues = tr.get("cues") or []; break
+    w, h = dims(project.get("format", "9:16"), project.get("quality", "1080p"))
+    manifest = {"magic": "ESSENCECUT-PUBLISH-1", "version": "1.7.0", "title": title,
+                "format": project.get("format"), "quality": project.get("quality"),
+                "cover": {"w": w, "h": h}, "autoUpload": False,
+                "note": "本機生成；唔自動上載社交，唔收集密碼。"}
+    cutlist = "index,source,in,out\n" + "\n".join(
+        f"{i+1},{c.get('name') or c.get('source') or ''},{c.get('in',0)},{c.get('out',0)}"
+        for i, c in enumerate(clips)) + "\n"
+    texts = {
+        "01-titles.txt": f"{title}\n{title}｜精華版\n唔好錯過：{title}\n",
+        "02-description.txt": title + "\n\n" + "\n".join(chapters) + "\n\n#精華 #短片\n",
+        "03-hashtags.txt": "#精華 #短片\n",
+        "04-chapters.txt": "\n".join(chapters) + "\n",
+        "05-subtitles.srt": cues_to_srt(cues),
+        "06-subtitles.vtt": "WEBVTT\n\n" + cues_to_srt(cues).replace(",", "."),
+        "07-cutlist.csv": cutlist,
+        "08-project.json": json.dumps(project, ensure_ascii=False, indent=2),
+        "09-manifest.json": json.dumps(manifest, ensure_ascii=False, indent=2),
+        "10-desktop-render.txt": (
+            "python3 desktop/essencecut.py --project 08-project.json --media-dir . "
+            f"--out {stem}.mp4\n"
+            "python3 desktop/essencecut.py --project 08-project.json --media-dir . "
+            "--variants 9:16,16:9 --qualities 1080p,720p --out-dir publish-variants\n"),
+    }
+    cover_name = f"{stem}-cover-{w}x{h}.png"
+    with tempfile.TemporaryDirectory() as td:
+        cover_path = os.path.join(td, cover_name)
+        src = find_media(clips[0], media_dir) if clips else None
+        if src and shutil.which("ffmpeg"):
+            cmd = ["ffmpeg", "-y", "-ss", str(clips[0].get("in", 0)), "-i", src,
+                   "-frames:v", "1", "-vf",
+                   f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h}",
+                   cover_path]
+        elif shutil.which("ffmpeg"):
+            cmd = ["ffmpeg", "-y", "-f", "lavfi", "-i",
+                   f"color=c=0x123c33:s={w}x{h}", "-frames:v", "1", cover_path]
+        else:
+            cmd = None
+        if cmd:
+            subprocess.run(cmd, capture_output=True)
+        with zipfile.ZipFile(out_zip, "w", zipfile.ZIP_DEFLATED) as z:
+            for name, content in texts.items():
+                z.writestr(name, content)
+            if os.path.isfile(cover_path):
+                z.write(cover_path, cover_name)
+            else:
+                z.writestr("cover-note.txt", f"封面規格 {w}x{h}，請喺 WebApp 生成。\n")
+    return {"zip": out_zip, "cover": cover_name, "files": list(texts) + [cover_name]}
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="EssenceCut Studio desktop renderer / 精剪工坊桌面渲染")
@@ -1131,6 +1297,17 @@ def main(argv=None):
     ap.add_argument("--tier", default="standard", choices=["small", "standard", "high"],
                     help="--essence quality/file-size tier")
     ap.add_argument("--project-out", help="--essence also write project JSON here")
+    ap.add_argument("--mode", default="general", choices=["general", "sermon", "teaching", "interview"],
+                    help="v1.7 structured mode strategy")
+    ap.add_argument("--variants", help="v1.7 batch ratios e.g. 9:16,16:9,1:1 (with --project)")
+    ap.add_argument("--qualities", help="v1.7 batch qualities e.g. 1080p,720p")
+    ap.add_argument("--variant-totals", help="v1.7 batch total seconds e.g. 60,30")
+    ap.add_argument("--hooks", help="v1.7 batch hook variants, semicolon separated")
+    ap.add_argument("--out-dir", help="v1.7 batch output folder")
+    ap.add_argument("--publish-pack", action="store_true",
+                    help="v1.7 write publish bundle ZIP to --out (no auto-upload)")
+    ap.add_argument("--privacy-scan", action="store_true",
+                    help="v1.7 scan project text for email/phone/HKID/sensitive words")
     args = ap.parse_args(argv)
     if args.portable:
         print("精剪工坊桌面版：單檔便攜、免安裝、免管理員權限；WebApp 開網址即用。")
@@ -1246,7 +1423,7 @@ def main(argv=None):
             priority=args.priority, avoid=args.avoid, ratio=args.format,
             quality=args.quality, fps=args.fps, tier=args.tier,
             transcribe=bool(args.transcribe), asr_lang=args.asr_lang,
-            asr_model=args.asr_model, asr_chunk_sec=args.asr_chunk_sec)
+            asr_model=args.asr_model, asr_chunk_sec=args.asr_chunk_sec, mode=args.mode)
         print(json.dumps({"actualSec": report["actualSec"], "targetSec": report["targetSec"],
                           "segments": [{k: seg[k] for k in ("sourceName", "start", "end", "score", "mustHits")}
                                        for seg in report["segments"]],
@@ -1263,8 +1440,32 @@ def main(argv=None):
             open(sub.project, "w", encoding="utf-8").write(json.dumps(project, ensure_ascii=False))
         sub.media_dir = "."
         return main_with(sub)
+    if args.variants or args.publish_pack or args.privacy_scan:
+        if not args.project:
+            ap.error("--variants/--publish-pack/--privacy-scan need --project")
+        project = json.load(open(args.project, encoding="utf-8"))
+        if args.privacy_scan:
+            text = json.dumps(project, ensure_ascii=False)
+            print(json.dumps({"findings": privacy_scan_text(text),
+                              "note": "提醒用途，唔係法律意見"}, ensure_ascii=False))
+            return 0
+        if args.publish_pack:
+            if not args.out: ap.error("--publish-pack needs --out zip")
+            print(json.dumps(publish_pack_zip(project, args.media_dir, args.out),
+                             ensure_ascii=False))
+            return 0
+        out_dir = args.out_dir or args.out or "publish-variants"
+        results = render_variants(
+            project, args.media_dir, out_dir,
+            ratios=[x.strip() for x in args.variants.split(",") if x.strip()],
+            qualities=[x.strip() for x in (args.qualities or "").split(",") if x.strip()] or None,
+            totals=[float(x) for x in (args.variant_totals or "").split(",") if x.strip()] or None,
+            hooks=[x.strip() for x in (args.hooks or "").split(";") if x.strip()] or None,
+            dry_run=args.dry_run)
+        print(json.dumps({"jobs": results}, ensure_ascii=False))
+        return 0 if all(j["status"] == "done" for j in results) else 1
     if not args.project or not args.out:
-        ap.error("--project and --out are required unless --essence/--transcribe/--beats/--proxy/--sync-offset/--export-xml/--qr/--watch")
+        ap.error("--project and --out are required unless --essence/--transcribe/--beats/--proxy/--sync-offset/--export-xml/--qr/--watch/--variants")
     if args.batch:
         os.makedirs(args.out, exist_ok=True); rc = 0
         for name in sorted(os.listdir(args.batch)):

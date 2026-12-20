@@ -1,6 +1,9 @@
-# 精剪工坊 EssenceCut Studio v1.6.0
+# 精剪工坊 EssenceCut Studio v1.7.0
 
-> **v1.6.0 基本完善批**：relink 缺失媒體、失敗檔隔離、逐來源字幕綁定、輸出前檢查+取消+驗證、Timeline 時間尺/波形/快捷鍵、桌面 Whisper 真轉錄（`--essence 片.mp4 --transcribe`）、無音軌/多軌字幕/標題水印桌面一致性。瀏覽器語音只係咪高峰聽寫，唔係影片轉錄。詳見 CHANGELOG。
+> **v1.7.0 下一批**：一片多版批量佇列（多比例/解像度/時長/開頭、失敗重試、唔覆寫）、完整發布包 ZIP（封面最終尺寸+標題簡介 hashtag 章節字幕剪接清單 manifest，唔自動上載）、廣東話口語+書面雙字幕（逐句覆核、專名經文核對、詞彙表匯出入）、講道/教學/訪談結構模式、多機位切鏡建議（投影片保護、手動覆寫）、私隱版權掃描、個人配方本機學習、更快輸出研究（桌面佇列真輸出，唔扮 WebCodecs/ffmpeg.wasm）。詳見 CHANGELOG 同 docs/FAST_EXPORT_RESEARCH.md。
+>
+> 桌面批量：`python3 desktop/essencecut.py --project project.json --media-dir . --variants 9:16,16:9,1:1 --qualities 1080p,720p --variant-totals 60,30 --out-dir publish-variants`
+> 發布包：`python3 desktop/essencecut.py --project project.json --media-dir . --publish-pack --out publish-pack.zip`
 
 
 長片精華剪接台 · 多語多軌字幕 · 冇 Idea 救援站 · 一站式剪片（WebApp PWA + 桌面 CLI）

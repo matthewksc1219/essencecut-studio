@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.7.0 — 2026-12-20
+一片多版/發布包/廣東話批：一片多版批量佇列（9:16/16:9/1:1/4:5 × 解像度 × 總時長 × 開頭變體、逐個進度/失敗重試/取消、檔名唔覆寫；WebApp 誠實即時錄製、桌面 `--variants` 佇列真輸出）；完整發布包 ZIP 本機生成（封面最終尺寸安全區、標題選擇、簡介、hashtag、章節、SRT/VTT、剪接清單、項目+manifest、桌面指令，唔自動上載唔收集密碼）；廣東話口語+書面雙字幕軌（字典輔助逐句覆核、專有名詞/經文出處/數字核對清單、詞彙表 JSON/CSV 匯出入）；講道/教學/訪談結構模式評分（理由顯示、桌面 `--mode`）；多機位切鏡建議（音量/人臉/投影片訊號、投影片 contain 保護、逐段手動覆寫、訊號不足降級手動）；私隱版權檢查（電郵/電話/身份證模式、敏感字、人臉模糊建議唔識別身份、授權紀錄鳴謝，唔係法律意見）；個人配方本機學習（常用比例/時長/字幕/模式建議套用可拒絕清除、匯出剔 Key）；更快輸出研究（WebCodecs 無 muxer+音訊不一、ffmpeg.wasm 約31MB+COOP/COEP GitHub Pages 設唔到+core 授權，結論桌面佇列優先，UI 能力探測，見 docs/FAST_EXPORT_RESEARCH.md）。三語 486 keys。冇廣告、MIT、只上 GitHub。
+未驗：真長片、真 Whisper/廣東話質素、真 AI Key、iPhone/iPad 真機、Safari MP4、4K、商標、CI。
+
 ## v1.6.0 — 2026-12-20
 基本完善批（審核 P0/P1 全做）：媒體 relink（manifest 檔名/大小/修改時間/時長/尺寸、缺失清單、自動配對+唔肯定確認、音樂都包、缺媒體預覽標示+輸出阻止、保存狀態顯示）；真逐字稿（桌面 Whisper faster-whisper/whisper.cpp/openai-whisper 偵測、模型大小引導、廣東話 preset、分段重疊合併去重、checkpoint 續跑、快取 SRT 唔覆寫、逐字時間/信心；`--essence ... --transcribe` 自動轉錄；WebApp 分清咪高峰聽寫≠影片轉錄+桌面交接指令）；逐來源字幕綁定 mediaId（檔名建議、可改、來源時間≠Timeline 時間）；失敗媒體隔離（修 MKV 分類 bug、metadata+seek probe、HEVC/MOV 提示、唔假造時長、桌面 `--transcode`/`--proxy`）；輸出可靠性（輸出前檢查、前景警告、Wake Lock、取消、ETA、掉幀/背景提示、完成驗證實際規格、逐段動態 gain/ducking）；預覽/桌面一致性（parity checklist、音訊淡入淡出、標題/結尾卡、水印、逐段標題、多軌 ASS 合併、轉場 fade 近似明示、無音軌/純音訊/圖片、缺媒體阻止）；精華質素（句界吸附、前後 roll、半句懲罰、語意重複、繁簡/詞彙變體+模糊建議、缺字修復引導、swap 防重疊、質素訊號）；Timeline（時間尺/playhead/zoom、縮圖/波形、逐幀、播放點拆分、吸附、J/K/L 等快捷鍵、撳 cue/時間尺 seek）；字幕 finishing（可讀性拆合、唔拆英文單字、TikTok/Reels/Shorts/YouTube 安全區、字體按短邊、karaoke+重點字並存、翻譯分段+詞彙表）；多 AI 誠實化（角色指派、subtitle/title/rhythm 真呼叫、schema 驗證、timeout、token 估算）；逐段 fit/focus、FaceDetector 提示、響度/靜音警告、音樂 trim/offset/授權備註。三語 455 keys。冇廣告、MIT、只上 GitHub。
 未驗：真小時長片、真 Whisper 模型/廣東話質素（mock 測試）、真 AI Key、iPhone/iPad 真機、Safari MP4、HEVC 旋轉真機、背景鎖機輸出、4K、商標。

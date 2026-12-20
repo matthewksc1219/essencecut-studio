@@ -71,7 +71,7 @@ label{max-width:100%}
 </header>
 <main id="main">
  <section class="card" id="essenceCard" style="border:2px solid var(--acc)">
-  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v1.6.0</span></h2>
+  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v1.7.0</span></h2>
   <p class="hint" data-ess="v15Hint"></p>
   <div class="chips" role="navigation" aria-label="essence steps">
    <button class="chip" data-essgo="essS1" data-ess="essStep1"></button>
@@ -632,7 +632,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'1.6.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'1.7.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true,trimStart:0,offset:0,licence:''},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -2057,7 +2057,7 @@ const essSettings=()=>({totalSec:+$id('essTotal').value||60,segCount:+$id('essSe
  minSeg:+$id('essMin').value||3,maxSeg:+$id('essMax').value||60,ratio:$id('essRatio').value,
  quality:$id('essQuality').value,fps:+$id('essFps').value||30,tier:$id('essTier').value,
  must:$id('essMust').value,priority:$id('essPriority').value,avoid:$id('essAvoid').value,
- highlight:$id('essHl').checked,subMode:$id('essSubMode').value});
+ highlight:$id('essHl').checked,subMode:$id('essSubMode').value,mode:P.mode||'general',glossary:P.glossary||{}});
 function essSources(){
  const vids=[...media.values()].filter(m=>(m.type==='video'||m.type==='audio')&&m.status!=='failed');
  if(vids.length) return C.buildEssenceSources(vids,P.clips,P.subTracks);
@@ -2217,7 +2217,7 @@ function applyEssence(){
  P.format=s.ratio;P.quality=s.quality;P.fps=s.fps;P.tier=s.tier;P.targetSec=s.totalSec;
  P.keep=s.must;P.avoid=s.avoid;P.highlightKw=s.highlight;P.subMode=s.subMode;
  P.essence={must:s.must,priority:s.priority,avoid:s.avoid,segCount:s.segCount,
-  minSeg:s.minSeg,maxSeg:s.maxSeg,highlight:s.highlight,subMode:s.subMode,version:'1.6.0'};
+  minSeg:s.minSeg,maxSeg:s.maxSeg,highlight:s.highlight,subMode:s.subMode,version:'1.7.0'};
  const srcDur={};essSources().forEach(x=>srcDur[x.id]=x.dur);
  P.clips=essResult.segments.map(seg=>({id:C.uid('clip'),
   mediaId:media.has(seg.sourceId)?seg.sourceId:'',
@@ -2883,3 +2883,306 @@ renderMedia=function(){origRenderMediaV16();renderRelink();};
 $id('langSel').addEventListener('change',()=>setTimeout(()=>{paintV16();paintAsr();},200));
 },900);
 </script>
+<script>
+/* v1.7 一片多版 / 發布包 / 廣東話 / 模式 / 多機位 / 私隱 / 配方 */
+setTimeout(function(){
+'use strict';
+const $id=id=>document.getElementById(id);
+if(!$id('essenceCard')||$id('v17Card'))return;
+const card=document.createElement('section');card.className='card';card.id='v17Card';
+card.innerHTML='<h2>🚀 <span data-v17="v17Title"></span> <span class="badge">v1.7.0</span></h2>'+
+ '<p class="hint" data-v17="v17Hint"></p>'+
+ '<h3 data-v17="v17Batch"></h3><div class="grid g3">'+
+ '<label><span data-v17="v17Ratios"></span><input id="v17Ratios" value="9:16,16:9,1:1"></label>'+
+ '<label><span data-v17="v17Qualities"></span><input id="v17Qualities" value="1080p,720p"></label>'+
+ '<label><span data-v17="v17Totals"></span><input id="v17Totals" value="60"></label></div>'+
+ '<label><span data-v17="v17Hooks"></span><input id="v17Hooks" placeholder="金句先行;問題先行"></label>'+
+ '<div class="chips"><button id="v17PlanBtn"></button><button id="v17RunBtn"></button>'+
+ '<button id="v17CancelBtn"></button><button id="v17RetryBtn"></button></div>'+
+ '<div id="v17Queue" role="status"></div>'+
+ '<h3 data-v17="v17Publish"></h3><div class="chips"><button id="v17PackBtn"></button></div>'+
+ '<div id="v17PackOut" role="status"></div>'+
+ '<h3 data-v17="v17Cantonese"></h3><div class="chips"><button id="v17DualBtn"></button>'+
+ '<button id="v17ProofBtn"></button><button id="v17GlossExpBtn"></button>'+
+ '<button id="v17GlossImpBtn"></button><input type="file" id="v17GlossFile" hidden></div>'+
+ '<div id="v17CantoOut" role="status"></div>'+
+ '<h3 data-v17="v17Mode"></h3><label><span data-v17="v17Mode"></span>'+
+ '<select id="v17ModeSel"><option value="general">一般</option><option value="sermon">講道</option>'+
+ '<option value="teaching">教學</option><option value="interview">訪談</option></select></label>'+
+ '<p class="hint" id="v17ModeOut"></p>'+
+ '<h3 data-v17="v17Multicam"></h3><div class="chips"><button id="v17MultiBtn"></button></div>'+
+ '<div id="v17MultiOut" role="status"></div>'+
+ '<h3 data-v17="v17Privacy"></h3><label><span data-v17="v17Sensitive"></span>'+
+ '<input id="v17Sensitive" placeholder="地址,學校名"></label>'+
+ '<div class="chips"><button id="v17PrivacyBtn"></button></div>'+
+ '<div id="v17PrivacyOut" role="status"></div>'+
+ '<h3 data-v17="v17Recipe"></h3><div class="chips"><button id="v17LearnBtn"></button>'+
+ '<button id="v17ApplyRecipeBtn"></button><button id="v17ClearRecipeBtn"></button>'+
+ '<button id="v17RecipeExpBtn"></button></div><div id="v17RecipeOut" role="status"></div>'+
+ '<h3 data-v17="v17Fast"></h3><div class="chips"><button id="v17FastBtn"></button></div>'+
+ '<div id="v17FastOut" role="status"></div>';
+const anchor=$id('v16Card')||$id('essenceCard');anchor.after(card);
+let queue=[];
+function paintV17(){
+ card.querySelectorAll('[data-v17]').forEach(el=>el.textContent=t(el.dataset.v17));
+ $id('v17PlanBtn').textContent='🧾 '+t('v17Plan');
+ $id('v17RunBtn').textContent='▶ '+t('v17Run');
+ $id('v17CancelBtn').textContent='⏹ '+t('v17Cancel');
+ $id('v17RetryBtn').textContent='↻ '+t('v17Retry');
+ $id('v17PackBtn').textContent='📦 '+t('v17Pack');
+ $id('v17DualBtn').textContent='💬 '+t('v17Dual');
+ $id('v17ProofBtn').textContent='🔎 '+t('v17Proof');
+ $id('v17GlossExpBtn').textContent=t('v17GlossExp');
+ $id('v17GlossImpBtn').textContent=t('v17GlossImp');
+ $id('v17MultiBtn').textContent='🎥 '+t('v17Multi');
+ $id('v17PrivacyBtn').textContent='🛡 '+t('v17PrivacyBtn');
+ $id('v17LearnBtn').textContent=t('v17Learn');
+ $id('v17ApplyRecipeBtn').textContent=t('v17ApplyRecipe');
+ $id('v17ClearRecipeBtn').textContent=t('v17ClearRecipe');
+ $id('v17RecipeExpBtn').textContent=t('v17RecipeExp');
+ $id('v17FastBtn').textContent=t('v17FastBtn');
+ $id('v17ModeSel').value=P.mode||'general';
+ paintMode();
+}
+function paintMode(){
+ const m=C.applyModeStrategy({},P.mode||'general');
+ $id('v17ModeOut').textContent=m.structure.join(' → ')+' · '+m.note;
+}
+function paintQueue(){
+ if(!queue.length){$id('v17Queue').innerHTML='';return;}
+ const r=C.variantQueueOps(queue,'noop');
+ $id('v17Queue').innerHTML='<p class="hint">'+r.progress.done+'/'+r.progress.total+
+  ' · '+r.progress.pct+'%</p>'+queue.map(j=>'<p class="hint">'+
+  ({queued:'⏳',running:'▶',done:'✓',failed:'⚠',cancelled:'⏹'}[j.status]||'')+' '+
+  esc(j.fileName)+' · '+j.dims.w+'×'+j.dims.h+' · '+j.totalSec+'s · '+esc(j.status)+
+  (j.error?' · '+esc(j.error):'')+'</p>').join('');
+}
+function makePlan(){
+ readForm();
+ const plan=C.batchVariantPlan(P,{
+  ratios:$id('v17Ratios').value.split(',').map(x=>x.trim()).filter(Boolean),
+  qualities:$id('v17Qualities').value.split(',').map(x=>x.trim()).filter(Boolean),
+  totalSecs:$id('v17Totals').value.split(',').map(x=>+x).filter(Boolean),
+  hooks:$id('v17Hooks').value.split(';').map(x=>x.trim()).filter(Boolean)});
+ queue=plan.jobs;paintQueue();
+ $id('v17Queue').innerHTML+='<p class="hint">'+esc(plan.note)+'</p>';
+ return plan;
+}
+$id('v17PlanBtn').onclick=makePlan;
+let batchCancel=false;
+$id('v17CancelBtn').onclick=()=>{batchCancel=true;window.__ecExportCancel=true;
+ queue=C.variantQueueOps(queue,'cancel').jobs;paintQueue();};
+$id('v17RetryBtn').onclick=()=>{queue.forEach(j=>{
+ if(j.status==='failed')queue=C.variantQueueOps(queue,'retry',j.id).jobs;});paintQueue();};
+$id('v17RunBtn').onclick=async()=>{
+ if(!queue.length)makePlan();
+ if(!P.clips.length){alert(t('noMedia'));return;}
+ batchCancel=false;
+ const keep={format:P.format,quality:P.quality,targetSec:P.targetSec,
+   titleCard:P.titleCard,clips:JSON.stringify(P.clips)};
+ for(const job of queue){
+  if(batchCancel)break;
+  if(job.status==='done')continue;
+  queue=C.variantQueueOps(queue,'start',job.id).jobs;paintQueue();
+  try{
+   P.format=job.ratio;P.quality=job.quality;P.targetSec=job.totalSec;
+   if(job.hook)P.titleCard=job.hook;
+   const total=C.timelineDur(P.clips);
+   if(total>0&&Math.abs(total-job.totalSec)>0.5){
+     const scale=job.totalSec/total;
+     P.clips=P.clips.map(c=>Object.assign({},c,
+       {out:c.in+Math.max(0.5,(c.out-c.in)*scale)}));
+   }
+   syncForm();await exportVideo();
+   if(window.__ecExportCancel)throw new Error('cancelled');
+   queue=C.variantQueueOps(queue,'done',job.id).jobs;
+  }catch(e){
+   queue=C.variantQueueOps(queue,'fail',job.id,{error:e.message}).jobs;
+  }
+  P.clips=JSON.parse(keep.clips);paintQueue();
+ }
+ P.format=keep.format;P.quality=keep.quality;P.targetSec=keep.targetSec;
+ P.titleCard=keep.titleCard;P.clips=JSON.parse(keep.clips);
+ syncForm();commit();paintQueue();
+};
+/* store-only ZIP writer (local, no dependency) */
+const CRC_TABLE=(()=>{const tb=[];for(let n=0;n<256;n++){let c=n;
+ for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;tb[n]=c>>>0;}return tb;})();
+function crc32(bytes){let c=0xFFFFFFFF;
+ for(const b of bytes)c=CRC_TABLE[(c^b)&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function zipStore(files){
+ const enc=new TextEncoder();const chunks=[];const central=[];let offset=0;
+ for(const f of files){
+  const name=enc.encode(f.name);
+  const data=f.bytes||enc.encode(f.content||'');
+  const crc=crc32(data);
+  const head=new DataView(new ArrayBuffer(30));
+  head.setUint32(0,0x04034b50,true);head.setUint16(4,20,true);
+  head.setUint16(6,0x0800,true);head.setUint16(8,0,true);
+  head.setUint32(14,crc,true);head.setUint32(18,data.length,true);
+  head.setUint32(22,data.length,true);head.setUint16(26,name.length,true);
+  chunks.push(new Uint8Array(head.buffer),name,data);
+  const cen=new DataView(new ArrayBuffer(46));
+  cen.setUint32(0,0x02014b50,true);cen.setUint16(4,20,true);
+  cen.setUint16(6,20,true);cen.setUint16(8,0x0800,true);
+  cen.setUint32(16,crc,true);cen.setUint32(20,data.length,true);
+  cen.setUint32(24,data.length,true);cen.setUint16(28,name.length,true);
+  cen.setUint32(42,offset,true);
+  central.push(new Uint8Array(cen.buffer),name);
+  offset+=30+name.length+data.length;
+ }
+ const cenSize=central.reduce((a,c)=>a+c.length,0);
+ const end=new DataView(new ArrayBuffer(22));
+ end.setUint32(0,0x06054b50,true);end.setUint16(8,files.length,true);
+ end.setUint16(10,files.length,true);end.setUint32(12,cenSize,true);
+ end.setUint32(16,offset,true);
+ return new Blob([...chunks,...central,new Uint8Array(end.buffer)],
+   {type:'application/zip'});
+}
+async function coverBlob(bundle){
+ const {dims,safeBox,title}=bundle.cover;
+ const cv=document.createElement('canvas');cv.width=dims.w;cv.height=dims.h;
+ const ctx=cv.getContext('2d');
+ ctx.fillStyle='#123c33';ctx.fillRect(0,0,dims.w,dims.h);
+ const stage=$id('stage');
+ if(stage)try{ctx.drawImage(stage,0,0,dims.w,dims.h);}catch(e){}
+ ctx.fillStyle='rgba(0,0,0,.45)';
+ ctx.fillRect(safeBox.x,safeBox.y+safeBox.h*0.62,safeBox.w,safeBox.h*0.3);
+ ctx.fillStyle='#fff';ctx.textAlign='center';
+ ctx.font='700 '+Math.round(Math.min(dims.w,dims.h)*0.075)+'px sans-serif';
+ const words=String(title||'').split('');let line='',lines=[];
+ for(const ch of words){if(ctx.measureText(line+ch).width>safeBox.w*0.9&&line){
+   lines.push(line);line=ch;}else line+=ch;}
+ if(line)lines.push(line);
+ lines.slice(0,3).forEach((l,i)=>ctx.fillText(l,dims.w/2,
+   safeBox.y+safeBox.h*0.74+i*Math.min(dims.w,dims.h)*0.09));
+ return new Promise(res=>cv.toBlob(res,'image/png'));
+}
+$id('v17PackBtn').onclick=async()=>{
+ readForm();
+ const bundle=C.publishBundlePlan(P,{});
+ const files=[];
+ for(const f of bundle.files){
+  if(f.kind==='cover'){
+   const blob=await coverBlob(bundle);
+   files.push({name:f.name,bytes:new Uint8Array(await blob.arrayBuffer())});
+  }else files.push({name:f.name,content:f.content||''});
+ }
+ download(bundle.zipName,zipStore(files));
+ $id('v17PackOut').innerHTML='<p class="hint">✓ '+esc(bundle.zipName)+' · '+
+  files.length+' files · '+bundle.cover.dims.w+'×'+bundle.cover.dims.h+
+  ' cover<br>'+esc(bundle.manifest.note)+'</p>';
+};
+$id('v17DualBtn').onclick=()=>{
+ const track=P.subTracks.find(tr=>tr.cues&&tr.cues.length);
+ if(!track){$id('v17CantoOut').textContent='⚠ '+t('noHighlights');return;}
+ snapshot();
+ const dual=C.dualSubtitleTracks(track.cues,P.glossary||{});
+ dual.oral.mediaId=track.mediaId||'';dual.written.mediaId=track.mediaId||'';
+ dual.oral.style=Object.assign({},track.style);
+ dual.written.style=Object.assign({},track.style,{position:'top'});
+ P.subTracks.push(dual.oral,dual.written);commit();
+ $id('v17CantoOut').innerHTML='<p class="hint">✓ '+dual.oral.cues.length+
+  ' cues · review '+dual.reviewCount+'<br>'+
+  esc(dual.written.cues[0]?dual.written.cues[0].text:'')+'</p>';
+};
+$id('v17ProofBtn').onclick=()=>{
+ const cues=P.subTracks.flatMap(tr=>tr.cues||[]);
+ const r=C.proofChecklist(cues,P.glossary||{});
+ $id('v17CantoOut').innerHTML='<p class="hint">'+esc(r.note)+'</p>'+
+  r.items.slice(0,30).map(i=>'<p class="hint">#'+i.cue+' '+esc(i.kind)+' '+
+   esc(i.text)+' — '+esc(i.action)+'</p>').join('');
+};
+$id('v17GlossExpBtn').onclick=()=>{
+ const g=C.glossaryExport(P.glossary||{});
+ downloadText('essencecut-glossary.json',g.json,'application/json');
+ downloadText('essencecut-glossary.csv',g.csv,'text/csv');
+};
+$id('v17GlossImpBtn').onclick=()=> $id('v17GlossFile').click();
+$id('v17GlossFile').onchange=async e=>{
+ const f=e.target.files[0];e.target.value='';if(!f)return;
+ const r=C.glossaryImport(await f.text());
+ if(r.ok){P.glossary=Object.assign({},P.glossary||{},r.glossary);save();
+  $id('v17CantoOut').textContent='✓ '+Object.keys(r.glossary).length;}
+};
+$id('v17ModeSel').onchange=e=>{P.mode=e.target.value;save();paintMode();};
+$id('v17MultiBtn').onclick=()=>{
+ const vids=[...media.values()].filter(m=>m.type==='video');
+ const sources=vids.map(m=>{
+  const track=P.subTracks.find(tr=>tr.mediaId===m.id);
+  const samples=(track?track.cues:[]).map(c=>({t:c.start,
+    audio:0.7,face:0.4,slides:/投影片|簡報|slide/i.test(c.text)}));
+  return {id:m.id,name:m.name,dur:m.dur,samples};
+ });
+ const plan=C.multicamSwitchPlan(sources,{});
+ if(!plan.segments.length){
+  $id('v17MultiOut').innerHTML='<p class="hint">⚠ '+esc(plan.note)+'</p>';return;}
+ $id('v17MultiOut').innerHTML='<p class="hint">'+esc(plan.note)+'</p>'+
+  plan.segments.map((s,i)=>'<p class="hint">'+(i+1)+'. '+C.fmtTime(s.start)+'–'+
+   C.fmtTime(s.end)+' · '+esc(s.sourceId)+' · '+esc(s.reason)+' · '+esc(s.fit)+
+   ' <button data-multi="'+i+'">✎</button></p>').join('');
+ $id('v17MultiOut').querySelectorAll('[data-multi]').forEach(b=>b.onclick=()=>{
+  const seg=plan.segments[+b.dataset.multi];
+  const ids=sources.map(s=>s.id);
+  const next=ids[(ids.indexOf(seg.sourceId)+1)%ids.length];
+  seg.sourceId=next;seg.manualOverride=true;seg.reason='手動覆寫';
+  b.parentNode.childNodes[0].textContent=b.parentNode.childNodes[0].textContent
+    .replace(/· [^·]+ ·/,'· '+next+' ·');
+ });
+};
+$id('v17PrivacyBtn').onclick=()=>{
+ readForm();P.sensitiveWords=$id('v17Sensitive').value;save();
+ const r=C.privacyScan(P,{sensitiveWords:P.sensitiveWords});
+ $id('v17PrivacyOut').innerHTML='<p class="hint">'+esc(r.note)+'</p>'+
+  (r.findings.length?r.findings.map(f=>'<p class="hint">⚠ '+esc(f.label)+' '+
+    esc(f.sample||'')+' — '+esc(f.action)+'</p>').join('')
+   :'<p class="hint">✓</p>')+
+  (r.credits?'<pre style="white-space:pre-wrap">'+esc(r.credits)+'</pre>':'');
+};
+function loadRecipe(){try{return JSON.parse(localStorage.getItem('ec-personal')||'null');}
+ catch(e){return null;}}
+$id('v17LearnBtn').onclick=()=>{
+ readForm();
+ const recipe=C.personalRecipeLearn(loadRecipe(),P);
+ localStorage.setItem('ec-personal',JSON.stringify(recipe));
+ $id('v17RecipeOut').innerHTML='<p class="hint">✓ '+
+  esc(JSON.stringify(recipe.suggestion))+'<br>'+esc(recipe.note)+'</p>';
+};
+$id('v17ApplyRecipeBtn').onclick=()=>{
+ const recipe=loadRecipe();
+ if(!recipe||!recipe.suggestion){$id('v17RecipeOut').textContent='—';return;}
+ const s=recipe.suggestion;snapshot();
+ ['format','quality','styleId','mode','transition'].forEach(k=>{
+   if(s[k])P[k]=s[k];});
+ if(s.targetSec)P.targetSec=s.targetSec;
+ syncForm();commit();paintV17();
+ $id('v17RecipeOut').textContent='✓';
+};
+$id('v17ClearRecipeBtn').onclick=()=>{
+ localStorage.removeItem('ec-personal');
+ $id('v17RecipeOut').textContent='✓ '+C.personalRecipeLearn(null,null,{clear:true}).note;
+};
+$id('v17RecipeExpBtn').onclick=()=>{
+ downloadText('essencecut-personal-recipe.json',
+  C.personalRecipeExport(loadRecipe()||{}),'application/json');
+};
+$id('v17FastBtn').onclick=async()=>{
+ let videoEncoder=false,audioEncoder=false;
+ try{if(window.VideoEncoder&&VideoEncoder.isConfigSupported){
+   const r=await VideoEncoder.isConfigSupported(
+     {codec:'avc1.42001f',width:1280,height:720,bitrate:2000000,framerate:30});
+   videoEncoder=!!r.supported;}}catch(e){}
+ try{audioEncoder=!!window.AudioEncoder;}catch(e){}
+ const r=C.fasterExportResearch({videoEncoder,audioEncoder,
+   crossOriginIsolated:!!window.crossOriginIsolated});
+ $id('v17FastOut').innerHTML='<p class="hint">WebCodecs: '+videoEncoder+
+  ' · AudioEncoder: '+audioEncoder+' · crossOriginIsolated: '+
+  r.ffmpegWasm.crossOriginIsolated+'<br>'+esc(r.webcodecs.verdict)+'<br>'+
+  esc(r.ffmpegWasm.verdict)+'<br>✓ '+esc(r.desktopQueue.verdict)+'</p>';
+};
+paintV17();
+$id('langSel').addEventListener('change',()=>setTimeout(paintV17,200));
+new MutationObserver(()=>paintV17()).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+},1200);
+</script>
+

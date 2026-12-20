@@ -415,7 +415,7 @@ class TestV16(unittest.TestCase):
                          "text": "呢度係金句重點內容。"} for i in range(4)]
             proj, report = ec.essence_project([src], total_sec=10, seg_count=2,
                 min_seg=3, max_seg=10, must="金句", transcribe=True, transcribe_fn=backend)
-            self.assertEqual(proj["version"], "1.6.0")
+            self.assertEqual(proj["version"], "1.7.0")
             self.assertTrue(os.path.isfile(os.path.join(td, "talk.essencecut.srt")))
             self.assertEqual(report["missingMust"], [])
     def test_missing_strict_and_transcode_and_rotation(self):
@@ -457,3 +457,53 @@ class TestV16(unittest.TestCase):
             self.assertEqual(kinds, {"video", "audio"})  # silent audio track added
             v = [s for s in probe["streams"] if s["codec_type"] == "video"][0]
             self.assertEqual((v["width"], v["height"]), (720, 1280))
+    def test_v17_variant_jobs_and_privacy(self):
+        jobs = ec.variant_jobs({"title": "講道 精華"}, ratios=["9:16", "16:9"],
+                               qualities=["720p"], totals=[30, 60])
+        self.assertEqual(len(jobs), 4)
+        self.assertEqual(len({j["fileName"] for j in jobs}), 4)
+        findings = ec.privacy_scan_text("打91234567 a@b.com 秘密", ["秘密"])
+        self.assertEqual({f["kind"] for f in findings}, {"phone", "email", "sensitive-word"})
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg")
+    def test_v17_batch_two_ratios_and_publish_pack(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, "src.mp4")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                            "-i", "testsrc=size=640x360:rate=15:duration=8",
+                            "-f", "lavfi", "-i", "sine=duration=8",
+                            "-shortest", "-c:v", "libx264", "-c:a", "aac", src], check=True)
+            proj = {"title": "信心精華", "format": "9:16", "quality": "720p",
+                    "targetSec": 6, "fps": 15,
+                    "clips": [{"id": "a", "name": "src.mp4", "source": "src.mp4",
+                               "kind": "video", "in": 0, "out": 6, "srcDur": 8,
+                               "speed": 1, "volume": 1, "chapter": "金句"}],
+                    "subTracks": [{"lang": "zh-Hant", "visible": True,
+                                   "cues": [{"start": 0, "end": 3, "text": "記住金句"}]}]}
+            out_dir = os.path.join(td, "variants")
+            results = ec.render_variants(proj, td, out_dir,
+                                         ratios=["9:16", "16:9"], qualities=["720p"],
+                                         totals=[6])
+            self.assertEqual([r["status"] for r in results], ["done", "done"], results)
+            dims_seen = []
+            for r in results:
+                probe = json.loads(subprocess.run(
+                    ["ffprobe", "-v", "error", "-show_entries",
+                     "stream=width,height", "-show_entries", "format=duration",
+                     "-of", "json", os.path.join(out_dir, r["fileName"])],
+                    capture_output=True, text=True).stdout)
+                v = probe["streams"][0]
+                dims_seen.append((v["width"], v["height"]))
+                self.assertAlmostEqual(float(probe["format"]["duration"]), 6, delta=1.5)
+            self.assertEqual(dims_seen, [(720, 1280), (1280, 720)])
+            # no overwrite: second run gets -2 names
+            results2 = ec.render_variants(proj, td, out_dir, ratios=["9:16"],
+                                          qualities=["720p"], totals=[6])
+            self.assertIn("-2.mp4", results2[0]["fileName"])
+            pack = os.path.join(td, "pack.zip")
+            info = ec.publish_pack_zip(proj, td, pack)
+            import zipfile
+            with zipfile.ZipFile(pack) as z:
+                names = z.namelist()
+            for expected in ("01-titles.txt", "04-chapters.txt", "05-subtitles.srt",
+                             "08-project.json", "09-manifest.json", info["cover"]):
+                self.assertIn(expected, names)

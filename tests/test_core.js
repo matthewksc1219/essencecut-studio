@@ -763,3 +763,83 @@ ok('v1.6 AI schema validation + cost + timeline helpers', () => {
   assert.strictEqual(C.snapTime(10.1, [0, 10, 20], 0.35), 10);
   assert.deepStrictEqual(C.rotationDims(1920, 1080, 90), { w: 1080, h: 1920, rotation: 90 }); });
 console.log('\nV1.6 total core tests: ' + n);
+
+ok('v1.7 batch variant plan filenames + queue ops', () => {
+  const plan = C.batchVariantPlan({ title: '講道 精華', fps: 30 },
+    { ratios: ['9:16', '16:9'], qualities: ['1080p', '720p'], totalSecs: [60, 30], hooks: ['金句先行'] });
+  assert.strictEqual(plan.jobs.length, 8);
+  assert.strictEqual(new Set(plan.jobs.map(j => j.fileName)).size, 8);
+  assert.ok(plan.jobs[0].fileName.includes('9x16'));
+  let q = C.variantQueueOps(plan.jobs, 'start', 'job-1').jobs;
+  q = C.variantQueueOps(q, 'fail', 'job-1', { error: 'x' }).jobs;
+  assert.strictEqual(q[0].status, 'failed');
+  q = C.variantQueueOps(q, 'retry', 'job-1').jobs;
+  assert.strictEqual(q[0].status, 'queued');
+  q = C.variantQueueOps(q, 'cancel').jobs;
+  assert.ok(q.every(j => j.status === 'cancelled'));
+  assert.strictEqual(C.variantFileName('a/b:c', { ratio: '9:16' }, ['a-b-c-9x16-1080p.mp4']),
+    'a-b-c-9x16-1080p-2.mp4'); });
+ok('v1.7 publish bundle contents + cover dims + no secrets', () => {
+  const proj = { title: '信心精華', format: '9:16', quality: '1080p',
+    clips: [{ id: 'c1', in: 0, out: 10, speed: 1, chapter: '金句' }],
+    subTracks: [{ visible: true, cues: [{ start: 0, end: 3, text: '記住金句' }] }],
+    agents: [{ key: 'sk-secret' }] };
+  const b = C.publishBundlePlan(proj, {});
+  const names = b.files.map(f => f.name);
+  ['01-titles.txt', '04-chapters.txt', '05-subtitles.srt', '08-project.json',
+   '09-manifest.json'].forEach(n => assert.ok(names.includes(n), n));
+  assert.strictEqual(b.cover.dims.w, 1080); assert.strictEqual(b.cover.dims.h, 1920);
+  assert.ok(!JSON.stringify(b).includes('sk-secret'));
+  assert.strictEqual(b.manifest.autoUpload, false); });
+ok('v1.7 Cantonese dual subtitles + proof + glossary roundtrip', () => {
+  const cues = [{ id: '1', start: 0, end: 3, text: '我哋而家唔知點解，約翰福音3:16講信心' }];
+  const dual = C.dualSubtitleTracks(cues, { '信心': '信心' });
+  assert.strictEqual(dual.oral.cues[0].text, cues[0].text);
+  assert.ok(dual.written.cues[0].text.includes('我們現在不知道為什麼'));
+  assert.ok(dual.reviewCount >= 1);
+  const proof = C.proofChecklist(cues, { x: '信心' });
+  assert.ok(proof.items.some(i => i.kind === 'scripture'));
+  const exp = C.glossaryExport({ '唔知': '不知道' });
+  assert.strictEqual(C.glossaryImport(exp.json).glossary['唔知'], '不知道');
+  assert.strictEqual(C.glossaryImport(exp.csv).glossary['唔知'], '不知道'); });
+ok('v1.7 mode strategies score + essence integration', () => {
+  assert.ok(C.modeScore('金句經文約翰福音3:16 應用禱告', 'sermon').score > 50);
+  assert.ok(C.modeScore('第一步步驟方法例子練習總結', 'teaching').score > 50);
+  assert.ok(C.modeScore('你點睇？我認為呢段經歷好難忘，故事好長好長', 'interview').score > 30);
+  const cues = [{ id: '1', start: 0, end: 10, text: '寒暄一下今日天氣。' },
+    { id: '2', start: 10, end: 20, text: '金句經文信心恩典應用禱告。' }];
+  const r = C.pickEssence({ sources: [{ id: 'a', name: 'A', dur: 20, cues }],
+    totalSec: 10, segCount: 1, minSeg: 5, maxSeg: 15, mode: 'sermon' });
+  assert.strictEqual(r.segments[0].start, 10);
+  assert.ok(r.segments[0].reasons.some(x => x.includes('講道'))); });
+ok('v1.7 multicam switch slides protection + manual degrade', () => {
+  const plan = C.multicamSwitchPlan([
+    { id: 'cam1', dur: 12, samples: [{ t: 0, audio: .9, face: .8 }, { t: 4, audio: .1, face: .1 }] },
+    { id: 'slides', dur: 12, samples: [{ t: 4, audio: .2, face: 0, slides: true }] }], {});
+  assert.ok(plan.ok && plan.segments.length >= 2);
+  assert.ok(plan.segments.some(s => s.protectSlides && s.fit === 'contain'));
+  assert.strictEqual(C.multicamSwitchPlan([{ id: 'only', dur: 10 }], {}).ok, false); });
+ok('v1.7 privacy scan + licence credits', () => {
+  const r = C.privacyScan({ title: 'x', transcript: '打91234567或a@b.com，地址係秘密',
+    music: { name: 'bg.mp3', licence: '' } }, { sensitiveWords: '秘密', faceCount: 2 });
+  assert.ok(r.findings.some(f => f.kind === 'phone'));
+  assert.ok(r.findings.some(f => f.kind === 'email'));
+  assert.ok(r.findings.some(f => f.kind === 'face'));
+  assert.ok(r.findings.some(f => f.kind === 'licence'));
+  assert.ok(!JSON.stringify(r).includes('91234567')); });
+ok('v1.7 personal recipe learn/clear/export no key', () => {
+  let r = C.personalRecipeLearn(null, { format: '9:16', quality: '1080p',
+    targetSec: 60, keep: '金句,信心' });
+  r = C.personalRecipeLearn(r, { format: '9:16', quality: '720p', targetSec: 60, keep: '金句' });
+  assert.strictEqual(r.suggestion.format, '9:16');
+  assert.strictEqual(r.suggestion.targetSec, 60);
+  assert.ok(r.suggestion.mustCategories.includes('金句'));
+  assert.ok(!C.personalRecipeExport(r).includes('sk-'));
+  assert.strictEqual(C.personalRecipeImport(C.personalRecipeExport(r)).ok, true);
+  assert.strictEqual(C.personalRecipeLearn(r, {}, { clear: true }).cleared, true); });
+ok('v1.7 faster export research honest recommendation', () => {
+  const r = C.fasterExportResearch({ videoEncoder: true, crossOriginIsolated: false });
+  assert.strictEqual(r.recommendation, 'desktop-queue-first');
+  assert.ok(r.ffmpegWasm.verdict.includes('COOP/COEP'));
+  assert.ok(r.note.includes('唔扮')); });
+console.log('\nV1.7 total core tests: ' + n);
