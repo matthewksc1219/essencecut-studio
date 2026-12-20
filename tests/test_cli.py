@@ -784,3 +784,73 @@ class TestV20RealRender(unittest.TestCase):
             self.assertAlmostEqual(float(probe["format"]["duration"]), 6.5,
                                    delta=1.0)
             self.assertIn("audio", {s["codec_type"] for s in probe["streams"]})
+
+class TestV21(unittest.TestCase):
+    def test_cleanup_ranges_split(self):
+        clips = ec.apply_cleanup_ranges([{"in": 0, "out": 10, "name": "a.mp4"}],
+                                        [{"start": 3, "end": 6}])
+        self.assertEqual([(c["in"], c["out"]) for c in clips], [(0.0, 3.0), (6.0, 10.0)])
+        self.assertEqual(ec.apply_cleanup_ranges([{"in": 0, "out": 2}], []),
+                         [{"in": 0, "out": 2}])
+
+    def test_scene_and_silence_log_parse(self):
+        log = "frame:1 pts_time:3.500\nlavfi.scene_score=0.912\n" \
+              "frame:2 pts_time:3.700\nlavfi.scene_score=0.950\n"
+        self.assertEqual([c["t"] for c in ec.parse_scene_log(log)], [3.5])
+        sil = ec.parse_silence_log("silence_start: 2.0\nsilence_end: 4.5 | x")
+        self.assertEqual(sil, [{"start": 2.0, "end": 4.5}])
+
+    def test_diarize_check_honest(self):
+        r = ec.diarize_check()
+        self.assertEqual(len(r["tools"]), 3)
+        self.assertIn("手動", r["manualNote"])
+
+    def test_subtitle_format_roundtrip(self):
+        cues = [{"start": 1, "end": 3.5, "text": "記住金句"},
+                {"start": 4, "end": 6, "text": "Second"}]
+        for fmt in ("ttml", "sbv", "ass", "srt", "vtt"):
+            back = ec.parse_subtitle_text(ec.cues_to_format(cues, fmt), "x." + fmt)
+            self.assertEqual(len(back), 2, fmt)
+            self.assertIn(fmt, ec.SUB_FORMAT_NOTES)
+
+    def test_real_render_silence_cut_and_scene(self):
+        if not shutil.which("ffmpeg"):
+            self.skipTest("no ffmpeg")
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, "src.mp4")
+            # 3s red+ tone, 3s blue+silence, 3s green+ tone = 9s
+            cmd = ["ffmpeg", "-y",
+                   "-f", "lavfi", "-i", "color=c=red:s=720x1280:r=30:d=3",
+                   "-f", "lavfi", "-i", "color=c=blue:s=720x1280:r=30:d=3",
+                   "-f", "lavfi", "-i", "color=c=green:s=720x1280:r=30:d=3",
+                   "-f", "lavfi", "-i", "sine=frequency=440:d=3",
+                   "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo",
+                   "-f", "lavfi", "-i", "sine=frequency=660:d=3",
+                   "-filter_complex",
+                   "[0:v][1:v][2:v]concat=n=3:v=1:a=0[v];"
+                   "[4:a]atrim=0:3[sil];[3:a][sil][5:a]concat=n=3:v=0:a=1[a]",
+                   "-map", "[v]", "-map", "[a]", "-t", "9", src]
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+            scenes = ec.scene_detect(src, 0.4)
+            self.assertGreaterEqual(len(scenes["cuts"]), 1, scenes)
+            sils = ec.silence_detect(src)
+            self.assertGreaterEqual(len(sils["silences"]), 1, sils)
+            proj = {"title": "cleanup", "format": "9:16", "quality": "720p",
+                    "clips": [{"name": "src.mp4", "kind": "video", "in": 0, "out": 9}],
+                    "cleanupRangesV21": [{"start": 3, "end": 6}],
+                    "subTracks": [{"lang": "zh-Hant", "visible": True, "cues": [
+                        {"start": 0, "end": 2, "text": "記住金句"}]}]}
+            out = os.path.join(td, "out.mp4")
+            argv, _ = ec.build_command(proj, td, out, workdir=td)
+            r = subprocess.run(argv, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+            probe = json.loads(subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries",
+                 "stream=codec_type,width,height", "-show_entries",
+                 "format=duration", "-of", "json", out],
+                capture_output=True, text=True).stdout)
+            v = [s for s in probe["streams"] if s["codec_type"] == "video"][0]
+            self.assertEqual((v["width"], v["height"]), (720, 1280))
+            # 9s minus accepted 3s silence range = ~6s
+            self.assertAlmostEqual(float(probe["format"]["duration"]), 6.0, delta=1.0)

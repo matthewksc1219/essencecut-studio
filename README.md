@@ -1,4 +1,6 @@
-# 精剪工坊 EssenceCut Studio v2.0.0
+# 精剪工坊 EssenceCut Studio v2.1.0
+
+> **v2.1.0 下一批**：靜音與贅詞剪走建議（長靜音/嗯啊口頭禪/重複句逐項接受拒絕，唔自動刪內容，平滑 jump-cut，桌面渲染真剪走已接受範圍）、場景/鏡頭偵測（桌面 FFmpeg scene detect `--scene-detect`、WebApp 字幕間隔估算，切點標記可刪誤報）、講者分離引導（pyannote/WhisperX/sherpa-onnx 偵測同安裝引導 `--diarize-check`，唔自動下載大模型，講者標籤 RTTM/CSV/JSON 匯入、訪談按講者篩選、冇工具手動標）、一般模式瘦身（首屏五步唔變長，進階收起分組+功能搜尋+最近使用）、幫助中心（三語逐步指南+搜尋+長者大字）、錯誤復原（診斷報告一鍵複製剔 Key/電郵/電話/路徑、安全自動重試步驟、項目損壞修復建議）、字幕格式擴充（ASS/SSA/TTML/YouTube SBV 匯入匯出+樣式保留標示，桌面 `--subtitle-convert`，翻譯記憶本機學習匯出入）、安全私隱自查（CSP/權限/儲存/匯出剔除清單+依賴授權清單，唔扮正式審計）。桌面：`--scene-detect`、`--silence-detect`、`--diarize-check`、`--subtitle-convert --to ass|ttml|sbv`。冇廣告、MIT、只上 GitHub。
 
 > **v2.0.0 下一批**：桌面伴隨打包（PyInstaller Mac/Windows/Linux 打包腳本+CI workflow artifact 附 SHA-256、一鍵安裝引導同 `--doctor` 偵測 FFmpeg/Whisper/Node、批量佇列狀態檔，唔出 Release、未真打包唔扮有安裝檔，見 docs/DESKTOP.md）、專業交接格式（EDL 匯出入往返含空格檔名、FCPXML/Premiere XML 子集、OTIO JSON，限制誠實標示）、原創轉場庫（淡化/滑動/縮放近似/模糊近似/圓形遮罩/抹入，桌面 xfade+acrossfade 真做）同逐段色彩（preset/曝光對比飽和白平衡、.cube LUT 匯入驗格式+桌面 lut3d）、綠幕色鍵（取樣顏色/容差/邊緣）同多層畫中畫（最多 6 層、順序、screen/multiply/overlay/softlight 混合）、速度曲線（慢動作/加速/定格、音高保持 atempo）同位置大小透明度關鍵幀、首次教學五步+合成範例項目一鍵載入+快捷鍵表、離線 PWA（狀態提示/快取版本/加入主畫面引導）、質素檢查總表（缺片/字幕覆核/私隱/授權/平台規格/響度/安全區/品牌紅黃綠+修復跳轉）。桌面：`--doctor`、`--export-format edl|otio|fcpxml|premiere`、`--import-edl`、`--queue-status`、`--package-plan`、`--lut-check`。冇廣告、MIT、只上 GitHub。
 >

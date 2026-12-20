@@ -71,7 +71,7 @@ label{max-width:100%}
 </header>
 <main id="main">
  <section class="card" id="essenceCard" style="border:2px solid var(--acc)">
-  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.0.0</span></h2>
+  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.1.0</span></h2>
   <p class="hint" data-ess="v15Hint"></p>
   <div class="chips" role="navigation" aria-label="essence steps">
    <button class="chip" data-essgo="essS1" data-ess="essStep1"></button>
@@ -632,7 +632,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'2.0.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'2.1.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true,trimStart:0,offset:0,licence:''},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -2314,7 +2314,8 @@ $id('langSel').addEventListener('change',()=>setTimeout(()=>{paintEss();renderEs
 paintEss();
 },500);
 </script>
-</body></html>
+</body>
+</html>
 <script>
 /* v1.3 wiring: prompt-first / Jyutping / schedule / performance / image-text /
 genre presets / link guide / dubbing guide / long-video / emoji / handover.
@@ -3850,4 +3851,152 @@ $id('langSel').addEventListener('change',()=>setTimeout(paint,260));
 new MutationObserver(()=>paint()).observe(document.documentElement,
  {attributes:true,attributeFilter:['lang']});
 },2000);
+</script>
+<script>
+/* v2.1 cleanup / scenes / speakers / feature search / help / recovery /
+   subtitle formats / security self-check — advanced card, general first screen unchanged */
+setTimeout(function(){
+'use strict';
+const $id=id=>document.getElementById(id);
+if(!$id('essenceCard')||$id('v21Card'))return;
+const card=document.createElement('section');card.className='card';card.id='v21Card';
+card.style.border='2px solid var(--acc)';
+card.innerHTML='<h2>🧹 <span data-v21="v21Title"></span> <span class="badge">v2.1.0</span></h2>'+
+ '<p class="hint" data-v21="v21Hint"></p>'+
+ '<details open><summary data-v21="v21Cleanup"></summary>'+
+ '<div class="chips"><button id="v21CleanupBtn"></button><button id="v21CleanupApply"></button></div>'+
+ '<label><input type="checkbox" id="v21JumpCut" checked> <span data-v21="v21JumpCut"></span></label>'+
+ '<div id="v21CleanupOut" role="status"></div></details>'+
+ '<details><summary data-v21="v21Scene"></summary>'+
+ '<div class="grid g2"><label><span data-v21="v21SceneTh"></span><input id="v21SceneTh" type="number" min="0.05" max="0.95" step="0.05" value="0.4"></label></div>'+
+ '<div class="chips"><button id="v21SceneBtn"></button><button id="v21SceneCmd"></button></div>'+
+ '<div id="v21SceneOut" role="status"></div></details>'+
+ '<details><summary data-v21="v21Speaker"></summary>'+
+ '<div class="chips"><button id="v21SpeakerBtn"></button></div>'+
+ '<label><span data-v21="v21SpeakerImport"></span><input id="v21SpeakerFile" type="file" accept=".rttm,.csv,.json,.txt"></label>'+
+ '<div class="grid g2"><label><span data-v21="v21SpeakerFilter"></span><input id="v21SpeakerName" type="text" placeholder="SPEAKER_00"></label></div>'+
+ '<div id="v21SpeakerOut" role="status"></div></details>'+
+ '<details><summary data-v21="v21Slim"></summary>'+
+ '<input id="v21Search" type="search" style="width:100%">'+
+ '<div id="v21SearchOut" role="status"></div></details>'+
+ '<details><summary data-v21="v21Help"></summary>'+
+ '<input id="v21HelpQ" type="search" style="width:100%">'+
+ '<div class="chips"><button id="v21HelpBtn"></button></div>'+
+ '<div id="v21HelpOut" role="status" style="font-size:1.15em;line-height:1.7"></div></details>'+
+ '<details><summary data-v21="v21Recovery"></summary>'+
+ '<div class="chips"><button id="v21DiagBtn"></button><button id="v21RepairBtn"></button><button id="v21RecoveryBtn"></button></div>'+
+ '<div id="v21RecoveryOut" role="status"></div></details>'+
+ '<details><summary data-v21="v21SubFmt"></summary>'+
+ '<div class="grid g2"><label><span data-v21="v21SubFmtSel"></span><select id="v21SubFmtSel">'+
+ '<option value="ass">ASS</option><option value="ssa">SSA</option><option value="ttml">TTML</option><option value="sbv">SBV (YouTube)</option><option value="srt">SRT</option><option value="vtt">VTT</option></select></label></div>'+
+ '<div class="chips"><button id="v21SubFmtBtn"></button><button id="v21TmBtn"></button></div>'+
+ '<div id="v21SubFmtOut" role="status"></div></details>'+
+ '<details><summary data-v21="v21Security"></summary>'+
+ '<div class="chips"><button id="v21SecurityBtn"></button></div>'+
+ '<div id="v21SecurityOut" role="status"></div></details>';
+const anchor=$id('v20Card')||$id('v19Card')||$id('essenceCard');anchor.after(card);
+function paint(){
+ card.querySelectorAll('[data-v21]').forEach(el=>el.textContent=t(el.dataset.v21));
+ ['v21CleanupBtn','v21CleanupApply','v21SceneBtn','v21SceneCmd','v21SpeakerBtn','v21HelpBtn',
+  'v21DiagBtn','v21RepairBtn','v21RecoveryBtn','v21SubFmtBtn','v21TmBtn','v21SecurityBtn']
+  .forEach(id=>{const el=$id(id);if(el)el.textContent=t(id);});
+ $id('v21Search').placeholder=t('v21SearchPh');$id('v21HelpQ').placeholder=t('v21HelpPh');
+}
+function hint(html){return '<p class="hint">'+html+'</p>';}
+function allCues(){return (P.subTracks||[]).flatMap(x=>x.cues||[]);}
+let cleanupItems=[];
+$id('v21CleanupBtn').onclick=()=>{
+ const r=C.cleanupSuggestionsV21(allCues(),[],{});
+ cleanupItems=r.items;
+ $id('v21CleanupOut').innerHTML=hint(esc(r.note)+'｜'+r.counts.silence+' / '+r.counts.filler+' / '+r.counts.repeat)+
+  r.items.slice(0,60).map(x=>'<label style="display:block;padding:6px 0"><input type="checkbox" class="v21acc" value="'+esc(x.id)+'"> '+
+   esc(C.fmtTime(x.start))+'–'+esc(C.fmtTime(x.end))+' '+esc(x.label)+' <span class="hint">'+esc(x.reason)+'</span></label>').join('');
+};
+$id('v21CleanupApply').onclick=()=>{
+ const acc=[...card.querySelectorAll('.v21acc:checked')].map(x=>x.value);
+ if(!acc.length){$id('v21CleanupOut').innerHTML+=hint('⚠ 0');return;}
+ const r=C.applyCleanupDecisions(cleanupItems,acc,{jumpCut:$id('v21JumpCut').checked});
+ P.cleanupRangesV21=r.removeRanges;P.jumpCutV21=r.jumpCut;save();
+ $id('v21CleanupOut').innerHTML+=hint('✓ '+r.removeRanges.length+' ranges, -'+r.savedSec+'s<br>'+esc(r.smoothNote));
+};
+$id('v21SceneBtn').onclick=()=>{
+ const cues=allCues().sort((a,b)=>a.start-b.start);
+ const samples=cues.slice(1).map((c,i)=>({t:c.start,score:Math.min(0.95,(c.start-cues[i].end)/3),source:'cue-gap'}));
+ const r=C.sceneCutsFromScores(samples,{threshold:+$id('v21SceneTh').value||0.4});
+ P.sceneCutsV21=r.cuts;save();
+ $id('v21SceneOut').innerHTML=hint(esc(r.note))+
+  r.cuts.map(x=>'<div class="hl"><div>🎬 '+esc(C.fmtTime(x.t))+' score '+x.score.toFixed(2)+' ('+esc(x.source)+')</div></div>').join('');
+};
+$id('v21SceneCmd').onclick=()=>{
+ $id('v21SceneOut').innerHTML=hint('<code>python3 desktop/essencecut.py --scene-detect your-video.mp4 --scene-threshold '+esc($id('v21SceneTh').value)+'</code>');
+};
+$id('v21SpeakerBtn').onclick=()=>{
+ const g=C.diarizationGuide({});
+ $id('v21SpeakerOut').innerHTML=g.tools.map(x=>hint('<b>'+esc(x.name)+'</b>｜'+esc(x.licence)+'｜'+esc(x.size)+'<br><code>'+esc(x.install)+'</code>')).join('')+hint(esc(g.manualNote));
+};
+$id('v21SpeakerFile').onchange=async()=>{
+ const f=$id('v21SpeakerFile').files[0];if(!f)return;
+ const segs=C.parseSpeakerLabels(await f.text());
+ (P.subTracks||[]).forEach(tr=>{tr.cues=C.assignSpeakers(tr.cues||[],segs);});
+ const name=$id('v21SpeakerName').value.trim();
+ const mine=name?C.filterCuesBySpeaker(allCues(),name):[];
+ save();
+ $id('v21SpeakerOut').innerHTML=hint('✓ '+segs.length+' segments'+(name?'｜'+esc(name)+': '+mine.length+' cues':''))+
+  mine.slice(0,20).map(c=>'<div class="hl"><div>'+esc(C.fmtTime(c.start))+' '+esc(c.text)+'</div></div>').join('');
+};
+function recent(){try{return JSON.parse(localStorage.getItem('ec-recent-features')||'[]');}catch(e){return[];}}
+function renderSearch(){
+ const r=C.searchFeatures($id('v21Search').value,recent());
+ const row=f=>'<div class="hl"><div><b>'+esc(f.id)+'</b> <span class="hint">'+esc(f.group)+'｜'+esc(f.kw)+'</span> '+
+  '<button data-v21go="'+esc(f.card)+'" data-v21fid="'+esc(f.id)+'">'+esc(t('v21Go'))+'</button></div></div>';
+ $id('v21SearchOut').innerHTML=(r.recent.length?hint('⭐ '+esc(t('v21Recent')))+r.recent.map(row).join(''):'')+r.results.map(row).join('');
+ $id('v21SearchOut').querySelectorAll('[data-v21go]').forEach(b=>b.onclick=()=>{
+  try{localStorage.setItem('ec-recent-features',JSON.stringify(C.recentFeaturesOps(recent(),b.dataset.v21fid)));}catch(e){}
+  const el=$id(b.dataset.v21go);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});});
+}
+$id('v21Search').addEventListener('input',renderSearch);
+$id('v21HelpBtn').onclick=()=>{
+ const rows=C.searchHelp($id('v21HelpQ').value,lang);
+ $id('v21HelpOut').innerHTML=rows.map(x=>'<div class="hl"><div><b>'+esc(x.title)+'</b><br>'+esc(x.body)+'</div></div>').join('')||hint('—');
+};
+$id('v21DiagBtn').onclick=async()=>{
+ const r=C.diagnosticReport(new Error('manual diagnostic'),{stage:'manual',userAgent:navigator.userAgent,
+  clipCount:(P.clips||[]).length,cueCount:allCues().length,when:new Date().toISOString()});
+ try{await navigator.clipboard.writeText(r.text);}catch(e){}
+ $id('v21RecoveryOut').innerHTML=hint(esc(r.note))+'<pre style="white-space:pre-wrap">'+esc(r.text)+'</pre>';
+};
+$id('v21RepairBtn').onclick=()=>{
+ const r=C.repairProject(P);
+ $id('v21RecoveryOut').innerHTML=hint((r.fixes.length?'⚠ '+r.fixes.map(esc).join('；'):'✓ ')+'<br>'+esc(r.note));
+ if(r.fixes.length){P.clips=r.project.clips;P.subTracks=r.project.subTracks;save();}
+};
+$id('v21RecoveryBtn').onclick=()=>{
+ const r=C.recoveryPlan('export');
+ $id('v21RecoveryOut').innerHTML=r.steps.map((s,i)=>hint((i+1)+'. '+esc(s))).join('')+
+  hint('↻ '+r.autoRetry.map(esc).join('；')+'<br>'+esc(r.note));
+};
+$id('v21SubFmtBtn').onclick=()=>{
+ const cues=((P.subTracks||[])[0]||{}).cues||allCues();
+ const fmt=$id('v21SubFmtSel').value;
+ const r=C.subtitleFormatConvert(cues,fmt,{});
+ downloadText(C.safeFileStem(P.title||'essencecut')+'.'+fmt,r.text);
+ $id('v21SubFmtOut').innerHTML=hint('✓ '+esc(fmt.toUpperCase())+' '+cues.length+' cues｜'+esc(r.styleNote));
+};
+$id('v21TmBtn').onclick=()=>{
+ let mem={};try{mem=JSON.parse(localStorage.getItem('ec-tm')||'{}');}catch(e){}
+ const info=C.translationMemoryOps(mem,'count',{});
+ downloadText('essencecut-translation-memory.json',C.translationMemoryOps(mem,'export',{}).text,'application/json');
+ $id('v21SubFmtOut').innerHTML=hint('✓ TM '+info.count+' entries (local only)');
+};
+$id('v21SecurityBtn').onclick=()=>{
+ const hasCsp=!!document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+ const r=C.securityAuditV21({hasCsp:hasCsp,project:P});
+ $id('v21SecurityOut').innerHTML=r.rows.map(x=>hint((x.level==='green'?'🟢':'🟡')+' <b>'+esc(x.label)+'</b> — '+esc(x.detail))).join('')+
+  r.dependencies.map(d=>hint('📦 '+esc(d.name)+'｜'+esc(d.licence)+'｜'+esc(d.note))).join('')+hint(esc(r.note));
+};
+paint();renderSearch();
+$id('langSel').addEventListener('change',()=>setTimeout(()=>{paint();renderSearch();},280));
+new MutationObserver(()=>paint()).observe(document.documentElement,
+ {attributes:true,attributeFilter:['lang']});
+},2200);
 </script>

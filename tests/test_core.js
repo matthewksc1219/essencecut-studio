@@ -1085,7 +1085,75 @@ ok('v2.0 i18n keys all langs', () => {
   ['v20Title', 'v20Desktop', 'v20Interchange', 'v20Transition', 'v20Chroma',
    'v20Speed', 'v20Tutorial', 'v20Pwa', 'v20Quality']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.0.0');
+  assert.ok(C.VERSION);
   console.log('   i18n keys per language:', counts[0]); });
 
-console.log('\nV2.0 total core tests: ' + n);
+ok('v2.1 cleanup suggestions item-by-item, nothing auto-deleted', () => {
+  const cues = [{ id: 'a', start: 0, end: 2, text: '嗯，我哋開始' },
+    { id: 'b', start: 6, end: 8, text: '記住呢句金句' },
+    { id: 'c', start: 9, end: 11, text: '記住呢句金句' }];
+  const r = C.cleanupSuggestionsV21(cues, [], {});
+  assert.ok(r.counts.silence >= 1 && r.counts.filler >= 1 && r.counts.repeat >= 1);
+  assert.ok(r.items.every(x => x.decision === 'pending'));
+  const none = C.applyCleanupDecisions(r.items, [], {});
+  assert.strictEqual(none.removeRanges.length, 0);
+  const sil = r.items.find(x => x.kind === 'silence');
+  const applied = C.applyCleanupDecisions(r.items, [sil.id], { jumpCut: true });
+  assert.ok(applied.savedSec > 2 && applied.jumpCut === 'smooth'); });
+ok('v2.1 scene cuts threshold/min-gap + ffmpeg log parse', () => {
+  const r = C.sceneCutsFromScores([{ t: 2, score: 0.9 }, { t: 2.4, score: 0.95 },
+    { t: 5, score: 0.2 }, { t: 8, score: 0.8 }], { threshold: 0.4 });
+  assert.deepStrictEqual(r.cuts.map(x => x.t), [2, 8]);
+  const log = 'frame:1 pts_time:3.500\nlavfi.scene_score=0.912\n';
+  assert.strictEqual(C.parseSceneDetectLog(log)[0].t, 3.5); });
+ok('v2.1 diarization guide + speaker labels assign/filter', () => {
+  assert.ok(!C.diarizationGuide({}).ready);
+  assert.ok(C.diarizationGuide({ sherpa: true }).ready);
+  const segs = C.parseSpeakerLabels('SPEAKER rec 1 0.0 3.0 <NA> <NA> SPEAKER_00 <NA> <NA>\n3.0,6.0,SPEAKER_01');
+  assert.strictEqual(segs.length, 2);
+  const cues = C.assignSpeakers([{ start: 0, end: 2, text: 'a' }, { start: 4, end: 5, text: 'b' }], segs);
+  assert.strictEqual(C.filterCuesBySpeaker(cues, 'SPEAKER_01')[0].text, 'b'); });
+ok('v2.1 feature search/recent + help search trilingual', () => {
+  assert.ok(C.searchFeatures('EDL', []).results.some(f => f.id === 'interchange'));
+  assert.deepStrictEqual(C.recentFeaturesOps(['a', 'b'], 'b'), ['b', 'a']);
+  assert.ok(C.searchHelp('輸出', 'zh-Hant').length >= 1);
+  assert.ok(C.searchHelp('export', 'en')[0].title.length > 0);
+  assert.ok(C.searchHelp('', 'zh-Hans').length >= 5); });
+ok('v2.1 diagnostic redacts secrets + recovery/repair', () => {
+  const d = C.diagnosticReport(new Error('fail sk-1234567890abcdef test@example.com 91234567 /Users/kenny/x.mp4'),
+    { stage: 'export', userAgent: 'UA' });
+  assert.ok(!d.text.includes('sk-1234') && !d.text.includes('test@example.com') &&
+    !d.text.includes('91234567') && !d.text.includes('/Users/kenny'));
+  assert.ok(C.recoveryPlan('export').steps.length >= 3);
+  const rep = C.repairProject({ clips: [{ in: 0, out: 3 }, { in: 5, out: 2 }, null],
+    subTracks: [{ cues: [{ start: 0, end: 1, text: '好' }, { start: 2, end: 1, text: '壞' }] }],
+    apiKey: 'sk-secret' });
+  assert.strictEqual(rep.project.clips.length, 1);
+  assert.strictEqual(rep.project.subTracks[0].cues.length, 1);
+  assert.ok(!JSON.stringify(rep.project).includes('sk-secret')); });
+ok('v2.1 subtitle formats TTML/SBV/ASS round trip + style notes', () => {
+  const cues = [{ start: 1, end: 3.5, text: '記住金句' }, { start: 4, end: 6, text: 'Second' }];
+  for (const fmt of ['ttml', 'sbv', 'ass', 'srt', 'vtt']) {
+    const r = C.subtitleFormatConvert(cues, fmt, {});
+    const back = C.parseSubtitles(r.text, 'x.' + fmt);
+    assert.strictEqual(back.length, 2, fmt);
+    assert.ok(r.styleNote.length > 0, fmt); } });
+ok('v2.1 translation memory learn/lookup/export/import', () => {
+  let r = C.translationMemoryOps({}, 'learn', { source: '金句', target: 'key line', lang: 'en' });
+  assert.strictEqual(C.translationMemoryOps(r.memory, 'lookup', { source: '金句' }).hit, 'key line');
+  assert.strictEqual(C.translationMemoryOps(r.memory, 'lookup', { source: '未有' }).hit, null);
+  const ex = C.translationMemoryOps(r.memory, 'export', {});
+  assert.strictEqual(C.translationMemoryOps({}, 'import', { text: ex.text }).imported, 1); });
+ok('v2.1 security audit + dependencies + i18n/version', () => {
+  const a = C.securityAuditV21({ hasCsp: false, project: { title: 'x', apiKey: 'sk-1234567890abcdef' } });
+  assert.ok(a.rows.some(r => r.id === 'csp' && r.level === 'yellow'));
+  assert.ok(a.dependencies.length >= 4 && a.note.includes('唔係正式'));
+  const I = require('../i18n.js').T;
+  const counts = Object.values(I).map(x => Object.keys(x).length);
+  assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
+  ['v21Title', 'v21Cleanup', 'v21Scene', 'v21Speaker', 'v21Help', 'v21Security']
+    .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
+  assert.strictEqual(C.VERSION, '2.1.0');
+  console.log('   i18n keys per language:', counts[0]); });
+
+console.log('\nV2.1 total core tests: ' + n);

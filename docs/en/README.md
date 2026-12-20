@@ -1,4 +1,6 @@
-# EssenceCut Studio v2.0.0
+# EssenceCut Studio v2.1.0
+
+> v2.1.0: silence/filler cut suggestions (item-by-item, never auto-delete), scene detection (desktop FFmpeg), speaker diarization guide (no auto model downloads), feature search/recent, trilingual help centre, error-recovery diagnostics (redacted), ASS/TTML/SBV subtitle formats, translation memory, security/privacy self-check. No ads, MIT, GitHub only.
 Open index.html (first open needs network, then offline PWA). Import a long video →
 No-Idea Rescue Station → AI highlights → multi-track subtitles → custom duration/segments →
 export WebM; desktop CLI renders MP4/MKV. Files stay on-device; bring-your-own AI keys,

@@ -340,7 +340,10 @@ def missing_media(project, media_dir):
 
 def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False, workdir=None, denoise=False, dereverb=False, strict_missing=False):
     """Return (argv, subtitle_files) — pure assembly, unit-testable without FFmpeg."""
-    clips = expand_speed_curves(project.get("clips") or [],
+    _clips = project.get("clips") or []
+    if project.get("cleanupRangesV21"):
+        _clips = apply_cleanup_ranges(_clips, project["cleanupRangesV21"])
+    clips = expand_speed_curves(_clips,
                                 fps=max(12, min(60, int(project.get("fps") or 30))))
     if not clips:
         raise ValueError("project has no clips / 項目無片段")
@@ -1858,6 +1861,160 @@ def queue_status_read(path):
         return json.load(fh)
 
 
+# ---- v2.1 scene/silence detection, diarization check, subtitle formats, cleanup ----
+def apply_cleanup_ranges(clips, ranges):
+    """Split clips removing accepted cleanup ranges (source-time seconds).
+    Only ranges the user accepted in the WebApp are stored, so nothing is
+    auto-deleted here."""
+    out = []
+    for clip in clips or []:
+        pieces = [(float(clip.get("in") or 0), float(clip.get("out") or 0))]
+        for r in ranges or []:
+            rs, re_ = float(r.get("start") or 0), float(r.get("end") or 0)
+            nxt = []
+            for a, b in pieces:
+                if re_ <= a or rs >= b:
+                    nxt.append((a, b)); continue
+                if rs > a:
+                    nxt.append((a, rs))
+                if re_ < b:
+                    nxt.append((re_, b))
+            pieces = nxt
+        for a, b in pieces:
+            if b - a >= 0.1:
+                c = dict(clip); c["in"], c["out"] = round(a, 3), round(b, 3)
+                out.append(c)
+    return out
+
+def parse_scene_log(text, threshold=0.4, min_gap=1.0):
+    samples, pending = [], None
+    for line in str(text or "").splitlines():
+        m = re.search(r"pts_time:([0-9.]+)", line)
+        if m:
+            pending = float(m.group(1))
+        m = re.search(r"lavfi\.scene_score=([0-9.]+)", line)
+        if m and pending is not None:
+            samples.append((pending, float(m.group(1)))); pending = None
+    cuts, last = [], -1e9
+    for t, score in sorted(samples):
+        if score >= threshold and t - last >= min_gap and t > 0.1:
+            cuts.append({"t": round(t, 3), "score": score, "source": "ffmpeg-scene"})
+            last = t
+    return cuts
+
+def scene_detect(path, threshold=0.4):
+    if not shutil.which("ffmpeg"):
+        raise RuntimeError("未找到 FFmpeg，請先安裝（--doctor 睇指引）")
+    cmd = ["ffmpeg", "-i", path, "-filter:v",
+           f"select='gt(scene,{threshold})',metadata=print",
+           "-f", "null", "-"]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    return {"cuts": parse_scene_log(r.stderr, threshold), "threshold": threshold,
+            "note": "切點只係標記，可刪誤報；唔自動剪。"}
+
+def parse_silence_log(text):
+    ranges, start = [], None
+    for line in str(text or "").splitlines():
+        m = re.search(r"silence_start:\s*([0-9.]+)", line)
+        if m:
+            start = float(m.group(1))
+        m = re.search(r"silence_end:\s*([0-9.]+)", line)
+        if m and start is not None:
+            ranges.append({"start": start, "end": float(m.group(1))}); start = None
+    return ranges
+
+def silence_detect(path, noise_db=-35, min_sec=1.2):
+    if not shutil.which("ffmpeg"):
+        raise RuntimeError("未找到 FFmpeg，請先安裝（--doctor 睇指引）")
+    cmd = ["ffmpeg", "-i", path, "-af",
+           f"silencedetect=noise={noise_db}dB:d={min_sec}", "-f", "null", "-"]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    return {"silences": parse_silence_log(r.stderr),
+            "note": "靜音只係建議，逐項接受先剪；唔自動刪。"}
+
+def diarize_check():
+    import importlib.util
+    tools = [("pyannote", "pyannote.audio", "MIT（模型條款另睇）",
+              "pip install pyannote.audio（要 HF token，唔自動下載模型）"),
+             ("whisperx", "whisperx", "BSD-2-Clause", "pip install whisperx"),
+             ("sherpa_onnx", "sherpa-onnx", "Apache-2.0", "pip install sherpa-onnx")]
+    rows = [{"id": mod, "name": name, "licence": lic, "install": inst,
+             "available": importlib.util.find_spec(mod) is not None}
+            for mod, name, lic, inst in tools]
+    return {"tools": rows, "ready": any(r["available"] for r in rows),
+            "manualNote": "冇工具可手動標講者；唔會自動下載大模型。"}
+
+def _clock(v):
+    parts = str(v).replace(",", ".").split(":")
+    try:
+        return sum(float(x) * 60 ** (len(parts) - 1 - i) for i, x in enumerate(parts))
+    except ValueError:
+        return 0.0
+
+def parse_subtitle_text(text, name=""):
+    n = (name or "").lower()
+    if n.endswith((".ttml", ".xml")) or "<tt" in text[:2000]:
+        cues = []
+        for m in re.finditer(r'<p[^>]*\bbegin="([^"]+)"[^>]*\bend="([^"]+)"[^>]*>(.*?)</p>',
+                             text, re.S):
+            txt = re.sub(r"<br\s*/?>", "\n", m.group(3), flags=re.I)
+            txt = re.sub(r"<[^>]+>", "", txt).strip()
+            if txt:
+                cues.append({"start": _clock(m.group(1)), "end": _clock(m.group(2)),
+                             "text": txt})
+        return cues
+    if n.endswith(".sbv") or re.match(r"\s*\d+:\d{2}:\d{2}[.,]\d+,\d+:\d{2}:\d{2}", text):
+        cues = []
+        for block in re.split(r"\n\s*\n", text.strip()):
+            lines = block.splitlines()
+            if len(lines) < 2:
+                continue
+            m = re.match(r"(\d+:\d{2}:\d{2}[.,]\d+),(\d+:\d{2}:\d{2}[.,]\d+)", lines[0])
+            if m:
+                cues.append({"start": _clock(m.group(1)), "end": _clock(m.group(2)),
+                             "text": "\n".join(lines[1:]).replace("[br]", "\n").strip()})
+        return [c for c in cues if c["text"]]
+    if n.endswith((".ass", ".ssa")) or "[Script Info]" in text:
+        cues = []
+        for line in text.splitlines():
+            if line.startswith("Dialogue:"):
+                parts = line[9:].split(",", 9)
+                if len(parts) == 10:
+                    txt = re.sub(r"\{[^}]*\}", "", parts[9]).replace("\\N", "\n").strip()
+                    if txt:
+                        cues.append({"start": _clock(parts[1]), "end": _clock(parts[2]),
+                                     "text": txt})
+        return cues
+    return parse_srt(text)
+
+def cues_to_format(cues, fmt):
+    fmt = (fmt or "srt").lower()
+    if fmt == "ttml":
+        body = "\n".join(
+            f'    <p begin="{srt_time(c["start"]).replace(",", ".")}" '
+            f'end="{srt_time(c["end"]).replace(",", ".")}">'
+            + c["text"].replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br/>")
+            + "</p>" for c in cues)
+        return ('<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<tt xmlns="http://www.w3.org/ns/ttml" xml:lang="zh-Hant">\n'
+                f"  <body><div>\n{body}\n  </div></body>\n</tt>\n")
+    if fmt == "sbv":
+        return "\n".join(
+            f'{srt_time(c["start"]).replace(",", ".")},{srt_time(c["end"]).replace(",", ".")}\n'
+            + c["text"].replace("\n", "[br]") + "\n" for c in cues)
+    if fmt in ("ass", "ssa"):
+        return cues_to_ass_highlight(cues, [])
+    if fmt == "vtt":
+        return "WEBVTT\n\n" + "\n".join(
+            f'{srt_time(c["start"]).replace(",", ".")} --> {srt_time(c["end"]).replace(",", ".")}\n{c["text"]}\n'
+            for c in cues)
+    return cues_to_srt(cues)
+
+SUB_FORMAT_NOTES = {"srt": "純文字+時間，樣式唔保留", "vtt": "純文字+時間，基本樣式",
+                    "ass": "樣式保留最齊", "ssa": "ASS 舊版，基本樣式",
+                    "ttml": "時間+文字，樣式基本", "sbv": "YouTube 純文字+時間，樣式唔保留"}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="EssenceCut Studio desktop renderer / 精剪工坊桌面渲染")
     ap.add_argument("--project", help="project JSON exported from WebApp")
@@ -1949,6 +2106,18 @@ def main(argv=None):
                     help="v2.0 desktop packaging plan (PyInstaller; no Release)")
     ap.add_argument("--lut-check", metavar="FILE",
                     help="v2.0 validate a 3D .cube LUT file")
+    ap.add_argument("--scene-detect", metavar="VIDEO",
+                    help="v2.1 FFmpeg scene cut detection to JSON")
+    ap.add_argument("--scene-threshold", type=float, default=0.4,
+                    help="--scene-detect threshold 0-1")
+    ap.add_argument("--silence-detect", metavar="MEDIA",
+                    help="v2.1 FFmpeg silence ranges to JSON (suggestions only)")
+    ap.add_argument("--diarize-check", action="store_true",
+                    help="v2.1 check speaker diarization tools (never downloads models)")
+    ap.add_argument("--subtitle-convert", metavar="FILE",
+                    help="v2.1 convert subtitle file (SRT/VTT/ASS/TTML/SBV) to --out")
+    ap.add_argument("--to", choices=["srt", "vtt", "ass", "ssa", "ttml", "sbv"],
+                    help="--subtitle-convert target format")
     args = ap.parse_args(argv)
     if args.portable:
         print("精剪工坊桌面版：單檔便攜、免安裝、免管理員權限；WebApp 開網址即用。")
@@ -1981,6 +2150,27 @@ def main(argv=None):
         text = {"edl": build_edl, "otio": build_otio,
                 "fcpxml": build_fcpxml, "premiere": build_premiere_xml}[args.export_format](project)
         open(args.out, "w", encoding="utf-8").write(text); print(args.out); return 0
+    if args.scene_detect:
+        try:
+            print(json.dumps(scene_detect(args.scene_detect, args.scene_threshold),
+                             ensure_ascii=False, indent=2)); return 0
+        except Exception as e:
+            print(str(e), file=sys.stderr); return 2
+    if args.silence_detect:
+        try:
+            print(json.dumps(silence_detect(args.silence_detect),
+                             ensure_ascii=False, indent=2)); return 0
+        except Exception as e:
+            print(str(e), file=sys.stderr); return 2
+    if args.diarize_check:
+        print(json.dumps(diarize_check(), ensure_ascii=False, indent=2)); return 0
+    if args.subtitle_convert:
+        if not args.out or not args.to:
+            ap.error("--subtitle-convert needs --to and --out")
+        cues = parse_subtitle_text(open(args.subtitle_convert, encoding="utf-8",
+                                        errors="ignore").read(), args.subtitle_convert)
+        open(args.out, "w", encoding="utf-8").write(cues_to_format(cues, args.to))
+        print(f"{args.out} ({len(cues)} cues; {SUB_FORMAT_NOTES[args.to]})"); return 0
     if args.config:
         try:
             cfg = load_config(args.config)

@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.1.0 — 2026-12-20
+靜音贅詞/場景講者/幫助復原批：靜音與贅詞剪走建議（逐字稿間隔+桌面 silencedetect 長靜音、嗯啊口頭禪、重複句，逐項接受/拒絕唔自動刪，平滑 jump-cut，桌面渲染真剪走已接受 cleanupRangesV21）；場景/鏡頭偵測（桌面 FFmpeg scene detect `--scene-detect` 閾值可調、WebApp 取樣估算，切點標記可刪誤報作精華邊界）；講者分離引導（pyannote/WhisperX/sherpa-onnx 偵測/安裝/授權引導 `--diarize-check`，唔自動下載大模型，RTTM/CSV/JSON 講者標籤匯入、按講者篩選、手動標講者）；一般模式瘦身（首屏五步唔變長、進階分組收起、功能搜尋、最近使用本機記錄）；幫助中心（三語五步/桌面/字幕/輸出/缺片/私隱指南、搜尋、長者大字）；錯誤復原（診斷報告剔 Key/電郵/電話/路徑一鍵複製、安全重試步驟、項目損壞修復）；字幕格式（ASS/SSA/TTML/SBV 匯入匯出往返、樣式保留程度標示、桌面 `--subtitle-convert`、翻譯記憶本機學習/匯出入）；安全私隱自查（CSP/儲存/匯出剔除/依賴授權清單，唔扮正式審計）。三語 650 keys。冇廣告、MIT、只上 GitHub。
+未驗：真長片、真講者分離工具/模型、真 AI/素材 Key、真機、Safari、4K、商標、CI。
+
 ## v2.0.0 — 2026-12-20
 專業交接/轉場色彩/綠幕多層批：桌面伴隨打包（scripts/package_desktop.py PyInstaller --onefile Mac/Windows/Linux、CI build.yml 四平台 artifact 附 SHA-256 同 --doctor smoke、docs/DESKTOP.md 一鍵安裝引導、--doctor 偵測 FFmpeg/FFprobe/Python/Whisper/Node 俾安裝指令唔自動安裝、批量佇列狀態檔 essencecut-queue.json+--queue-status；PyInstaller GPLv2 連分發例外、FFmpeg 唔捆綁；未真打包驗證唔扮有安裝檔，唔出 Release）；專業交接（EDL 匯出加 FROM CLIP NAME+匯入基本片段往返、FCPXML/Premiere XML 子集、OTIO JSON、--export-format/--import-edl，限制誠實標示）；原創轉場庫（fade/slide-left/zoom-in/blur/mask-circle/wipe-left，桌面 xfade+acrossfade 真做、zoom/blur 近似明示、預覽近似 parity 標示）+逐段色彩（6 preset、曝光/對比/飽和/白平衡 colorbalance 近似、.cube 3D LUT 解析驗證+桌面 lut3d、--lut-check）；綠幕色鍵（顏色/容差/邊緣、桌面 chromakey 合成背景）+多層（最多 6 層、順序、normal overlay/screen/multiply/overlay/softlight blend、授權未記警告）；速度曲線（分段常速真渲染、慢動作/加速/定格 freezeSec、音高保持 atempo）+位置/大小/透明度關鍵幀線性插值；首次教學五步+合成範例項目一鍵載入（冇真人私隱）+快捷鍵表；離線 PWA（online/offline 提示、快取版本、iOS/Android/桌面加入主畫面引導、beforeinstallprompt，唔扮離線處理所有大檔）；質素檢查總表（缺片/字幕覆核/私隱/授權/平台規格/響度/安全區/品牌紅黃綠+修復跳轉）。三語 619 keys。冇廣告、MIT、只上 GitHub。
 未驗：真長片、真 AI/素材 Key、真機、Safari、4K 效能、商標、CI 結果、真安裝包（PyInstaller 未真跑）、綠幕真片邊緣、LUT 授權。

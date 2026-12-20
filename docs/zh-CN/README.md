@@ -1,4 +1,6 @@
-# 精剪工坊 EssenceCut Studio v2.0.0
+# 精剪工坊 EssenceCut Studio v2.1.0
+
+> v2.1.0：静音与赘词剪走建议（逐项接受，不自动删）、场景侦测（桌面 FFmpeg）、讲者分离引导（不自动下载模型）、功能搜索/最近使用、三语帮助中心、错误复原诊断（剔隐私）、ASS/TTML/SBV 字幕格式、翻译记忆、安全隐私自查。没广告、MIT、只上 GitHub。
 打开 index.html 即可用（首次需网络，之后离线）。导入长片→没 Idea 救援站→AI 找精华→
 多轨字幕→自定时长段数→输出 WebM；桌面版 `python3 desktop/essencecut.py` 出 MP4/MKV。
 文件只在本机处理；AI Key 自带、本地/免费优先。无广告版、免费、任何人都可用：不卖广告、无广告位、无付费墙。
