@@ -7,7 +7,7 @@ first visible subtitle track (or mux all tracks as soft subtitles), optional
 loudness normalisation. Missing FFmpeg is reported honestly with install hints.
 Original code; no third-party code copied.
 """
-import argparse, array, json, math, os, shutil, subprocess, sys, tempfile
+import argparse, array, hashlib, json, math, os, re, shutil, subprocess, sys, tempfile, time
 
 FORMATS = {"9:16": (9, 16), "16:9": (16, 9), "1:1": (1, 1), "4:5": (4, 5), "4:3": (4, 3), "21:9": (21, 9)}
 QUALITY = {"480p": 480, "720p": 720, "1080p": 1080, "1440p": 1440, "4K": 2160}  # short side
@@ -109,39 +109,241 @@ ASR_GUIDE = ("未找到本地語音辨識工具（唔會假裝內置模型）。
              "裝好再行 --transcribe；或喺 WebApp 用瀏覽器語音辨識/貼逐字稿。"
              "雲端轉錄只作自帶 Key 可選，費用自付。")
 
-def transcribe_local(path, lang="yue", model="small"):
-    """Local Whisper-family transcription -> SRT text. Raises with guide if absent."""
+def transcribe_local(path, lang="yue", model="small", chunk_sec=600, state_path=None):
+    """Local Whisper-family transcription -> SRT text (chunked, resumable)."""
+    cues = transcribe_cues(path, lang=lang, model=model, chunk_sec=chunk_sec,
+                           state_path=state_path)
+    return cues_to_srt(cues)
+
+# ===== v1.6: media probe / Whisper pipeline / parity helpers =====
+_PROBE_CACHE = {}
+def probe_media(path):
+    """ffprobe streams: has_video/has_audio/dims/codec/rotation/duration. Cached."""
+    if path in _PROBE_CACHE:
+        return _PROBE_CACHE[path]
+    info = {"path": path, "has_video": False, "has_audio": False, "width": 0, "height": 0,
+            "codec": "", "rotation": 0, "duration": None}
+    if shutil.which("ffprobe") and os.path.isfile(path):
+        try:
+            r = subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-show_format",
+                                "-of", "json", path], capture_output=True, text=True, timeout=30)
+            data = json.loads(r.stdout or "{}")
+            for st in data.get("streams", []):
+                if st.get("codec_type") == "video" and not info["has_video"]:
+                    info["has_video"] = True
+                    info["width"] = st.get("width") or 0
+                    info["height"] = st.get("height") or 0
+                    info["codec"] = st.get("codec_name") or ""
+                    for sd in st.get("side_data_list", []) or []:
+                        if sd.get("rotation") is not None:
+                            info["rotation"] = int(sd["rotation"])
+                    if not info["rotation"]:
+                        info["rotation"] = int((st.get("tags") or {}).get("rotate") or 0)
+                if st.get("codec_type") == "audio":
+                    info["has_audio"] = True
+            dur = (data.get("format") or {}).get("duration")
+            info["duration"] = float(dur) if dur else None
+        except Exception:
+            pass
+    _PROBE_CACHE[path] = info
+    return info
+
+def rotation_dims(w, h, rotation):
+    r = int(rotation or 0) % 360
+    return (h, w, r) if r in (90, 270) else (w, h, r)
+
+WHISPER_MODELS = {"tiny": "~75MB 最快", "base": "~145MB", "small": "~465MB 廣東話建議",
+                  "medium": "~1.5GB 較準", "large-v3": "~3GB 最準"}
+def asr_backends():
+    out = []
     try:
-        from faster_whisper import WhisperModel  # type: ignore
-        m = WhisperModel(model, device="auto")
-        segments, _info = m.transcribe(path, language=None if lang == "auto" else lang, vad_filter=True)
-        cues = [{"start": s.start, "end": s.end, "text": s.text.strip()} for s in segments if s.text.strip()]
-        return cues_to_srt(cues)
-    except ImportError:
+        import faster_whisper  # noqa
+        out.append("faster-whisper")
+    except Exception:
         pass
-    exe = shutil.which("whisper-cli") or shutil.which("whisper.cpp") or shutil.which("main")
-    if exe and os.environ.get("WHISPER_CPP_MODEL"):
-        with tempfile.TemporaryDirectory() as td:
-            subprocess.run([exe, "-m", os.environ["WHISPER_CPP_MODEL"], "-f", path,
-                            "-l", lang, "-osrt", "-of", os.path.join(td, "out")], check=True)
-            with open(os.path.join(td, "out.srt"), encoding="utf-8") as fh:
-                return fh.read()
+    if shutil.which("whisper-cli") or shutil.which("whisper.cpp"):
+        out.append("whisper.cpp")
     if shutil.which("whisper"):
-        with tempfile.TemporaryDirectory() as td:
-            subprocess.run(["whisper", path, "--model", model, "--language",
-                            "Chinese" if lang in ("yue", "zh") else lang,
-                            "--output_format", "srt", "--output_dir", td], check=True)
-            srt = [f for f in os.listdir(td) if f.endswith(".srt")][0]
-            with open(os.path.join(td, srt), encoding="utf-8") as fh:
-                return fh.read()
-    raise RuntimeError(ASR_GUIDE)
+        out.append("openai-whisper")
+    return out
+
+def merge_cues(cues, overlap_sec=2.0):
+    """Sort, offset already applied; drop near-duplicate overlap cues."""
+    out = []
+    for c in sorted(cues or [], key=lambda x: (x["start"], x["end"])):
+        if not str(c.get("text", "")).strip():
+            continue
+        dup = False
+        for o in out[-4:]:
+            if abs(o["start"] - c["start"]) < overlap_sec and o["text"].strip() == c["text"].strip():
+                dup = True; break
+        if not dup:
+            out.append(dict(c))
+    return out
+
+def chunk_ranges(duration, chunk_sec=600, overlap_sec=5):
+    if not duration or duration <= chunk_sec:
+        return [(0.0, float(duration or 0))]
+    overlap_sec = min(overlap_sec, chunk_sec / 2)
+    ranges, start = [], 0.0
+    while start < duration:
+        end = min(duration, start + chunk_sec)
+        ranges.append((round(start, 2), round(end, 2)))
+        if end >= duration:
+            break
+        start = end - overlap_sec
+    return ranges
+
+def transcribe_cues(path, lang="yue", model="small", chunk_sec=600, state_path=None,
+                    backend_fn=None, progress=None, cancel_check=None):
+    """Chunked local transcription with checkpoint/resume.
+    backend_fn(chunk_path, offset, lang, model) -> cues (mockable in tests).
+    Real backend: faster-whisper (word timestamps + confidence when available),
+    whisper.cpp JSON, openai-whisper JSON. Never downloads a model silently:
+    the chosen model name is passed through; faster-whisper may fetch it on
+    first explicit use, which the CLI guide states up front."""
+    duration = probe_duration(path) or 0
+    ranges = chunk_ranges(duration, chunk_sec)
+    state = {"path": os.path.abspath(path), "model": model, "lang": lang, "done": {}, "cues": []}
+    if state_path and os.path.isfile(state_path):
+        try:
+            old = json.load(open(state_path, encoding="utf-8"))
+            if old.get("path") == state["path"] and old.get("model") == model:
+                state = old
+        except Exception:
+            pass
+    def save_state():
+        if state_path:
+            tmp = state_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(state, fh, ensure_ascii=False)
+            os.replace(tmp, state_path)
+    for idx, (a, b) in enumerate(ranges):
+        key = f"{a}-{b}"
+        if key in state["done"]:
+            continue
+        if cancel_check and cancel_check():
+            save_state()
+            raise RuntimeError(f"轉錄已取消，進度已保存（{len(state['done'])}/{len(ranges)} 段），再行同一指令可續跑。")
+        if progress:
+            progress(idx, len(ranges), a, b)
+        if backend_fn is not None:
+            cues = backend_fn(path, a, lang, model)
+        else:
+            cues = _transcribe_chunk_real(path, a, b, lang, model)
+        state["cues"].extend(cues)
+        state["done"][key] = True
+        save_state()
+    cues = merge_cues(state["cues"])
+    return cues
+
+def _transcribe_chunk_real(path, start, end, lang, model):
+    chunk_path = path
+    tmp = None
+    if end and (start > 0 or (probe_duration(path) or 0) > end + 1):
+        if not shutil.which("ffmpeg"):
+            raise RuntimeError("分段轉錄需要 FFmpeg。")
+        tmp = tempfile.mkdtemp()
+        chunk_path = os.path.join(tmp, "chunk.wav")
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", str(start), "-to", str(end),
+                        "-i", path, "-ac", "1", "-ar", "16000", chunk_path],
+                       check=True, capture_output=True)
+    try:
+        try:
+            from faster_whisper import WhisperModel  # type: ignore
+            m = WhisperModel(model, device="auto")
+            prompt = "以下係廣東話講道/教學內容，請用繁體中文。" if lang == "yue" else None
+            segments, _info = m.transcribe(
+                chunk_path, language=None if lang == "auto" else lang, vad_filter=True,
+                word_timestamps=True, initial_prompt=prompt)
+            cues = []
+            for seg in segments:
+                if not seg.text.strip():
+                    continue
+                cue = {"start": round(start + seg.start, 2), "end": round(start + seg.end, 2),
+                       "text": seg.text.strip()}
+                words = getattr(seg, "words", None)
+                if words:
+                    cue["words"] = [{"start": round(start + w.start, 2),
+                                     "end": round(start + w.end, 2), "text": w.word,
+                                     "confidence": round(float(w.probability), 3)}
+                                    for w in words]
+                if getattr(seg, "avg_logprob", None) is not None:
+                    cue["confidence"] = round(math.exp(max(-5.0, seg.avg_logprob)), 3)
+                cues.append(cue)
+            return cues
+        except ImportError:
+            pass
+        exe = shutil.which("whisper-cli") or shutil.which("whisper.cpp")
+        if exe and os.environ.get("WHISPER_CPP_MODEL"):
+            with tempfile.TemporaryDirectory() as td:
+                subprocess.run([exe, "-m", os.environ["WHISPER_CPP_MODEL"], "-f", chunk_path,
+                                "-l", lang, "-oj", "-of", os.path.join(td, "out")],
+                               check=True, capture_output=True)
+                data = json.load(open(os.path.join(td, "out.json"), encoding="utf-8"))
+                return [{"start": round(start + x["offsets"]["from"] / 1000, 2),
+                         "end": round(start + x["offsets"]["to"] / 1000, 2),
+                         "text": x["text"].strip()}
+                        for x in data.get("transcription", []) if x["text"].strip()]
+        if shutil.which("whisper"):
+            with tempfile.TemporaryDirectory() as td:
+                subprocess.run(["whisper", chunk_path, "--model", model, "--language",
+                                "Chinese" if lang in ("yue", "zh") else lang,
+                                "--output_format", "json", "--output_dir", td,
+                                "--word_timestamps", "True"],
+                               check=True, capture_output=True)
+                jf = [f for f in os.listdir(td) if f.endswith(".json")][0]
+                data = json.load(open(os.path.join(td, jf), encoding="utf-8"))
+                return [{"start": round(start + x["start"], 2), "end": round(start + x["end"], 2),
+                         "text": x["text"].strip()} for x in data.get("segments", []) if x["text"].strip()]
+        raise RuntimeError(ASR_GUIDE)
+    finally:
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+def transcode_command(src, out_path, proxy=False, max_long=854):
+    """HEVC/MOV/MKV/AVI -> browser-friendly MP4 (autorotate on by default),
+    or low-res proxy. Original kept."""
+    vf = (f"scale='if(gt(iw,ih),{max_long},-2)':'if(gt(iw,ih),-2,{max_long})'"
+          if proxy else "scale='trunc(iw/2)*2':'trunc(ih/2)*2'")
+    return ["ffmpeg", "-y", "-i", src, "-vf", vf, "-c:v", "libx264",
+            "-preset", "veryfast" if proxy else "medium", "-crf", "28" if proxy else "20",
+            "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k" if proxy else "160k",
+            "-movflags", "+faststart", out_path]
+
+def _drawtext_escape(text):
+    return (str(text or "").replace("\\", "\\\\").replace(":", "\\:")
+            .replace("'", "\\'").replace("%", "\\%").replace("\n", " "))
+
+def render_parity_warnings(project):
+    warnings = []
+    if (project.get("transition") or "") in ("slide", "zoom"):
+        warnings.append("slide/zoom 轉場桌面以 fade 近似")
+    return warnings
+
+def missing_media(project, media_dir):
+    missing = []
+    for clip in project.get("clips") or []:
+        if clip.get("kind") == "card":
+            continue
+        if not find_media(clip, media_dir):
+            missing.append(clip.get("source") or clip.get("name") or clip.get("mediaId") or "?")
+    music = project.get("music") or {}
+    if music.get("name") and not find_media({"name": music["name"]}, media_dir):
+        missing.append(music["name"] + "（音樂）")
+    return missing
 
 
-def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False, workdir=None, denoise=False, dereverb=False):
+def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False, workdir=None, denoise=False, dereverb=False, strict_missing=False):
     """Return (argv, subtitle_files) — pure assembly, unit-testable without FFmpeg."""
     clips = project.get("clips") or []
     if not clips:
         raise ValueError("project has no clips / 項目無片段")
+    if strict_missing:
+        miss = [m for m in missing_media(project, media_dir) if not m.endswith("（音樂）")]
+        if miss:
+            raise ValueError("缺媒體未重新連接，唔靜靜輸出色卡：" + "、".join(miss) +
+                             "。請將原片放入 --media-dir，或加 --allow-missing-media 明示接受色卡。")
     w, h = dims(project.get("format", "9:16"), project.get("quality", "1080p"))
     fps = max(12, min(60, int(project.get("fps") or 30)))
     fit = project.get("fit", "cover")
@@ -151,11 +353,20 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
         dur = max(0.1, (clip.get("out", 0) - clip.get("in", 0)) / (clip.get("speed") or 1))
         src = find_media(clip, media_dir) if clip.get("kind") != "card" else None
         if src:
-            inputs += ["-i", src]
+            info = probe_media(src)
+            is_image = clip.get("kind") == "image" or src.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
+            inputs += (["-loop", "1", "-t", str(dur), "-i", src] if is_image else ["-i", src])
             speed = clip.get("speed") or 1
-            trim = (f"[{input_index}:v]trim=start={clip.get('in',0)}:end={clip.get('out',0)},"
-                    f"setpts=(PTS-STARTPTS)/{speed},fps={fps}")
-            if fit == "blur":
+            clip_fit = clip.get("fit") or fit
+            if info["has_video"] or is_image:
+                trim = (f"[{input_index}:v]trim=start={0 if is_image else clip.get('in',0)}:end={dur if is_image else clip.get('out',0)},"
+                        f"setpts=(PTS-STARTPTS)/{speed},fps={fps}")
+            else:  # pure audio clip -> colour card visual
+                trim = None
+                filters.append(f"color=c=0x0b5d4e:s={w}x{h}:r={fps}:d={dur},setsar=1[v{i}]")
+            if trim is None:
+                pass
+            elif clip_fit == "blur":
                 filters.append(trim + f",split[a{i}][b{i}];[a{i}]scale={w}:{h}:force_original_aspect_ratio=increase,"
                                f"crop={w}:{h},gblur=sigma=40,eq=brightness=-0.15[bg{i}];"
                                f"[b{i}]scale={w}:{h}:force_original_aspect_ratio=decrease[fg{i}];"
@@ -163,16 +374,40 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
             else:
                 filters.append(trim + "," + focus_crop_filter(clip, w, h) + f"[v{i}]")
             vol = 0 if clip.get("muted") else (clip.get("volume") if clip.get("volume") is not None else 1)
-            atempo = speed
-            chain = []
-            while atempo > 2.0:
-                chain.append("atempo=2.0"); atempo /= 2.0
-            while atempo < 0.5:
-                chain.append("atempo=0.5"); atempo /= 0.5
-            chain.append(f"atempo={atempo}")
-            filters.append(f"[{input_index}:a]atrim=start={clip.get('in',0)}:end={clip.get('out',0)},"
-                           f"asetpts=PTS-STARTPTS,{','.join(chain)},volume={vol},"
-                           f"aresample=48000[a{i}]")
+            fade_in = float(clip.get("fadeIn") or 0)
+            fade_out = float(clip.get("fadeOut") or 0)
+            trans = clip.get("transition") or project.get("transition") or "none"
+            if trans in ("fade", "slide", "zoom") and i > 0:
+                fade_in = max(fade_in, 0.3)
+            # visual fade (transition approximation, warned in parity report)
+            if fade_in > 0 or fade_out > 0:
+                vf = []
+                if fade_in > 0:
+                    vf.append(f"fade=t=in:st=0:d={fade_in}")
+                if fade_out > 0:
+                    vf.append(f"fade=t=out:st={max(0, dur - fade_out)}:d={fade_out}")
+                filters.append(f"[v{i}]{','.join(vf)}[vf{i}]")
+                vlabels_fix = f"[vf{i}]"
+            else:
+                vlabels_fix = f"[v{i}]"
+            if info["has_audio"] and not is_image:
+                atempo = speed
+                chain = []
+                while atempo > 2.0:
+                    chain.append("atempo=2.0"); atempo /= 2.0
+                while atempo < 0.5:
+                    chain.append("atempo=0.5"); atempo /= 0.5
+                chain.append(f"atempo={atempo}")
+                af = ""
+                if fade_in > 0:
+                    af += f",afade=t=in:st=0:d={fade_in}"
+                if fade_out > 0:
+                    af += f",afade=t=out:st={max(0, dur - fade_out)}:d={fade_out}"
+                filters.append(f"[{input_index}:a]atrim=start={clip.get('in',0)}:end={clip.get('out',0)},"
+                               f"asetpts=PTS-STARTPTS,{','.join(chain)},volume={vol}{af},"
+                               f"aresample=48000[a{i}]")
+            else:
+                filters.append(f"anullsrc=r=48000:cl=stereo,atrim=0:{dur},asetpts=PTS-STARTPTS[a{i}]")
             input_index += 1
         else:
             # Generated card clip (or missing media -> honest placeholder card, noted in report)
@@ -184,7 +419,14 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
             inputs += ["-f", "lavfi", "-t", str(dur), "-i", "anullsrc=r=48000:cl=stereo"]
             filters.append(f"[{input_index}:a]aresample=48000[a{i}]")
             input_index += 1
-        vlabels.append(f"[v{i}]"); alabels.append(f"[a{i}]")
+            vlabels_fix = f"[v{i}]"
+            card_text = clip.get("text") or clip.get("title") or ""
+            if card_text:
+                filters.append(f"[v{i}]drawtext=text='{_drawtext_escape(card_text)}':"
+                               f"fontcolor=white:fontsize={max(28, w // 14)}:x=(w-text_w)/2:y=(h-text_h)/2:"
+                               f"box=1:boxcolor=black@0.45:boxborderw=18[vf{i}]")
+                vlabels_fix = f"[vf{i}]"
+        vlabels.append(vlabels_fix); alabels.append(f"[a{i}]")
     n = len(clips)
     concat_in = "".join(v + a for v, a in zip(vlabels, alabels))
     filters.append(f"{concat_in}concat=n={n}:v=1:a=1[vcat][acat]")
@@ -195,27 +437,40 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
     # subtitles
     tracks = [t for t in (project.get("subTracks") or []) if t.get("visible", True) and t.get("cues")]
     sub_files = []
-    vfinal = "[vcat]"
+    vchain = [eq]
+    total_dur = sum(max(0.1, (c.get("out", 0) - c.get("in", 0)) / (c.get("speed") or 1)) for c in clips)
     if tracks and not soft_subs and workdir:
         ess = project.get("essence") or {}
         kw = parse_keywords(ess.get("must", "")) + parse_keywords(ess.get("priority", ""))
-        if kw and project.get("highlightKw", True):
-            srt_path = os.path.join(workdir, "burn.ass")
-            with open(srt_path, "w", encoding="utf-8") as fh:
-                fh.write(cues_to_ass_highlight(tracks[0]["cues"], kw, w, h))
-        else:
-            srt_path = os.path.join(workdir, "burn.srt")
-            with open(srt_path, "w", encoding="utf-8") as fh:
-                fh.write(cues_to_srt(tracks[0]["cues"]))
-        sub_files.append(srt_path)
-        esc = srt_path.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
-        style = tracks[0].get("style") or {}
-        size = int(style.get("size", 44))
-        filters.append(f"[vcat]{eq},subtitles='{esc}':force_style='FontSize={max(14,size//2)},"
-                       f"PrimaryColour=&HFFFFFF,OutlineColour=&H000000,BorderStyle=1,Outline=2,Alignment=2,MarginV=40'[vout]")
-        vfinal = "[vout]"
-    else:
-        filters.append(f"[vcat]{eq}[vout]"); vfinal = "[vout]"
+        ass_path = os.path.join(workdir, "burn.ass")
+        with open(ass_path, "w", encoding="utf-8") as fh:
+            fh.write(cues_to_ass_multi(tracks, kw if project.get("highlightKw", True) else [], w, h))
+        sub_files.append(ass_path)
+        esc = ass_path.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+        vchain.append(f"subtitles='{esc}'")
+    # per-clip title overlays + title/end cards + watermark (parity with preview)
+    acc = 0.0
+    for clip in clips:
+        d = max(0.1, (clip.get("out", 0) - clip.get("in", 0)) / (clip.get("speed") or 1))
+        if clip.get("title"):
+            vchain.append(f"drawtext=text='{_drawtext_escape(clip['title'])}':fontcolor=white:"
+                          f"fontsize={max(24, w // 18)}:x=(w-text_w)/2:y=h*0.08:"
+                          f"box=1:boxcolor=black@0.45:boxborderw=12:"
+                          f"enable='between(t,{acc:.2f},{acc + d:.2f})'")
+        acc += d
+    if project.get("titleCard"):
+        vchain.append(f"drawtext=text='{_drawtext_escape(project['titleCard'])}':fontcolor=white:"
+                      f"fontsize={max(32, w // 12)}:x=(w-text_w)/2:y=(h-text_h)/2:"
+                      f"box=1:boxcolor=black@0.45:boxborderw=20:enable='lt(t,2.2)'")
+    if project.get("endCard") and total_dur > 2.2:
+        vchain.append(f"drawtext=text='{_drawtext_escape(project['endCard'])}':fontcolor=white:"
+                      f"fontsize={max(32, w // 12)}:x=(w-text_w)/2:y=(h-text_h)/2:"
+                      f"box=1:boxcolor=black@0.45:boxborderw=20:enable='gt(t,{total_dur - 2.2:.2f})'")
+    if project.get("watermark"):
+        vchain.append(f"drawtext=text='{_drawtext_escape(project['watermark'])}':fontcolor=white@0.75:"
+                      f"fontsize={max(20, w // 30)}:x=w-text_w-w*0.04:y=h*0.03")
+    filters.append(f"[vcat]{','.join(vchain)}[vout]")
+    vfinal = "[vout]"
     afinal = "[acat]"
     repair = (project.get("audioRepair") or {})
     if denoise or repair.get("denoise"):
@@ -227,7 +482,8 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
     music = project.get("music") or {}
     music_src = find_media({"name": music.get("name")}, media_dir) if music.get("name") else None
     if music_src:
-        inputs += ["-stream_loop", "-1", "-i", music_src]
+        trim_start = float(music.get("trimStart") or 0)
+        inputs += (["-ss", str(trim_start)] if trim_start else []) + ["-stream_loop", "-1", "-i", music_src]
         mvol = music.get("volume", 0.35)
         if music.get("duck", True):
             filters.append(f"[{input_index}:a]aresample=48000,volume={mvol}[mus]")
@@ -569,9 +825,14 @@ _EMOTION = ["重要", "關鍵", "記住", "原來", "終於", "秘訣", "方法"
 
 def score_text(text, must, priority, avoid):
     low = (text or "").lower()
-    must_hits = [k for k in must if k.lower() in low]
-    pri_hits = [k for k in priority if k.lower() in low]
-    avoid_hits = [k for k in avoid if k.lower() in low]
+    def _hit(k):
+        variants = {k, k.replace("關鍵", "关键"), k.replace("关键", "關鍵"),
+                    k.replace("聖經", "圣经"), k.replace("圣经", "聖經"),
+                    k.replace("重點", "重点"), k.replace("重点", "重點")}
+        return any(v.lower() in low for v in variants)
+    must_hits = [k for k in must if _hit(k)]
+    pri_hits = [k for k in priority if _hit(k)]
+    avoid_hits = [k for k in avoid if _hit(k)]
     emotion = sum(1 for w in _EMOTION if w in (text or ""))
     parts = {"must": len(must_hits) * 100, "priority": len(pri_hits) * 35,
              "emotion": min(24, emotion * 6),
@@ -686,6 +947,18 @@ def pick_essence(sources, total_sec=60, seg_count=5, min_seg=3, max_seg=60,
                 s["end"] = round(s["end"] - cut, 2)
                 diff += cut
             s["dur"] = round(s["end"] - s["start"], 2)
+    # v1.6 sentence-boundary snap
+    src_cues = {s["id"]: sorted(s.get("cues") or [], key=lambda c: c["start"]) for s in sources}
+    for seg in segs:
+        bounds = [c["end"] for c in src_cues.get(seg["sourceId"], [])
+                  if seg["start"] + min_seg <= c["end"] <= seg["start"] + max_seg]
+        if bounds:
+            nearest = min(bounds, key=lambda e: abs(e - seg["end"]))
+            clash = any(x is not seg and x["sourceId"] == seg["sourceId"]
+                        and seg["start"] < x["end"] and x["start"] < nearest for x in segs)
+            if not clash and abs(nearest - seg["end"]) <= 3:
+                seg["end"] = round(nearest, 2)
+                seg["dur"] = round(seg["end"] - seg["start"], 2)
     found = sorted({k for s in segs for k in s["mustHits"]})
     missing = [k for k in must_k if k not in found]
     backups = [c for c in pool if c not in chosen and not any(overlaps(s, c) for s in segs)][:12]
@@ -713,7 +986,7 @@ def cues_to_ass_highlight(cues, keywords, w=1080, h=1920):
     head = ("[Script Info]\nTitle: EssenceCut\nScriptType: v4.00+\n"
             f"PlayResX: {w}\nPlayResY: {h}\n\n[V4+ Styles]\n"
             "Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, Alignment, MarginV, Outline, Shadow\n"
-            "Style: Default,Noto Sans TC,42,&H00FFFFFF,&H00000000,&H80000000,1,2,60,2,1\n\n[Events]\n"
+            f"Style: Default,Noto Sans TC,{max(28, min(w, h) // 24)},&H00FFFFFF,&H00000000,&H80000000,1,2,60,2,1\n\n[Events]\n"
             "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     lines = []
     for c in cues:
@@ -723,6 +996,32 @@ def cues_to_ass_highlight(cues, keywords, w=1080, h=1920):
         lines.append(f"Dialogue: 0,{at(c['start'])},{at(c['end'])},Default,,0,0,0,,{text}")
     return head + "\n".join(lines) + "\n"
 
+def cues_to_ass_multi(tracks, keywords, w=1080, h=1920):
+    """Merge visible tracks into one ASS; positions split top/middle/bottom."""
+    kws = sorted(parse_keywords(keywords), key=len, reverse=True)
+    def at(sec):
+        sec = max(0.0, float(sec))
+        return f"{int(sec//3600)}:{int(sec%3600//60):02d}:{int(sec%60):02d}.{int(round((sec-int(sec))*100)):02d}"
+    fs = max(28, min(w, h) // 24)
+    head = ("[Script Info]\nTitle: EssenceCut\nScriptType: v4.00+\n"
+            f"PlayResX: {w}\nPlayResY: {h}\n\n[V4+ Styles]\n"
+            "Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, Alignment, MarginV, Outline, Shadow\n")
+    aligns = {"bottom": 2, "middle": 5, "top": 8}
+    for j, tr in enumerate(tracks):
+        st = tr.get("style") or {}
+        pos = st.get("position") or ("bottom" if j == 0 else "top" if j == 1 else "middle")
+        head += (f"Style: T{j},Noto Sans TC,{fs},&H00FFFFFF,&H00000000,&H80000000,1,"
+                 f"{aligns.get(pos, 2)},{max(40, h // 16)},2,1\n")
+    head += ("\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+    lines = []
+    for j, tr in enumerate(tracks):
+        for c in tr.get("cues") or []:
+            text = str(c["text"]).replace("\n", "\\N")
+            for k in kws:
+                text = text.replace(k, "{\\c&H00E6FF&\\b1}" + k + "{\\c&H00FFFFFF&}")
+            lines.append(f"Dialogue: {j},{at(c['start'])},{at(c['end'])},T{j},,0,0,0,,{text}")
+    return head + "\n".join(lines) + "\n"
+
 def estimate_mbps(ratio, quality, fps=30, tier="standard"):
     w, h = dims(ratio, quality)
     bpp = {"high": 0.14, "small": 0.05}.get(tier, 0.09)
@@ -730,7 +1029,9 @@ def estimate_mbps(ratio, quality, fps=30, tier="standard"):
 
 def essence_project(video_paths, total_sec=60, seg_count=5, min_seg=3, max_seg=60,
                     must="", priority="", avoid="", ratio="9:16", quality="1080p",
-                    fps=30, tier="standard", title="EssenceCut 精華"):
+                    fps=30, tier="standard", title="EssenceCut 精華",
+                    transcribe=False, asr_lang="yue", asr_model="small", asr_chunk_sec=600,
+                    transcribe_fn=None):
     """Probe videos (+ sidecar .srt with same basename), pick highlights,
     return (project_dict, report). Rendering is build_command's job."""
     sources = []
@@ -740,6 +1041,17 @@ def essence_project(video_paths, total_sec=60, seg_count=5, min_seg=3, max_seg=6
         sidecar = os.path.splitext(path)[0] + ".srt"
         if os.path.isfile(sidecar):
             cues = parse_srt(open(sidecar, encoding="utf-8", errors="ignore").read())
+        elif transcribe:
+            cache = os.path.splitext(path)[0] + ".essencecut.srt"
+            if os.path.isfile(cache):
+                cues = parse_srt(open(cache, encoding="utf-8", errors="ignore").read())
+            else:
+                state = os.path.splitext(path)[0] + ".essencecut-asr.json"
+                cues = transcribe_cues(path, lang=asr_lang, model=asr_model,
+                                       chunk_sec=asr_chunk_sec, state_path=state,
+                                       backend_fn=transcribe_fn)
+                with open(cache, "w", encoding="utf-8") as fh:
+                    fh.write(cues_to_srt(cues))
         sources.append({"id": f"src{i}", "name": os.path.basename(path),
                         "path": path, "dur": dur, "cues": cues})
     report = pick_essence(sources, total_sec, seg_count, min_seg, max_seg, must, priority, avoid)
@@ -752,7 +1064,7 @@ def essence_project(video_paths, total_sec=60, seg_count=5, min_seg=3, max_seg=6
               "title": "、".join(seg["mustHits"]), "text": seg["text"]}
              for i, seg in enumerate(report["segments"])]
     cues = retime_cues(report["segments"])
-    project = {"version": "1.5.0", "title": title, "format": ratio, "quality": quality,
+    project = {"version": "1.6.0", "title": title, "format": ratio, "quality": quality,
                "fps": fps, "tier": tier, "fit": "cover", "clips": clips,
                "subTracks": ([{"id": "track0", "lang": "zh-Hant", "visible": True,
                                "style": {"size": 44, "color": "#ffffff", "position": "bottom"},
@@ -769,7 +1081,12 @@ def main(argv=None):
     ap.add_argument("--project", help="project JSON exported from WebApp")
     ap.add_argument("--media-dir", default=".", help="folder containing source media files")
     ap.add_argument("--out", help="output .mp4/.mkv/.webm (or .srt/.json for --transcribe/--beats)")
-    ap.add_argument("--transcribe", metavar="AUDIO", help="local Whisper transcription to SRT (on-device)")
+    ap.add_argument("--transcribe", nargs="?", const="__essence__", metavar="AUDIO",
+                    help="local Whisper transcription to SRT; with --essence (no value) auto-transcribe videos without sidecar SRT")
+    ap.add_argument("--asr-chunk-sec", type=int, default=600, help="transcription chunk seconds (resume checkpoint)")
+    ap.add_argument("--allow-missing-media", action="store_true", help="render colour cards for missing media (explicit opt-in)")
+    ap.add_argument("--transcode", metavar="VIDEO", help="convert HEVC/MOV/MKV/AVI to browser-friendly MP4 at --out")
+    ap.add_argument("--asr-backends", action="store_true", help="list detected local ASR backends + model sizes")
     ap.add_argument("--asr-lang", default="yue", help="ASR language, default yue (Cantonese)")
     ap.add_argument("--asr-model", default="small", help="Whisper model size")
     ap.add_argument("--beats", metavar="AUDIO", help="detect music beats to JSON (BPM is an estimate)")
@@ -855,9 +1172,20 @@ def main(argv=None):
         return watch_folder(args.watch, once=args.once, interval=args.watch_interval,
                             out_dir=args.watch_out, target_sec=args.watch_target,
                             segments=args.watch_segments)
-    if args.transcribe:
+    if args.asr_backends:
+        print(json.dumps({"backends": asr_backends(), "models": WHISPER_MODELS,
+                          "note": "模型唔會靜靜下載；首次明確使用所選模型時 backend 可能下載"}, ensure_ascii=False))
+        return 0
+    if args.transcode:
+        if not args.out: ap.error("--transcode needs --out")
+        cmd = transcode_command(args.transcode, args.out)
+        print(" ".join(cmd))
+        return 0 if args.dry_run else subprocess.run(cmd).returncode
+    if args.transcribe and not args.essence:
         try:
-            srt = transcribe_local(args.transcribe, lang=args.asr_lang, model=args.asr_model)
+            srt = transcribe_local(args.transcribe, lang=args.asr_lang, model=args.asr_model,
+                                   chunk_sec=args.asr_chunk_sec,
+                                   state_path=os.path.splitext(args.transcribe)[0] + ".essencecut-asr.json")
         except RuntimeError as e:
             print(str(e), file=sys.stderr); return 2
         if args.out:
@@ -916,7 +1244,9 @@ def main(argv=None):
             args.essence, total_sec=args.total_sec, seg_count=args.segments,
             min_seg=args.min_seg, max_seg=args.max_seg, must=args.must,
             priority=args.priority, avoid=args.avoid, ratio=args.format,
-            quality=args.quality, fps=args.fps, tier=args.tier)
+            quality=args.quality, fps=args.fps, tier=args.tier,
+            transcribe=bool(args.transcribe), asr_lang=args.asr_lang,
+            asr_model=args.asr_model, asr_chunk_sec=args.asr_chunk_sec)
         print(json.dumps({"actualSec": report["actualSec"], "targetSec": report["targetSec"],
                           "segments": [{k: seg[k] for k in ("sourceName", "start", "end", "score", "mustHits")}
                                        for seg in report["segments"]],

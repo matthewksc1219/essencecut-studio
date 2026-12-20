@@ -60,3 +60,7 @@ AI 精華+多軌字幕+冇 Idea 救援+本機私隱一站式；專業調色/多�
 推論（易用/定位）：Opus Clip/Vizard 上載即出片最省步但免費版受限；CapCut 範本最成熟但計劃分層複雜；Descript 對唔識 timeline 嘅人友善但計量複雜；Submagic 字幕最快但 credits/片長上限緊；Concat 本機完整又免費但 beta+安裝警告+模型下載令新手卻步。六者官方頁都查唔到一般/進階雙模式或正式無障礙聲明（查唔到唔等於冇）。我哋定位係缺口組合：**長片自動精華＋字幕自動化，配本機私隱、BYOK 唔綁 credits、雙模式、繁簡英三語、無障礙、冇廣告免費開源、廣東話認真做**。誠實缺口：自動精華準確度、字幕範本豐富度、批量速度短期難追雲端模型；Concat 多軌深度亦非我哋強項。唔聲稱全面超越。
 
 來源（查閱 2026-12-20）：Concat https://concatapp.com/ 、https://github.com/jub0t/Concat ；CapCut https://www.capcut.com/pricing ；Descript https://www.descript.com/captions ；Opus Clip https://www.opus.pro/pricing ；Vizard https://vizard.ai/pricing ；Submagic https://www.submagic.co/pricing 。部分定價頁以 JavaScript 顯示數字，文字抓取讀唔到嘅 credits/月繳價來自第三方讀官方頁記錄，已喺表內註明；官方頁互相矛盾處（CapCut 免費 AI、Vizard 水印、Submagic 試用）唔寫死，以官網即時顯示為準。
+
+
+## v1.6.0 審核跟進（2026-12-20）
+審核確認嘅基本缺口（relink、真逐字稿、逐來源字幕、失敗隔離、輸出可靠性、預覽/桌面一致性、精華質素、Timeline 基本、字幕 finishing、多 AI 誠實化）已喺 v1.6.0 逐項實作，見 CHANGELOG。仍落後競品：原生幀準確剪接/代理（Concat）、整合 ASR+自動重構圖成熟度（CapCut）、逐字稿優先編輯（Descript）、雲端批量出片/發布（Opus Clip/Vizard/Submagic）。定位不變：免費冇廣告 MIT、本機私隱、必有字保證、可解釋評分、廣東話、教會/SEN/長者模式。唔抄 Concat AGPL 或競品模板。

@@ -1,4 +1,4 @@
-# EssenceCut Studio v1.5.0
+# EssenceCut Studio v1.6.0
 Open index.html (first open needs network, then offline PWA). Import a long video →
 No-Idea Rescue Station → AI highlights → multi-track subtitles → custom duration/segments →
 export WebM; desktop CLI renders MP4/MKV. Files stay on-device; bring-your-own AI keys,

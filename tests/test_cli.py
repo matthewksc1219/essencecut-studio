@@ -380,3 +380,80 @@ class TestV15Essence(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestV16(unittest.TestCase):
+    def test_whisper_mock_chunk_merge_resume(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, "a.wav")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                            "-i", "sine=frequency=330:duration=12", src], check=True)
+            state = os.path.join(td, "state.json")
+            calls = []
+            def backend(path, offset, lang, model):
+                calls.append(offset)
+                return [{"start": offset, "end": offset + 3, "text": f"段{int(offset)}金句",
+                         "confidence": 0.9}]
+            cues = ec.transcribe_cues(src, chunk_sec=5, state_path=state, backend_fn=backend)
+            self.assertGreaterEqual(len(calls), 2)
+            self.assertTrue(cues and cues[0]["confidence"] == 0.9)
+            calls.clear()
+            cues2 = ec.transcribe_cues(src, chunk_sec=5, state_path=state, backend_fn=backend)
+            self.assertEqual(calls, [])  # resume: nothing re-transcribed
+            self.assertEqual(len(cues2), len(cues))
+            merged = ec.merge_cues([{"start": 0, "end": 2, "text": "同句"},
+                                    {"start": 0.5, "end": 2.5, "text": "同句"}])
+            self.assertEqual(len(merged), 1)
+    def test_essence_transcribe_mock_cache_no_overwrite(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, "talk.mp4")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                            "-i", "testsrc=size=320x180:rate=10:duration=20",
+                            "-f", "lavfi", "-i", "sine=duration=20",
+                            "-shortest", "-c:v", "libx264", "-c:a", "aac", src], check=True)
+            def backend(path, offset, lang, model):
+                return [{"start": i * 5, "end": i * 5 + 5,
+                         "text": "呢度係金句重點內容。"} for i in range(4)]
+            proj, report = ec.essence_project([src], total_sec=10, seg_count=2,
+                min_seg=3, max_seg=10, must="金句", transcribe=True, transcribe_fn=backend)
+            self.assertEqual(proj["version"], "1.6.0")
+            self.assertTrue(os.path.isfile(os.path.join(td, "talk.essencecut.srt")))
+            self.assertEqual(report["missingMust"], [])
+    def test_missing_strict_and_transcode_and_rotation(self):
+        with tempfile.TemporaryDirectory() as td:
+            with self.assertRaises(ValueError):
+                ec.build_command(PROJECT, td, os.path.join(td, "o.mp4"),
+                                 workdir=td, strict_missing=True)
+            cmd = " ".join(ec.transcode_command("in.mkv", "out.mp4"))
+            self.assertIn("libx264", cmd)
+            self.assertEqual(ec.rotation_dims(1920, 1080, 90), (1080, 1920, 90))
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg")
+    def test_no_audio_video_render(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, "silent.mp4")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                            "-i", "testsrc=size=320x240:rate=10:duration=4",
+                            "-c:v", "libx264", src], check=True)
+            info = ec.probe_media(src)
+            self.assertTrue(info["has_video"] and not info["has_audio"])
+            proj = {"title": "無音軌", "format": "9:16", "quality": "720p",
+                    "titleCard": "標題", "watermark": "EssenceCut",
+                    "clips": [{"id": "a", "name": "silent.mp4", "source": "silent.mp4",
+                               "kind": "video", "in": 0, "out": 3, "srcDur": 4,
+                               "speed": 1, "volume": 1, "fadeIn": 0.3, "fadeOut": 0.3,
+                               "title": "片段標題"}],
+                    "subTracks": [{"lang": "zh-Hant", "visible": True,
+                                   "cues": [{"start": 0, "end": 2, "text": "金句字幕"}]},
+                                  {"lang": "en", "visible": True,
+                                   "cues": [{"start": 0, "end": 2, "text": "Quote"}]}]}
+            out = os.path.join(td, "out.mp4")
+            argv, _ = ec.build_command(proj, td, out, workdir=td, strict_missing=True)
+            r = subprocess.run(argv, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+            probe = json.loads(subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries",
+                 "stream=codec_type,width,height", "-of", "json", out],
+                capture_output=True, text=True).stdout)
+            kinds = {s["codec_type"] for s in probe["streams"]}
+            self.assertEqual(kinds, {"video", "audio"})  # silent audio track added
+            v = [s for s in probe["streams"] if s["codec_type"] == "video"][0]
+            self.assertEqual((v["width"], v["height"]), (720, 1280))

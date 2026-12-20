@@ -33,7 +33,7 @@ function cuesToVTT(cues) { return 'WEBVTT\n\n' + cues.map(c => vttTime(c.start) 
 function hexToAss(hex) { const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return '&H00FFFFFF'; const v = m[1]; return '&H00' + v.slice(4, 6) + v.slice(2, 4) + v.slice(0, 2); }
 function cuesToASS(cues, style, title) { style = style || {};
   const align = { bottom: 2, middle: 5, top: 8 }[style.position || 'bottom'] || 2;
-  const head = '[Script Info]\nTitle: ' + (title || 'EssenceCut') + '\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, Alignment, MarginV, Outline, Shadow\nStyle: Default,' + (style.font || 'Noto Sans TC') + ',' + Math.round((style.size || 42)) + ',' + hexToAss(style.color || '#ffffff') + ',' + hexToAss(style.outline || '#000000') + ',&H80000000,1,' + align + ',60,2,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n';
+  const head = '[Script Info]\nTitle: ' + (title || 'EssenceCut') + '\nScriptType: v4.00+\nPlayResX: ' + (style.playResX || 1080) + '\nPlayResY: ' + (style.playResY || 1920) + '\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, Alignment, MarginV, Outline, Shadow\nStyle: Default,' + (style.font || 'Noto Sans TC') + ',' + Math.round((style.size || 42)) + ',' + hexToAss(style.color || '#ffffff') + ',' + hexToAss(style.outline || '#000000') + ',&H80000000,1,' + align + ',60,2,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n';
   return head + cues.map(c => 'Dialogue: 0,' + assTime(c.start) + ',' + assTime(c.end) + ',Default,,0,0,0,,' + c.text.replace(/\n/g, '\\N')).join('\n') + '\n'; }
 
 /* Transcript (plain text, optional [mm:ss] markers) -> cues */
@@ -255,15 +255,7 @@ function checkReadability(cues, style) {
     warnings.push({ kind: 'contrast', msg: '白字淺底對比不足', fix: 'contrast' });
   return warnings;
 }
-function fixReadability(cues) { // split long, extend short (non-overlapping best effort)
-  let out = cues.map(c => Object.assign({}, c));
-  for (const c of [...out]) if (c.text.length > 42) out = splitCue(out, c.id, (c.start + c.end) / 2);
-  out.sort((a, b) => a.start - b.start);
-  out.forEach((c, i) => { const need = Math.max(1.2, c.text.length / 12);
-    if (c.end - c.start < need) { const limit = out[i + 1] ? out[i + 1].start : c.start + need;
-      c.end = Math.min(limit, c.start + need); if (c.end <= c.start) c.end = c.start + 0.5; } });
-  return out;
-}
+function fixReadability(cues) { return readableCues(cues || []); }
 function applyBrandKit(project, kit) { const p = Object.assign({}, project);
   if (kit.titleCard != null) p.titleCard = kit.titleCard;
   if (kit.endCard != null) p.endCard = kit.endCard;
@@ -711,17 +703,23 @@ function chunkPlan(sizeBytes, chunkMB) { const mb = (sizeBytes || 0) / 1048576;
     note: 'load-one-by-one-progress' }; }
 function classifyImport(name, mime) { const n = String(name || '').toLowerCase();
   const ext = (n.match(/\.([a-z0-9]+)$/) || [])[1] || '';
+  const mt = String(mime || '').toLowerCase();
   if (/\.(srt|vtt|ass|ssa)$/.test(n)) return { kind: 'subtitle', ext, supported: true };
-  if ((mime || '').startsWith('video/') || ['mp4','webm','mov','m4v'].includes(ext))
-    return { kind: 'video', ext, supported: ext !== 'mov' || (mime || '').includes('quicktime'),
-      note: ext === 'mov' ? 'mov-depends-on-browser-codec' : '' };
-  if ((mime || '').startsWith('audio/') || ['mp3','wav','m4a','aac','ogg'].includes(ext))
-    return { kind: 'audio', ext, supported: true };
-  if ((mime || '').startsWith('image/') || ['jpg','jpeg','png','webp','gif'].includes(ext))
-    return { kind: 'image', ext, supported: true };
-  if (['mkv','avi','wmv','flv','ts'].includes(ext))
-    return { kind: 'video', ext, supported: false, note: 'unsupported-convert-first-desktop-batchmedia' };
-  return { kind: 'unknown', ext, supported: false, note: 'unsupported-file-type' }; }
+  /* v1.6: unsupported container wins over a generic video/* MIME (MKV bug) */
+  if (['mkv','avi','wmv','flv','ts','mts','m2ts','mpg','mpeg','3gp'].includes(ext))
+    return { kind: 'video', ext, supported: false, quarantined: true,
+      note: 'unsupported-container-convert-first-desktop-proxy-transcode' };
+  if (mt.startsWith('video/') || ['mp4','webm','mov','m4v'].includes(ext)) {
+    const hevc = /hvc1|hev1|hevc|h265/.test(mt) || ext === 'mov';
+    return { kind: 'video', ext, supported: true, probeRequired: true,
+      note: hevc ? 'mov-hevc-depends-on-browser-codec-probe-required' : '' }; }
+  if (mt.startsWith('audio/') || ['mp3','wav','m4a','aac','ogg','flac'].includes(ext))
+    return { kind: 'audio', ext, supported: true, probeRequired: true };
+  if (mt.startsWith('image/') || ['jpg','jpeg','png','webp','gif','heic','heif'].includes(ext))
+    return { kind: 'image', ext, supported: !['heic','heif'].includes(ext),
+      quarantined: ['heic','heif'].includes(ext),
+      note: ['heic','heif'].includes(ext) ? 'heic-convert-first' : '' };
+  return { kind: 'unknown', ext, supported: false, quarantined: true, note: 'unsupported-file-type' }; }
 function dedupeMedia(list) { const seen = new Map(); const dupes = [];
   for (const m of (list || [])) { const key = String(m.name || '').toLowerCase() + '|' + (m.size || 0);
     if (seen.has(key)) dupes.push({ name: m.name, size: m.size || 0, dupeOf: seen.get(key) });
@@ -1265,7 +1263,7 @@ function scriptRescuePlan(manuscript, cues, opts) { opts = opts || {};
 
 /* ---------- v1.3: prompt-first, Jyutping, schedule, performance, image-text,
    genre presets, link guide, dubbing guide, long-video, emoji captions, handover ---------- */
-const VERSION = '1.5.0';
+const VERSION = '1.6.0';
 const CN_NUM = { '一':1,'二':2,'兩':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'廿':20,'卅':30 };
 function cnNum(s) { s = String(s || '').trim(); if (/^\d+$/.test(s)) return +s;
   if (s.length === 1) return CN_NUM[s] || null;
@@ -1982,9 +1980,9 @@ const ESS_FILLER_RE = /^(嗯+|啊+|呃+|即係|咁樣|然後|跟住|um+|uh+|er+)
 function scoreBreakdown(text, opts) {
   opts = opts || {}; const t = String(text || ''); const low = t.toLowerCase();
   const must = parseKeywords(opts.must), priority = parseKeywords(opts.priority), avoid = parseKeywords(opts.avoid);
-  const mustHits = must.filter(k => low.includes(k.toLowerCase()));
-  const priorityHits = priority.filter(k => low.includes(k.toLowerCase()));
-  const avoidHits = avoid.filter(k => low.includes(k.toLowerCase()));
+  const mustHits = must.filter(k => keywordInText(t, k, opts.glossary));
+  const priorityHits = priority.filter(k => keywordInText(t, k, opts.glossary));
+  const avoidHits = avoid.filter(k => keywordInText(t, k, opts.glossary));
   let emotion = 0; for (const w of EMOTION) if (t.includes(w)) emotion++;
   const info = (t.match(/\d+/g) || []).length + (/[？?]/.test(t) ? 1 : 0) + (/[「『"].+[」』"]/.test(t) ? 1 : 0);
   const complete = /[。！？!?…」』]$/.test(t.trim()) ? 1 : 0;
@@ -1994,7 +1992,8 @@ function scoreBreakdown(text, opts) {
     priority: priorityHits.length * 35,
     emotion: Math.min(24, emotion * 6),
     info: Math.min(15, info * 5),
-    sentence: complete ? 8 : 0,
+    sentence: complete ? 8 : -10,
+    halfStart: /^(所以|因此|但是|不過|而且|然後|跟住|呢個|嗰個|佢|它|這|那)/.test(t.trim()) ? -6 : 0,
     length: t.length >= 8 && t.length <= 90 ? 6 : t.length > 160 ? -6 : 0,
     cleanup: filler ? -25 : 0,
     avoid: avoidHits.length * -200,
@@ -2023,6 +2022,11 @@ function essenceCandidates(source, opts) {
     if (end - start < Math.min(minSeg, dur || minSeg) * 0.6) return;
     const text = texts.join(' ');
     const bd = scoreBreakdown(text, opts);
+    const q = source.quality || {};
+    if (q.silenceRatio > 0.5) { bd.total -= 18; bd.parts.silence = -18; bd.reasons.push('靜音比例高，已扣分'); }
+    if (q.blackRatio > 0.4) { bd.total -= 18; bd.parts.black = -18; bd.reasons.push('黑畫面比例高，已扣分'); }
+    if (q.peakDb != null && q.peakDb > -1) { bd.total -= 8; bd.parts.clipping = -8; bd.reasons.push('音量接近爆音，已扣分'); }
+    if (q.rmsDb != null && q.rmsDb < -35) { bd.total -= 8; bd.parts.quiet = -8; bd.reasons.push('音量偏細，已扣分'); }
     out.push({ id: uid('cand'), sourceId: source.id, sourceName: source.name || '',
       start: +start.toFixed(2), end: +end.toFixed(2), dur: +(end - start).toFixed(2),
       text, cues: cueList, score: bd.total, breakdown: bd.parts,
@@ -2042,7 +2046,8 @@ function essenceCandidates(source, opts) {
     while (end - cues[i].start < avg && j + 1 < cues.length && cues[j + 1].end - cues[i].start <= maxSeg) { j++; end = cues[j].end; }
     if (end - cues[i].start > maxSeg) end = cues[i].start + maxSeg;
     const list = cues.slice(i, j + 1);
-    mk(cues[i].start, end, list.map(c => c.text), list);
+    const pre = clamp(+opts.preRoll || 0, 0, 3), post = clamp(+opts.postRoll || 0, 0, 3);
+    mk(Math.max(0, cues[i].start - pre), Math.min(dur || end + post, end + post), list.map(c => c.text), list);
   }
   return out;
 }
@@ -2088,7 +2093,8 @@ function pickEssence(opts) {
       const bucket = Math.floor(c.start / Math.max(1, srcDur) * 6);
       const sameBucket = chosen.filter(x => x.sourceId === c.sourceId &&
         Math.floor(x.start / Math.max(1, srcDur) * 6) === bucket).length;
-      const repeatText = chosen.some(x => x.text && c.text && x.text === c.text) ? 30 : 0;
+      const repeatText = chosen.some(x => x.text && c.text &&
+        (x.text === c.text || bigramSim(x.text, c.text) > 0.72)) ? 30 : 0;
       const val = c.score - sameSource * 4 - sameBucket * 10 - repeatText + (c.hasTranscript ? 0 : -5);
       if (val > bestVal) { bestVal = val; best = c; }
     }
@@ -2109,22 +2115,62 @@ function pickEssence(opts) {
       if (share > 0) {
         const room = Math.min(plan.maxSeg - (s.end - s.start), srcDurOf(s.sourceId) - s.end,
           ...segs.filter((x, j) => j !== i && x.sourceId === s.sourceId && x.start >= s.end).map(x => x.start - s.end), Infinity);
-        const add = clamp(Math.min(share, room), 0, share);
+        let add = clamp(Math.min(share, room), 0, share);
+        const nextCueEnd = (s.cues && s.cues.length)
+          ? Math.min(...pool.filter(c => c.sourceId === s.sourceId && c.start >= s.end - 0.01)
+              .map(c => c.end).concat([Infinity])) : Infinity;
+        if (isFinite(nextCueEnd) && nextCueEnd > s.end && nextCueEnd - s.end <= room &&
+            Math.abs((nextCueEnd - s.end) - add) < Math.abs(add) * 0.6 + 1) add = nextCueEnd - s.end;
         s.end = +(s.end + add).toFixed(2); diff -= add;
       } else {
         const room = (s.end - s.start) - plan.minSeg;
-        const cut = clamp(Math.min(-share, room), 0, -share);
+        let cut = clamp(Math.min(-share, room), 0, -share);
+        const cueEnds = (s.cues || []).map(c => c.end).filter(e => e > s.start + plan.minSeg && e < s.end);
+        if (cueEnds.length) { const target = Math.max(...cueEnds);
+          if (Math.abs((s.end - target) - cut) < Math.abs(cut) * 0.6 + 1) cut = s.end - target; }
         s.end = +(s.end - cut).toFixed(2); diff += cut;
       }
       s.dur = +(s.end - s.start).toFixed(2);
     }
+  }
+  /* v1.6 sentence-boundary snap: prefer whole cues over exact seconds */
+  const srcCues = new Map(sources.map(s => [s.id, (s.cues || []).slice().sort((a,b)=>a.start-b.start)]));
+  for (const s of segs) {
+    const bounds = (srcCues.get(s.sourceId) || []).map(c => c.end)
+      .filter(e => e >= s.start + plan.minSeg && e <= s.start + plan.maxSeg && e <= srcDurOf(s.sourceId));
+    if (bounds.length) {
+      const nearest = bounds.reduce((best, e) => Math.abs(e - s.end) < Math.abs(best - s.end) ? e : best, bounds[0]);
+      const clash = segs.some(x => x !== s && x.sourceId === s.sourceId && s.start < x.end && x.start < nearest);
+      if (!clash && Math.abs(nearest - s.end) <= 3) s.end = +nearest.toFixed(2);
+    }
+    s.dur = +(s.end - s.start).toFixed(2);
+  }
+  for (let guard = 0; guard < 12; guard++) {
+    const cur = segs.reduce((a, s) => a + (s.end - s.start), 0);
+    const d = plan.totalSec - cur;
+    if (Math.abs(d) <= 2) break;
+    let moved = false;
+    for (const s of segs) {
+      const bounds = (srcCues.get(s.sourceId) || []).map(c => c.end)
+        .filter(e => e >= s.start + plan.minSeg && e <= s.start + plan.maxSeg);
+      const target = d > 0 ? bounds.find(e => e > s.end + 0.01)
+        : bounds.filter(e => e < s.end - 0.01).pop();
+      if (target == null) continue;
+      if (segs.some(x => x !== s && x.sourceId === s.sourceId && s.start < x.end && x.start < target)) continue;
+      if (Math.abs(plan.totalSec - (cur + (target - s.end))) < Math.abs(d)) {
+        s.end = +target.toFixed(2); s.dur = +(s.end - s.start).toFixed(2); moved = true; break;
+      }
+    }
+    if (!moved) break;
   }
   const actualSec = +segs.reduce((a, s) => a + (s.end - s.start), 0).toFixed(2);
   if (Math.abs(actualSec - plan.totalSec) > Math.max(2, plan.totalSec * 0.05))
     warnings.push('實際總長 ' + actualSec + ' 秒，同目標 ' + plan.totalSec + ' 秒有差距（受最短/最長段長同素材長度限制），可在 Timeline 微調。');
   const foundMust = [...new Set(segs.flatMap(s => s.mustHits))];
   const missingMust = must.filter(k => !foundMust.includes(k));
-  if (missingMust.length) warnings.push('必有重點字搵唔到/入唔到選：' + missingMust.join('、') + '（逐字稿冇出現，或段數唔夠）。');
+  if (missingMust.length) { warnings.push('必有重點字搵唔到/入唔到選：' + missingMust.join('、') + '（逐字稿冇出現，或段數唔夠）。');
+    warnings.push('修復建議：加段數至 ' + Math.min(50, plan.segCount + missingMust.length) +
+      '、加長總時長、放寬最長段長，或將較次要嘅必有字改做優先主題；亦檢查逐字稿有冇錯字/繁簡寫法。'); }
   const backups = pool.filter(c => !chosen.includes(c) && !segs.some(s => overlaps(s, c)))
     .sort((a, b) => b.score - a.score).slice(0, 12)
     .map(c => Object.assign({}, c, { dur: +(c.end - c.start).toFixed(2) }));
@@ -2135,6 +2181,8 @@ function pickEssence(opts) {
 function swapSegment(segments, index, backup) {
   const out = (segments || []).slice();
   if (index < 0 || index >= out.length || !backup) return out;
+  const clash = out.some((x, j) => j !== index && overlaps(x, backup));
+  if (clash) { out.swapRejected = 'overlap'; return out; }
   out[index] = Object.assign({}, backup, { dur: +(backup.end - backup.start).toFixed(2) });
   return out;
 }
@@ -2171,11 +2219,12 @@ function retimeCues(segments) {
       const a = Math.max(c.start, s.start), b = Math.min(c.end, s.end);
       if (b - a < 0.1) continue;
       out.push({ id: uid('cue'), start: +(a - s.start + offset).toFixed(2),
-        end: +(b - s.start + offset).toFixed(2), text: c.text, sourceName: s.sourceName });
+        end: +(b - s.start + offset).toFixed(2), text: c.text, sourceName: s.sourceName,
+        speaker: c.speaker || '', words: c.words || undefined, confidence: c.confidence });
     }
     offset += s.end - s.start;
   }
-  return out.sort((a, b) => a.start - b.start);
+  return readableCues(out.sort((a, b) => a.start - b.start));
 }
 /* Multi-AI roles (max 5 BYOK). Local/free first; cloud sends transcript only. */
 const AGENT_ROLES = [
@@ -2223,7 +2272,301 @@ function essenceCutList(project) {
     title: c.title || c.text || '' }; offset += d; return row; });
 }
 
-return { VERSION, OUTPUT_RATIOS, OUTPUT_QUALITIES, outputDims, parseKeywords, planOutput, estimateOutput, scoreBreakdown, essenceCandidates, pickEssence, swapSegment, reorderClips, highlightParts, cuesToASSHighlight, retimeCues, AGENT_ROLES, assignAgentRoles, cloudSendPreview, agentConsensus, essenceCutList, VOICE_OPTIONS, voicePlan, TOPIC_HOOKS, topicScriptPlan, stockSearchGuide, matchStockSegments, JOB_STAGES, variantBatchPlan, jobQueueOps, settingsExport, settingsImport, configToml, parseConfigToml, taskHistoryOps, SUB_STYLE_PRESETS, applySubStyle, musicDuckPreviewPlan, proxyGuide, portablePlan, parsePromptRequirement, promptApplyPlan, JYUT_DICT, JYUT_WORDS, jyutpingDictSize, jyutpingOf, jyutpingTrack, jyutpingLearningRows, publishPackChecklist, schedulePlan, scheduleICS, parsePerfCSV, lengthBucket, perfAnalysis, QUOTE_SIZES, quoteCardsPlan, postCopy, imageTextPack, toSimplified, GENRE_PRESETS, genrePreset, applyGenrePreset, linkImportGuide, DUB_PROVIDERS, voiceDubGuide, dubMockPlan, longVideoPlan, analysisStateOps, EMOJI_KEYWORDS, emojiCaptionPlan, applyEmojiCaptions, verifyNoSecrets, handoverPack, importHandoverPack, recorderPlan, exportLadder, exportRetryPlan, chunkPlan, classifyImport, dedupeMedia, sortMedia, mediaTotals, multiUsePlan, glossaryPreview, cycleSpeaker, verifyChecklist, translatePlan, parseTranslateReply, estimateOffset, proxyPlan, switchPlan, buildFCPXML, buildPremiereXML, qrMatrix, qrSvg, encryptBackup, decryptBackup, imageGenPlan, parseImageReply, duckCurve, audioRepairPlan, TEMPLATES_V12, applyTemplateToSeries, performanceAdvice, removeTimelineRanges, transcriptDeletePlan, viralityBreakdown, makeRecipe, applyRecipe, autoZoomPlan, teleprompterPlan, SUB_TEMPLATES, applySubTemplate, badTakeCheck, normalizeForAlign, bigramSim, parseManuscript, alignManuscript, manuscriptModePlan, manuscriptToCues, MANUSCRIPT_TEMPLATES, takeScore, bestTakes, coverageReport, cleanupRanges, scriptRescuePlan, uid, smoothFocusKfs, pickMainFace, faceSamplesToKfs, detectBeats, beatCutPoints, snapCutsToBeats, asrCuesFromResults, asrFallbackPlan, episodeChoicePlan, splitEpisodes, episodeFileName, moveSegmentToEpisode, seriesPlaylist, bilingualRows, parseSpeakers, summarizeChapters, batchQueue, batchRun, learnGlossary, parseDurationInput, suggestSegmentCount, allocateSegments, mediaHealthCheck, threeLengths, rhythmCheck, emotionCurve, audiencePreview, brollSuggestions, repurposePack, handoverCSV, vocabCards, renderEstimate, multiVersionCandidates, hookVariants, batchCombos, applyGlossary, detectScriptureRefs, SCENES, detectCleanup, checkReadability, fixReadability, applyBrandKit, publishPackPlus, PRIVACY_CHECKLIST, focusAt, makeSnapshot, diffSummary, IDEA_ANGLES, ideaAnglesFromCues, INSPIRATION, drawInspiration, COACH_QUESTIONS, dailyPrompt, STRUCTURES, seriesCalendar, ideaLibraryOps, clamp, fmtTime, srtTime, vttTime, assTime, parseClock, parseSRT, parseVTT, parseASS, parseSubtitles,
+/* ===== v1.6 基本完善批 ===== */
+const TRAD_SIMP_PAIRS = [['關鍵','关键'],['記住','记住'],['重點','重点'],['信心','信心'],['感恩','感恩'],['恩典','恩典'],['聖經','圣经'],['耶穌','耶稣'],['禱告','祷告'],['學習','学习'],['教學','教学'],['講道','讲道'],['廣東話','广东话'],['字幕','字幕'],['影片','影片'],['長片','长片'],['精華','精华'],['愛','爱'],['歡喜','欢喜'],['盼望','盼望'],['秘訣','秘诀'],['結論','结论'],['原來','原来'],['終於','终于'],['點解','为什么'],['點樣','怎样'],['唔係','不是'],['冇','没有'],['唔好','不要'],['謝謝','谢谢'],['多謝','多谢']];
+function keywordVariants(kw, glossary) {
+  const k = String(kw || '').trim(); const out = new Set([k]);
+  for (const [a, b] of TRAD_SIMP_PAIRS) { if (k.includes(a)) out.add(k.split(a).join(b)); if (k.includes(b)) out.add(k.split(b).join(a)); }
+  for (const g of glossary || []) {
+    if (g.from && k.includes(g.from)) out.add(k.split(g.from).join(g.to || ''));
+    if (g.to && k.includes(g.to)) out.add(k.split(g.to).join(g.from || ''));
+  }
+  return [...out].filter(Boolean);
+}
+function keywordInText(text, kw, glossary) {
+  const low = String(text || '').toLowerCase();
+  return keywordVariants(kw, glossary).some(v => low.includes(v.toLowerCase()));
+}
+function fuzzyKeywordSuggestions(text, kw) {
+  const words = String(text || '').split(/[\s，。！？、；：,.!?;:「」『』（）()]+/).filter(w => w.length >= 2);
+  return [...new Set(words.filter(w => bigramSim(w, kw) > 0.45 && w !== kw))].slice(0, 5);
+}
+/* --- media manifest / relink --- */
+function mediaManifestEntry(m) {
+  if (!m) return null;
+  return { mediaId: m.id || m.mediaId || '', name: m.name || '', kind: m.type || m.kind || 'video',
+    size: m.size || 0, lastModified: m.lastModified || 0, dur: +(m.dur || 0).toFixed(2),
+    w: m.w || 0, h: m.h || 0, ext: m.ext || '', sampleHash: m.sampleHash || '',
+    rotation: m.rotation || 0, status: m.status || 'ready' };
+}
+function buildMediaManifest(project, mediaList, music) {
+  const byId = new Map((mediaList || []).map(m => [m.id || m.mediaId, mediaManifestEntry(m)]));
+  const out = new Map();
+  for (const c of (project && project.clips) || []) {
+    if (!c.mediaId || c.kind === 'card') continue;
+    if (byId.has(c.mediaId)) out.set(c.mediaId, byId.get(c.mediaId));
+    else if (!out.has(c.mediaId)) out.set(c.mediaId, { mediaId: c.mediaId, name: c.source || c.name || '',
+      kind: c.kind || 'video', size: 0, lastModified: 0, dur: c.srcDur || 0, w: 0, h: 0, ext: '', sampleHash: '', status: 'missing' });
+  }
+  for (const m of mediaList || []) { const e = mediaManifestEntry(m); if (e && e.mediaId) out.set(e.mediaId, e); }
+  const mu = music || (project && project.music) || {};
+  if (mu.name) out.set(mu.mediaId || 'music', { mediaId: mu.mediaId || 'music', name: mu.name,
+    kind: 'audio', size: mu.size || 0, lastModified: mu.lastModified || 0, dur: mu.dur || 0,
+    w: 0, h: 0, ext: '', sampleHash: mu.sampleHash || '', status: mu.mediaId ? 'ready' : 'missing',
+    role: 'music', trimStart: mu.trimStart || 0, offset: mu.offset || 0, licence: mu.licence || '' });
+  return [...out.values()];
+}
+function relinkScore(entry, file) {
+  if (!entry || !file) return 0; let score = 0; const reasons = [];
+  const en = String(entry.name || '').toLowerCase(), fn = String(file.name || '').toLowerCase();
+  if (en && en === fn) { score += 50; reasons.push('same-name'); }
+  else if (en && fn && en.replace(/\.[^.]+$/, '') === fn.replace(/\.[^.]+$/, '')) { score += 30; reasons.push('same-basename'); }
+  if (entry.size && file.size && entry.size === file.size) { score += 30; reasons.push('same-size'); }
+  else if (entry.size && file.size && Math.abs(entry.size - file.size) / entry.size < 0.02) { score += 10; reasons.push('similar-size'); }
+  if (entry.lastModified && file.lastModified && entry.lastModified === file.lastModified) { score += 15; reasons.push('same-modified'); }
+  if (entry.dur && file.dur && Math.abs(entry.dur - file.dur) < 0.6) { score += 20; reasons.push('same-duration'); }
+  if (entry.w && file.w && entry.w === file.w && entry.h === file.h) { score += 10; reasons.push('same-dimensions'); }
+  if (entry.sampleHash && file.sampleHash && entry.sampleHash === file.sampleHash) { score += 60; reasons.push('same-sample-hash'); }
+  return { score, reasons, confident: score >= 70, possible: score >= 40 };
+}
+function matchRelink(manifest, files) {
+  const used = new Set(); const matches = [], ambiguous = [], unmatched = [];
+  for (const entry of manifest || []) {
+    const scored = (files || []).map((f, i) => ({ file: f, index: i, ...relinkScore(entry, f) }))
+      .filter(x => x.possible && !used.has(x.index)).sort((a, b) => b.score - a.score);
+    if (!scored.length) { unmatched.push(entry); continue; }
+    if (scored[0].confident && (scored.length === 1 || scored[0].score - scored[1].score >= 15)) {
+      used.add(scored[0].index);
+      matches.push({ mediaId: entry.mediaId, entry, file: scored[0].file, score: scored[0].score, reasons: scored[0].reasons });
+    } else ambiguous.push({ entry, candidates: scored.slice(0, 3) });
+  }
+  return { matches, ambiguous, unmatched };
+}
+function missingMedia(project, availableIds) {
+  const avail = new Set(availableIds || []);
+  const manifest = (project && project.mediaManifest) || buildMediaManifest(project, []);
+  const missing = [];
+  for (const e of manifest) { const mid = e.mediaId || e.id; if (mid && !avail.has(mid)) missing.push(Object.assign({}, e, { mediaId: mid })); }
+  for (const c of (project && project.clips) || [])
+    if (c.mediaId && c.kind !== 'card' && !avail.has(c.mediaId) &&
+        !missing.some(m => m.mediaId === c.mediaId))
+      missing.push({ mediaId: c.mediaId, name: c.source || c.name || c.mediaId, kind: c.kind });
+  const mu = (project && project.music) || {};
+  if (mu.name && !(mu.mediaId && avail.has(mu.mediaId)) && !avail.has('music') &&
+      !missing.some(m => m.role === 'music'))
+    missing.push({ mediaId: mu.mediaId || 'music', name: mu.name, kind: 'audio', role: 'music' });
+  return missing;
+}
+/* --- subtitle binding per source --- */
+function suggestSubBinding(subName, mediaList) {
+  const base = String(subName || '').toLowerCase().replace(/\.(srt|vtt|ass|ssa)$/, '');
+  let best = null, bestScore = 0;
+  for (const m of mediaList || []) {
+    const mb = String(m.name || '').toLowerCase().replace(/\.[^.]+$/, '');
+    let score = 0;
+    if (base === mb) score = 100;
+    else if (base.startsWith(mb) || mb.startsWith(base)) score = 70;
+    else if (base.includes(mb) || mb.includes(base)) score = 45;
+    if (score > bestScore) { bestScore = score; best = m; }
+  }
+  return best && bestScore >= 45 ? { mediaId: best.id || best.mediaId, name: best.name, score: bestScore } : null;
+}
+function buildEssenceSources(mediaList, clips, tracks) {
+  const vids = (mediaList || []).filter(m => (m.type || m.kind) === 'video' || (m.type || m.kind) === 'audio');
+  const spans = []; let acc = 0;
+  for (const c of clips || []) { const d = clipDur(c); spans.push({ c, start: acc, end: acc + d }); acc += d; }
+  return vids.map(m => {
+    const id = m.id || m.mediaId; const cues = [];
+    for (const tr of tracks || []) {
+      if (tr.mediaId && tr.mediaId === id) { cues.push(...(tr.cues || [])); continue; }
+      if (tr.mediaId) continue; // bound to another source: never steal
+      if (vids.length === 1) { cues.push(...(tr.cues || [])); continue; }
+      /* unbound legacy track: map by timeline overlap, labelled via sourceLocal */
+      for (const cue of tr.cues || []) {
+        const sp = spans.find(x => cue.start >= x.start && cue.start < x.end && x.c.mediaId === id);
+        if (sp) cues.push(Object.assign({}, cue, {
+          start: +(sp.c.in + (cue.start - sp.start) * (sp.c.speed || 1)).toFixed(2),
+          end: +(sp.c.in + (cue.end - sp.start) * (sp.c.speed || 1)).toFixed(2), sourceLocal: true }));
+      }
+    }
+    return { id, name: m.name, dur: m.dur || 0, w: m.w || 0, h: m.h || 0, size: m.size || 0,
+      status: m.status || 'ready', quality: m.quality, cues: cues.sort((a, b) => a.start - b.start) };
+  });
+}
+/* --- export preflight / parity --- */
+const SAFE_AREAS = {
+  shorts: { label: 'YouTube Shorts', top: 0.08, bottom: 0.22, left: 0.05, right: 0.14 },
+  reels: { label: 'IG Reels', top: 0.10, bottom: 0.24, left: 0.05, right: 0.16 },
+  tiktok: { label: 'TikTok', top: 0.08, bottom: 0.24, left: 0.05, right: 0.16 },
+  youtube: { label: 'YouTube', top: 0.04, bottom: 0.08, left: 0.04, right: 0.04 },
+  generic: { label: 'Generic', top: 0.06, bottom: 0.14, left: 0.05, right: 0.05 } };
+function exportPreflight(project, opts) {
+  opts = opts || {}; const issues = [], warnings = [];
+  const clips = (project && project.clips) || [];
+  if (!clips.length) issues.push({ code: 'no-clips', msg: '未有片段，唔可以輸出。' });
+  const missing = missingMedia(project, opts.availableIds || []);
+  const realMissing = missing.filter(m => clips.some(c => c.mediaId === m.mediaId && c.kind !== 'card'));
+  if (realMissing.length) issues.push({ code: 'missing-media',
+    msg: '有 ' + realMissing.length + ' 個媒體未重新連接：' + realMissing.map(m => m.name).join('、') + '。請先 relink，唔會靜靜輸出文字卡。',
+    missing: realMissing });
+  const musicMissing = missing.filter(m => m.role === 'music');
+  if (musicMissing.length) warnings.push({ code: 'missing-music', msg: '背景音樂未重新連接：' + musicMissing[0].name + '（可繼續輸出但會冇音樂）' });
+  const dims = outputDims(project.format || '9:16', project.quality || '1080p');
+  const srcShort = Math.min(...clips.filter(c => c.srcW).map(c => Math.min(c.srcW, c.srcH || c.srcW)), Infinity);
+  const outShort = Math.min(dims.w, dims.h);
+  if (isFinite(srcShort) && outShort > srcShort * 1.05)
+    warnings.push({ code: 'upscale', msg: '輸出短邊 ' + outShort + 'px 高過來源約 ' + srcShort + 'px，會升頻放大，唔會變清楚。' });
+  const total = timelineDur(clips);
+  const est = estimateOutput({ ratio: project.format, quality: project.quality, fps: project.fps, tier: project.tier, totalSec: total });
+  const tracks = (project.subTracks || []).filter(t => t.visible && (t.cues || []).length);
+  if (!tracks.length) warnings.push({ code: 'no-subtitles', msg: '未有可見字幕軌。' });
+  else {
+    const read = tracks.flatMap(t => checkReadability(t.cues, t.style));
+    if (read.length) warnings.push({ code: 'subtitle-readability', msg: '字幕可讀性有 ' + read.length + ' 個提示（太快/太長/太細）。' });
+  }
+  if (clips.some(c => c.kind !== 'card' && !c.muted) === false && !(project.music && project.music.name))
+    warnings.push({ code: 'no-audio', msg: '片段可能冇聲音（全部靜音或圖卡）。' });
+  warnings.push({ code: 'realtime', msg: 'WebApp 即時錄製約需 ' + Math.ceil(total) + ' 秒，請保持分頁喺前景、唔好鎖機；桌面 CLI 較可靠。' });
+  return { ok: !issues.length, issues, warnings, dims, totalSec: +total.toFixed(2),
+    estSizeMB: est.sizeMB, estMbps: est.mbps, safeArea: SAFE_AREAS[opts.platform || project.platform] || SAFE_AREAS.generic };
+}
+function renderParityChecklist(project) {
+  const p = project || {}; const items = [];
+  const add = (name, web, desktop, note) => items.push({ name, web, desktop, note: note || '' });
+  add('trim/speed/volume', true, true);
+  add('audio fade in/out', true, true);
+  add('title/end card', !!p.titleCard || !!p.endCard, true);
+  add('watermark', !!p.watermark, true);
+  add('clip title overlay', (p.clips || []).some(c => c.title), true);
+  add('multi subtitle tracks burn-in', true, true, '桌面 ASS 合併多軌（位置分開）');
+  add('keyword highlight', true, true);
+  add('transition fade', true, true, '桌面 fade 淡入淡出；slide/zoom 桌面以 fade 近似並警告');
+  add('music ducking', true, true);
+  add('loudnorm/denoise', false, true, 'WebApp 只預覽設定，桌面真做');
+  const omitted = [];
+  if (p.transition === 'slide' || p.transition === 'zoom') omitted.push('slide/zoom 轉場桌面以 fade 近似');
+  return { items, omitted, note: omitted.length ? '桌面輸出會省略/近似：' + omitted.join('；') : '預覽同桌面主要元素對齊' };
+}
+/* --- subtitle finishing --- */
+function wrapCaptionText(text, maxChars) {
+  const max = maxChars || 18; const lines = [];
+  for (const para of String(text || '').split('\n')) {
+    const tokens = para.match(/[A-Za-z0-9]+(?:['-][A-Za-z0-9]+)*|\s+|./g) || [];
+    let line = '';
+    for (const tok of tokens) {
+      if (line && (line + tok).replace(/\s+$/, '').length > max && tok.trim()) { lines.push(line.trim()); line = tok.trimStart(); }
+      else line += tok;
+    }
+    if (line.trim() || !lines.length) lines.push(line.trim());
+  }
+  return lines.filter((l, i) => l || i === 0);
+}
+function readableCues(cues, opts) {
+  opts = opts || {}; const maxCps = opts.maxCps || 12, maxChars = opts.maxChars || 36;
+  let out = (cues || []).filter(c => c && c.text != null).map(c => Object.assign({}, c))
+    .sort((a, b) => a.start - b.start);
+  /* merge tiny fragments from cut boundaries */
+  const merged = [];
+  for (const c of out) {
+    const prev = merged[merged.length - 1];
+    if (prev && c.end - c.start < 0.45 && c.start - prev.end < 0.25 && prev.text.length + c.text.length <= maxChars) {
+      prev.end = c.end; prev.text = (prev.text + c.text).trim();
+    } else merged.push(c);
+  }
+  out = [];
+  for (const c of merged) {
+    if (c.text.length > maxChars) {
+      const parts = wrapCaptionText(c.text, Math.ceil(maxChars / 2));
+      const totalLen = parts.reduce((a, x) => a + x.length, 0) || 1; let t = c.start;
+      parts.forEach((part, i) => { const d = (c.end - c.start) * part.length / totalLen;
+        out.push(Object.assign({}, c, { id: uid('cue'), start: +t.toFixed(2),
+          end: +(i === parts.length - 1 ? c.end : t + d).toFixed(2), text: part })); t += d; });
+    } else out.push(c);
+  }
+  out.forEach((c, i) => {
+    const need = Math.max(1.2, c.text.length / maxCps);
+    if (c.end - c.start < need) {
+      const limit = out[i + 1] ? out[i + 1].start : c.start + need;
+      c.end = +Math.min(Math.max(limit, c.start + 0.5), c.start + need).toFixed(2);
+    }
+    c.lines = wrapCaptionText(c.text, opts.lineChars || 18).slice(0, 2);
+  });
+  return out;
+}
+function subtitleFontPx(style, dims) {
+  const short = Math.min(dims.w, dims.h);
+  return Math.round(short * ((style && style.size) || 44) / 1080 * 1.1);
+}
+function translateChunks(cues, maxChars) {
+  const chunks = []; let cur = [], len = 0;
+  for (const c of cues || []) {
+    if (cur.length && len + c.text.length > (maxChars || 3000)) { chunks.push(cur); cur = []; len = 0; }
+    cur.push(c); len += c.text.length;
+  }
+  if (cur.length) chunks.push(cur);
+  return chunks;
+}
+/* --- AI schema validation / cost --- */
+function validateAiPicks(picks, opts) {
+  opts = opts || {}; const errors = [], valid = [];
+  const sources = new Map((opts.sources || []).map(s => [s.id, s]));
+  const must = parseKeywords(opts.must);
+  if (!Array.isArray(picks)) return { ok: false, valid, errors: ['AI 回覆唔係 JSON array'] };
+  for (const [i, p] of picks.entries()) {
+    const start = +p.start, end = +p.end;
+    if (!isFinite(start) || !isFinite(end) || end <= start) { errors.push('第' + (i + 1) + '段時間無效'); continue; }
+    const src = p.sourceId ? sources.get(p.sourceId) : null;
+    if (p.sourceId && sources.size && !src) { errors.push('第' + (i + 1) + '段 sourceId 唔存在'); continue; }
+    if (src && end > (src.dur || Infinity) + 0.5) { errors.push('第' + (i + 1) + '段超出來源時長'); continue; }
+    if (valid.some(v => (v.sourceId || '') === (p.sourceId || '') && start < v.end - 0.05 && v.start < end - 0.05)) {
+      errors.push('第' + (i + 1) + '段同其他段重疊'); continue; }
+    valid.push({ start, end, sourceId: p.sourceId || '', text: p.text || '', reasons: p.reasons || [] });
+  }
+  if (opts.segCount && valid.length !== opts.segCount)
+    errors.push('段數 ' + valid.length + '，要求 ' + opts.segCount);
+  const total = valid.reduce((a, v) => a + v.end - v.start, 0);
+  if (opts.totalSec && Math.abs(total - opts.totalSec) > Math.max(3, opts.totalSec * 0.2))
+    errors.push('總時長 ' + total.toFixed(1) + 's，同目標 ' + opts.totalSec + 's 差太遠');
+  const joined = valid.map(v => v.text).join(' ');
+  const missingMust = must.filter(k => joined && !keywordInText(joined, k, opts.glossary));
+  if (missingMust.length) errors.push('必有字未覆蓋：' + missingMust.join('、'));
+  return { ok: !errors.length, valid, errors, totalSec: +total.toFixed(2), missingMust };
+}
+function estimateAiCost(chars, agents) {
+  const tokens = Math.ceil((chars || 0) / 2.2);
+  return { chars: chars || 0, estInputTokens: tokens, agents: agents || 1,
+    estTotalTokens: tokens * (agents || 1),
+    note: '粗估 token，實際費用視供應商模型；本地 Agent 免費，雲端費用自付' };
+}
+/* --- timeline helpers --- */
+function timelineLayout(clips, zoom) {
+  const pxPerSec = clamp(zoom || 12, 2, 120); let acc = 0;
+  const items = (clips || []).map(c => { const d = clipDur(c);
+    const it = { id: c.id, start: +acc.toFixed(2), end: +(acc + d).toFixed(2), dur: +d.toFixed(2),
+      x: Math.round(acc * pxPerSec), width: Math.max(56, Math.round(d * pxPerSec)) }; acc += d; return it; });
+  const ticks = []; const step = pxPerSec >= 40 ? 1 : pxPerSec >= 16 ? 5 : pxPerSec >= 6 ? 10 : 30;
+  for (let t = 0; t <= acc; t += step) ticks.push({ t, x: Math.round(t * pxPerSec), label: fmtTime(t) });
+  return { items, ticks, totalSec: +acc.toFixed(2), widthPx: Math.round(acc * pxPerSec), pxPerSec };
+}
+function frameStep(time, dir, fps) { return Math.max(0, +(time + dir / (fps || 30)).toFixed(3)); }
+function snapTime(time, points, tolerance) {
+  let best = time, bestD = tolerance || 0.35;
+  for (const p of points || []) { const d = Math.abs(p - time); if (d < bestD) { bestD = d; best = p; } }
+  return +best.toFixed(3);
+}
+function audioLevelWarnings(stats) {
+  const w = []; if (!stats) return [{ code: 'not-measured', msg: '未量度音量（匯入後分析先有）' }];
+  if (stats.peakDb != null && stats.peakDb > -1) w.push({ code: 'clipping', msg: '峰值 ' + stats.peakDb + 'dB，接近爆音' });
+  if (stats.rmsDb != null && stats.rmsDb < -35) w.push({ code: 'quiet', msg: '平均音量偏細 ' + stats.rmsDb + 'dB' });
+  if (stats.silenceRatio > 0.5) w.push({ code: 'silence', msg: '靜音比例高' });
+  return w;
+}
+function rotationDims(w, h, rotation) {
+  const r = ((rotation || 0) % 360 + 360) % 360;
+  return (r === 90 || r === 270) ? { w: h, h: w, rotation: r } : { w, h, rotation: r };
+}
+
+return { VERSION, keywordVariants, keywordInText, fuzzyKeywordSuggestions, mediaManifestEntry, buildMediaManifest, relinkScore, matchRelink, missingMedia, suggestSubBinding, buildEssenceSources, SAFE_AREAS, exportPreflight, renderParityChecklist, wrapCaptionText, readableCues, subtitleFontPx, translateChunks, validateAiPicks, estimateAiCost, timelineLayout, frameStep, snapTime, audioLevelWarnings, rotationDims, OUTPUT_RATIOS, OUTPUT_QUALITIES, outputDims, parseKeywords, planOutput, estimateOutput, scoreBreakdown, essenceCandidates, pickEssence, swapSegment, reorderClips, highlightParts, cuesToASSHighlight, retimeCues, AGENT_ROLES, assignAgentRoles, cloudSendPreview, agentConsensus, essenceCutList, VOICE_OPTIONS, voicePlan, TOPIC_HOOKS, topicScriptPlan, stockSearchGuide, matchStockSegments, JOB_STAGES, variantBatchPlan, jobQueueOps, settingsExport, settingsImport, configToml, parseConfigToml, taskHistoryOps, SUB_STYLE_PRESETS, applySubStyle, musicDuckPreviewPlan, proxyGuide, portablePlan, parsePromptRequirement, promptApplyPlan, JYUT_DICT, JYUT_WORDS, jyutpingDictSize, jyutpingOf, jyutpingTrack, jyutpingLearningRows, publishPackChecklist, schedulePlan, scheduleICS, parsePerfCSV, lengthBucket, perfAnalysis, QUOTE_SIZES, quoteCardsPlan, postCopy, imageTextPack, toSimplified, GENRE_PRESETS, genrePreset, applyGenrePreset, linkImportGuide, DUB_PROVIDERS, voiceDubGuide, dubMockPlan, longVideoPlan, analysisStateOps, EMOJI_KEYWORDS, emojiCaptionPlan, applyEmojiCaptions, verifyNoSecrets, handoverPack, importHandoverPack, recorderPlan, exportLadder, exportRetryPlan, chunkPlan, classifyImport, dedupeMedia, sortMedia, mediaTotals, multiUsePlan, glossaryPreview, cycleSpeaker, verifyChecklist, translatePlan, parseTranslateReply, estimateOffset, proxyPlan, switchPlan, buildFCPXML, buildPremiereXML, qrMatrix, qrSvg, encryptBackup, decryptBackup, imageGenPlan, parseImageReply, duckCurve, audioRepairPlan, TEMPLATES_V12, applyTemplateToSeries, performanceAdvice, removeTimelineRanges, transcriptDeletePlan, viralityBreakdown, makeRecipe, applyRecipe, autoZoomPlan, teleprompterPlan, SUB_TEMPLATES, applySubTemplate, badTakeCheck, normalizeForAlign, bigramSim, parseManuscript, alignManuscript, manuscriptModePlan, manuscriptToCues, MANUSCRIPT_TEMPLATES, takeScore, bestTakes, coverageReport, cleanupRanges, scriptRescuePlan, uid, smoothFocusKfs, pickMainFace, faceSamplesToKfs, detectBeats, beatCutPoints, snapCutsToBeats, asrCuesFromResults, asrFallbackPlan, episodeChoicePlan, splitEpisodes, episodeFileName, moveSegmentToEpisode, seriesPlaylist, bilingualRows, parseSpeakers, summarizeChapters, batchQueue, batchRun, learnGlossary, parseDurationInput, suggestSegmentCount, allocateSegments, mediaHealthCheck, threeLengths, rhythmCheck, emotionCurve, audiencePreview, brollSuggestions, repurposePack, handoverCSV, vocabCards, renderEstimate, multiVersionCandidates, hookVariants, batchCombos, applyGlossary, detectScriptureRefs, SCENES, detectCleanup, checkReadability, fixReadability, applyBrandKit, publishPackPlus, PRIVACY_CHECKLIST, focusAt, makeSnapshot, diffSummary, IDEA_ANGLES, ideaAnglesFromCues, INSPIRATION, drawInspiration, COACH_QUESTIONS, dailyPrompt, STRUCTURES, seriesCalendar, ideaLibraryOps, clamp, fmtTime, srtTime, vttTime, assTime, parseClock, parseSRT, parseVTT, parseASS, parseSubtitles,
   cuesToSRT, cuesToVTT, cuesToASS, transcriptToCues, scoreCue, pickHighlights, detectSilence,
   clipDur, timelineDur, splitClip, moveClip, duplicateClip, trimClip, splitCue, mergeCues, shiftCues,
   FORMATS, formatDims, PLATFORMS, STYLES, karaokeWords, duckGain, buildEDL, publishPack, sanitizeProject, estimateProvider };

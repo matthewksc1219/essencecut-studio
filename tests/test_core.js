@@ -701,3 +701,65 @@ ok('v1.5 i18n keys all langs', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   console.log('   i18n keys per language:', counts[0]); });
 console.log('\nV1.5 total core tests: ' + n);
+
+/* ---- v1.6 基本完善批 ---- */
+ok('v1.6 classifyImport MKV quarantine wins over MIME', () => {
+  assert.strictEqual(C.classifyImport('x.mkv', 'video/x-matroska').supported, false);
+  assert.ok(C.classifyImport('x.mkv', 'video/x-matroska').quarantined);
+  assert.ok(C.classifyImport('x.mov', 'video/quicktime').probeRequired);
+  assert.strictEqual(C.classifyImport('x.mp4', 'video/mp4').supported, true); });
+ok('v1.6 relink matching + missing media + preflight block', () => {
+  const proj = { clips: [{ id: 'c1', mediaId: 'm1', name: 'A.mp4', source: 'A.mp4', kind: 'video', in: 0, out: 10, srcDur: 60 }],
+    music: { name: 'bg.mp3', volume: .3 }, subTracks: [] };
+  proj.mediaManifest = C.buildMediaManifest(proj,
+    [{ id: 'm1', name: 'A.mp4', type: 'video', size: 1000, lastModified: 5, dur: 60, w: 1920, h: 1080 }]);
+  assert.ok(proj.mediaManifest.some(m => m.role === 'music'));
+  const match = C.matchRelink(proj.mediaManifest,
+    [{ name: 'A.mp4', size: 1000, lastModified: 5, dur: 60, w: 1920, h: 1080 }]);
+  assert.strictEqual(match.matches.length, 1);
+  assert.ok(C.missingMedia(proj, []).length >= 1);
+  assert.strictEqual(C.missingMedia(proj, ['m1', 'music']).length, 0);
+  const pre = C.exportPreflight(proj, { availableIds: [] });
+  assert.ok(!pre.ok && pre.issues[0].code === 'missing-media');
+  assert.ok(C.exportPreflight(proj, { availableIds: ['m1', 'music'] }).ok); });
+ok('v1.6 two videos two SRT binding by mediaId + suggestion', () => {
+  const media = [{ id: 'a', name: 'A.mp4', type: 'video', dur: 60 }, { id: 'b', name: 'B.mp4', type: 'video', dur: 60 }];
+  assert.strictEqual(C.suggestSubBinding('B.srt', media).mediaId, 'b');
+  const tracks = [{ id: 't1', mediaId: 'b', cues: [{ start: 0, end: 5, text: 'B金句。' }] },
+    { id: 't2', mediaId: 'a', cues: [{ start: 0, end: 5, text: 'A信心。' }] }];
+  const src = C.buildEssenceSources(media, [], tracks);
+  assert.strictEqual(src[0].cues[0].text, 'A信心。');
+  assert.strictEqual(src[1].cues[0].text, 'B金句。');
+  const r = C.pickEssence({ sources: src, totalSec: 10, segCount: 2, minSeg: 3, maxSeg: 10, must: '金句,信心' });
+  assert.deepStrictEqual(r.missingMust, []); });
+ok('v1.6 keyword trad/simp variants + sentence snap + swap overlap guard', () => {
+  assert.ok(C.keywordInText('这是关键重点', '關鍵'));
+  assert.ok(C.keywordVariants('聖經').includes('圣经'));
+  const cues = Array.from({ length: 20 }, (_, i) =>
+    ({ id: 'c' + i, start: i * 5, end: i * 5 + 5, text: '第' + i + '句完整內容講重點。' }));
+  const r = C.pickEssence({ sources: [{ id: 'a', name: 'A', dur: 100, cues }],
+    totalSec: 37, segCount: 3, minSeg: 5, maxSeg: 20, must: '重點' });
+  assert.ok(r.segments.every(s => Math.abs(s.end % 5) < 0.01 || s.end === 100), JSON.stringify(r.segments));
+  const segs = [{ sourceId: 'a', start: 0, end: 10 }, { sourceId: 'a', start: 20, end: 30 }];
+  const rejected = C.swapSegment(segs, 0, { sourceId: 'a', start: 25, end: 35 });
+  assert.strictEqual(rejected[0].start, 0);
+  assert.strictEqual(rejected.swapRejected, 'overlap'); });
+ok('v1.6 subtitle readability/safe area/wrap english', () => {
+  const cues = C.readableCues([{ id: 'x', start: 0, end: 2, text: '呢句好長'.repeat(20) }]);
+  assert.ok(cues.length > 1 && cues.every(c => c.lines.length <= 2));
+  assert.ok(C.wrapCaptionText('hello wonderful world today', 12).every(l => !/wonderfu$/.test(l)));
+  assert.ok(C.SAFE_AREAS.tiktok.bottom > C.SAFE_AREAS.youtube.bottom);
+  assert.strictEqual(C.subtitleFontPx({ size: 44 }, { w: 1080, h: 1920 }),
+    C.subtitleFontPx({ size: 44 }, { w: 1920, h: 1080 })); });
+ok('v1.6 AI schema validation + cost + timeline helpers', () => {
+  const bad = C.validateAiPicks([{ start: 0, end: 10, sourceId: 'a', text: '金句' },
+    { start: 5, end: 15, sourceId: 'a', text: 'x' }],
+    { sources: [{ id: 'a', dur: 60 }], segCount: 2, totalSec: 20, must: '金句' });
+  assert.ok(!bad.ok && bad.errors.some(e => e.includes('重疊')));
+  assert.ok(C.estimateAiCost(2200, 2).estTotalTokens > 1000);
+  const layout = C.timelineLayout([{ id: 'a', in: 0, out: 10, speed: 1 }], 12);
+  assert.ok(layout.ticks.length >= 2 && layout.items[0].width >= 56);
+  assert.ok(Math.abs(C.frameStep(1, 1, 30) - 1.033) < 0.001);
+  assert.strictEqual(C.snapTime(10.1, [0, 10, 20], 0.35), 10);
+  assert.deepStrictEqual(C.rotationDims(1920, 1080, 90), { w: 1080, h: 1920, rotation: 90 }); });
+console.log('\nV1.6 total core tests: ' + n);

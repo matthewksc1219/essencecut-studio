@@ -1,4 +1,7 @@
-# 精剪工坊 EssenceCut Studio v1.5.0
+# 精剪工坊 EssenceCut Studio v1.6.0
+
+> **v1.6.0 基本完善批**：relink 缺失媒體、失敗檔隔離、逐來源字幕綁定、輸出前檢查+取消+驗證、Timeline 時間尺/波形/快捷鍵、桌面 Whisper 真轉錄（`--essence 片.mp4 --transcribe`）、無音軌/多軌字幕/標題水印桌面一致性。瀏覽器語音只係咪高峰聽寫，唔係影片轉錄。詳見 CHANGELOG。
+
 
 長片精華剪接台 · 多語多軌字幕 · 冇 Idea 救援站 · 一站式剪片（WebApp PWA + 桌面 CLI）
 Long video to highlights · multi-track subtitles · No-Idea Rescue Station · all-in-one editor.
