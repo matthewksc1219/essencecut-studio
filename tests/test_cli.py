@@ -943,7 +943,7 @@ class TestCliHelp(unittest.TestCase):
             self.assertEqual(r.returncode, 0, err[-500:])
             self.assertNotIn("UnicodeEncodeError", out + err)
             if cli_args == ["--version"]:
-                self.assertIn("EssenceCut Studio v", out)
+                self.assertIn("CantonReel Studio v", out)
             else:
                 self.assertIn("usage:", out)
                 self.assertIn("精剪工坊", out)

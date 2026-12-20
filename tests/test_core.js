@@ -1153,7 +1153,7 @@ ok('v2.1 security audit + dependencies + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v21Title', 'v21Cleanup', 'v21Scene', 'v21Speaker', 'v21Help', 'v21Security']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.2.0');
+  assert.strictEqual(C.VERSION, '2.2.1');
   console.log('   i18n keys per language:', counts[0]); });
 
 ok('v2.2 security audit CSP + headers example', () => {
@@ -1199,7 +1199,7 @@ ok('v2.2 perf audit + seo meta + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v22Title', 'v22Name', 'v22Jyut', 'v22Live', 'v22Cover', 'v22Perf']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.2.0');
+  assert.strictEqual(C.VERSION, '2.2.1');
   console.log('   i18n keys per language:', counts[0]); });
 
 console.log('\nV2.2 total core tests: ' + n);

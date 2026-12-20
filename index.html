@@ -1,22 +1,22 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover">
-<title>精剪工坊 EssenceCut Studio</title>
+<title>精剪工坊 CantonReel Studio</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png">
 <meta name="theme-color" content="#0b5d4e">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
-<meta name="description" content="精剪工坊 EssenceCut Studio：免費開源、冇廣告嘅長片精華剪接台。長影片自動剪多段精華、必有重點字、多語字幕、Timeline 微調、一片多版同發布包，原片只喺裝置處理。">
+<meta name="description" content="精剪工坊 CantonReel Studio：免費開源、冇廣告嘅長片精華剪接台。長影片自動剪多段精華、必有重點字、多語字幕、Timeline 微調、一片多版同發布包，原片只喺裝置處理。">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="canonical" href="https://matthewksc1219.github.io/essencecut-studio/">
-<meta property="og:type" content="website"><meta property="og:site_name" content="精剪工坊 EssenceCut Studio">
-<meta property="og:title" content="精剪工坊 EssenceCut Studio — 長片變精華剪接台">
+<meta property="og:type" content="website"><meta property="og:site_name" content="精剪工坊 CantonReel Studio">
+<meta property="og:title" content="精剪工坊 CantonReel Studio — 長片變精華剪接台">
 <meta property="og:description" content="免費開源、冇廣告：長影片自動剪多段精華、必有重點字、多語字幕、Timeline 微調、一片多版同發布包。原片只喺裝置處理。">
 <meta property="og:url" content="https://matthewksc1219.github.io/essencecut-studio/">
 <meta property="og:image" content="https://matthewksc1219.github.io/essencecut-studio/icons/icon-512.png">
 <meta property="og:locale" content="zh_HK">
-<meta name="twitter:card" content="summary"><meta name="twitter:title" content="精剪工坊 EssenceCut Studio — 長片變精華剪接台">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="精剪工坊 CantonReel Studio — 長片變精華剪接台">
 <meta name="twitter:description" content="免費開源、冇廣告：長影片自動剪多段精華、多語字幕、Timeline 微調、一片多版。原片只喺裝置處理。">
 <meta name="twitter:image" content="https://matthewksc1219.github.io/essencecut-studio/icons/icon-512.png">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"精剪工坊 EssenceCut Studio","applicationCategory":"MultimediaApplication","operatingSystem":"Web, Windows, macOS, Linux","url":"https://matthewksc1219.github.io/essencecut-studio/","offers":{"@type":"Offer","price":"0","priceCurrency":"HKD"},"license":"https://opensource.org/licenses/MIT","inLanguage":["zh-Hant","zh-Hans","en"]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"精剪工坊 CantonReel Studio","applicationCategory":"MultimediaApplication","operatingSystem":"Web, Windows, macOS, Linux","url":"https://matthewksc1219.github.io/essencecut-studio/","offers":{"@type":"Offer","price":"0","priceCurrency":"HKD"},"license":"https://opensource.org/licenses/MIT","inLanguage":["zh-Hant","zh-Hans","en"]}</script>
 
 <style>
 :root{--bg:#f4f7f5;--card:#fff;--ink:#14231f;--mut:#5a6d66;--acc:#0b7a5f;--acc2:#ff7a59;--line:#dbe6e0;--rad:18px;--fs:16px}
@@ -88,7 +88,7 @@ label{max-width:100%}
 </header>
 <main id="main">
  <section class="card" id="essenceCard" style="border:2px solid var(--acc)">
-  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.2.0</span></h2>
+  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.2.1</span></h2>
   <p class="hint" data-ess="v15Hint"></p>
   <div class="chips" role="navigation" aria-label="essence steps">
    <button class="chip" data-essgo="essS1" data-ess="essStep1"></button>
@@ -649,7 +649,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'2.2.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'2.2.1', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true,trimStart:0,offset:0,licence:''},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -728,7 +728,7 @@ function addMediaFile(file){
 }
 function demoProject(){
  snapshot(); P=defaultProject(); P.title=lang==='en'?'Demo sermon highlight':'示範講道精華';
- P.titleCard=P.title; P.endCard=lang==='en'?'Thanks for watching':'多謝收看'; P.watermark='EssenceCut';
+ P.titleCard=P.title; P.endCard=lang==='en'?'Thanks for watching':'多謝收看'; P.watermark='CantonReel';
  const lines=[['歡迎大家，今日我哋一齊睇一個好重要嘅主題。',6],['記住，信心唔係感覺，係一步一步行出嚟。',7],
   ['原來恩典一直喺我哋身邊，只係我哋未留意。',7],['所以唔好放棄，盼望會帶我哋行落去。',6],['最後送大家一句金句：「喜樂的心乃是良藥。」',7]];
  let t0=0; const cues=lines.map(([text,d])=>{ const c={id:C.uid('cue'),start:t0,end:t0+d,text}; t0+=d; return c; });
@@ -2455,7 +2455,7 @@ ctx.font='700 '+card.fontSize+'px "Noto Sans TC","PingFang HK",sans-serif';
 const lh=card.fontSize*1.5, y0=card.h/2-(card.lines.length-1)*lh/2;
 card.lines.forEach((line,i)=>ctx.fillText(line,card.w/2,y0+i*lh));
 ctx.font='400 '+Math.round(card.fontSize*0.45)+'px sans-serif';
-ctx.fillText(P.title||'精剪工坊 EssenceCut Studio',card.w/2,card.h-card.fontSize);
+ctx.fillText(P.title||'精剪工坊 CantonReel Studio',card.w/2,card.h-card.fontSize);
 cv.toBlob(b=>download(card.filename,b),'image/png');});
 const pack=C.imageTextPack(P,quotes);
 $id('imageTextOut').innerHTML='<p>✓ 已生成 '+plan.cards.length+' 張金句圖卡 PNG（1:1／9:16／16:9）。</p>'+
@@ -4025,7 +4025,7 @@ const $id=id=>document.getElementById(id);
 if(!$id('essenceCard')||$id('v22Card'))return;
 const card=document.createElement('section');card.className='card';card.id='v22Card';
 card.style.border='2px solid var(--acc)';
-card.innerHTML='<h2>🔎 <span data-v22="v22Title"></span> <span class="badge">v2.2.0</span></h2>'+
+card.innerHTML='<h2>🔎 <span data-v22="v22Title"></span> <span class="badge">v2.2.1</span></h2>'+
  '<p class="hint" data-v22="v22Hint"></p>'+
  '<details><summary data-v22="v22Name"></summary><div class="chips"><button id="v22NameBtn"></button></div>'+
  '<div id="v22NameOut" role="status"></div></details>'+
@@ -4065,7 +4065,7 @@ function allCues(){return (P.subTracks||[]).flatMap(x=>x.cues||[]);}
 let lastCover=null;
 $id('v22NameBtn').onclick=()=>{
  $id('v22NameOut').innerHTML=
-  hint('⚠ 海外已有近似產品 <b>Essence Cut AI</b>（essencecutai.com，同類 AI 剪片），EssenceCut 英文名有混淆風險；「精剪工坊」公開搜尋未見同類香港產品（有台灣髮廊同名，唔同行業）。')+
+  hint('⚠ 海外已有近似產品 <b>Essence Cut AI</b>（essencecutai.com，同類 AI 剪片），原英文名 EssenceCut 有混淆風險，v2.2.1 已改名 CantonReel Studio（倉庫同連結保留舊名）；「精剪工坊」公開搜尋未見同類香港產品（有台灣髮廊同名，唔同行業）。')+
   hint('香港商標註冊處官方檢索要驗證碼，今次未能完成官方查冊，唔可以講已清權。完整記錄、域名同社交檢查、建議下一步見倉庫 <code>docs/名稱查冊.md</code>。只查唔申請，唔係法律意見。');
 };
 $id('v22SecurityBtn').onclick=()=>{

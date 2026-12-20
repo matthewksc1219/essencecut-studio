@@ -1,4 +1,4 @@
-/* EssenceCut Studio i18n — zh-Hant (default, HK wording) / zh-Hans / en */
+/* CantonReel Studio i18n — zh-Hant (default, HK wording) / zh-Hans / en */
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(); else root.EssenceI18n = factory(); })(typeof self !== 'undefined' ? self : this, function () {
 'use strict';
 const T = {
@@ -68,7 +68,7 @@ const T = {
  cueStart:'开始', cueEnd:'结束', cueText:'字幕文字', addCue:'加一句', mergeNext:'与下一句合并', splitCue:'分割这句',
  subSize:'字体大小', subColor:'字色', subPos:'位置', posBottom:'底部', posMiddle:'中间', posTop:'顶部', safeArea:'安全区',
  projectTitle:'项目名称', untitled:'未命名精华短片', insertAt:'插入位置', endOfTimeline:'时间轴尾', afterSelected:'已选片段之后' },
-'en': { appName:'EssenceCut Studio', tagline:'Long video to highlights · Multi-track subtitles · All-in-one editor', general:'Simple mode', advanced:'Pro mode',
+'en': { appName:'CantonReel Studio', tagline:'Long video to highlights · Multi-track subtitles · All-in-one editor', general:'Simple mode', advanced:'Pro mode',
  step1:'Step 1: Pick your video', step2:'Step 2: Describe it, choose style & format', step3:'Step 3: One-tap highlights, preview, export',
  importMedia:'Import video / audio / images', importHint:'Files stay on this device and are never uploaded. First open needs network; then it works offline.',
  demo:'Try the demo project', mediaLib:'Media library', timeline:'Timeline', preview:'Preview', play:'Play', pause:'Pause',

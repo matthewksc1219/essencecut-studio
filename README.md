@@ -1,4 +1,6 @@
-# 精剪工坊 EssenceCut Studio v2.2.0
+# 精剪工坊 CantonReel Studio v2.2.1
+
+> **v2.2.1 改名**：英文名由 EssenceCut Studio 改為 **CantonReel Studio**（Kenny 2026-12-20 揀定；因海外近似產品 Essence Cut AI 混淆風險，見 docs/名稱查冊.md 同 docs/英文名候選研究.md）。中文名「精剪工坊」、GitHub 倉庫名 `essencecut-studio` 同 Pages 連結保留唔改，免連結失效；內部檔名 `desktop/essencecut.py`、本機儲存 key 等相容識別保留。官方商標檢索未完成，唔係清權，冇申請商標/域名/社交。
 
 > **v2.2.0 下一批**：名稱初步查冊（docs/名稱查冊.md；海外已有近似產品 Essence Cut AI，英文名有混淆風險，香港官方檢索要驗證碼未完成，唔扮清權、唔申請唔買域名）、CSP meta 加固＋自架安全標頭範例（docs/SECURITY_HEADERS.md，內嵌 script 仍要 unsafe-inline 誠實標示）、無障礙 WCAG 審核（docs/WCAG_AUDIT.md；橙掣對比 2.57→6.34:1、觸控目標 44px、prefers-reduced-motion、skip link）、粵語拼音搜尋逐字稿（唔分聲調都得）＋拼音字幕匯出（覆蓋率/未知字標示）、直播精華模式（章節/彈幕 CSV/JSON 標記匯入、高潮密度建議、三個直播預設）、封面變體批量（多標題×四構圖、安全區檢查、A/B 清單 CSV）、效能審核（檔案大小預算、零第三方請求、logo 用細圖示）、分享 SEO（og/twitter 卡、canonical、JSON-LD，分享圖用程式圖示唔用真人相）。三語 674 keys。冇廣告、MIT、只上 GitHub。
 >
@@ -73,7 +75,7 @@ Long video to highlights · multi-track subtitles · No-Idea Rescue Station · a
 ## 誠實界線
 - 無 Key 本機規則搵精華/出 idea，唔假裝真 AI 生片。
 - v1.1 三功能：人臉追蹤（瀏覽器 FaceDetector 有先自動，只偵測位置唔識別身份/唔存模板，冇就手動焦點；桌面 CLI 讀焦點關鍵幀 crop 跟隨）；本機語音辨識（瀏覽器 SpeechRecognition 廣東話優先，有先用；桌面 `--transcribe` 本地 Whisper 類，冇工具畀安裝引導，唔內置模型、唔上傳，真質素未驗）；節拍切鏡（WebAudio/CLI `--beats` 能量峰值，BPM 係估計，切點吸附可手動移）。
-- 集數由用家決定：一般模式大卡揀 1–30 集（唔預設逼 6 集），每集時長/段數自定。名稱定案「精剪工坊 EssenceCut Studio」（Kenny 2026-12-19 拍板；正式商標/域名/社交仍未查，公開前必須查，唔註冊）。
+- 集數由用家決定：一般模式大卡揀 1–30 集（唔預設逼 6 集），每集時長/段數自定。名稱定案「精剪工坊 CantonReel Studio」（原名 EssenceCut Studio，Kenny 2026-12-20 改名拍板；正式商標/域名/社交官方檢索未完成，唔註冊）。
 - AI Agent 最多 5 個自帶 Key（本地/免費優先），只存裝置，匯出剔除，費用自付。
 - 冇廣告版、免費開源、任何人都可以用全部功能：唔賣廣告、冇廣告位、冇付費牆，教會模式一樣冇廣告。本項目以 MIT License 開源（見 LICENSE 檔），免費任何人可用、可用於任何用途，保留版權聲明即可。
 - 本機功能唔設分鐘上限；長片效能視裝置，桌面版適合長片批量。

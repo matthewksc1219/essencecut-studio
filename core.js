@@ -1,4 +1,4 @@
-/* EssenceCut Studio core logic — shared by WebApp (browser) and Node tests. MIT-style original code. */
+/* CantonReel Studio core logic — shared by WebApp (browser) and Node tests. MIT-style original code. */
 (function (root, factory) { if (typeof module === 'object' && module.exports) module.exports = factory(); else root.EssenceCore = factory(); })(typeof self !== 'undefined' ? self : this, function () {
 'use strict';
 const uid = (p) => (p || 'id') + '-' + Math.random().toString(36).slice(2, 9);
@@ -1267,7 +1267,7 @@ function scriptRescuePlan(manuscript, cues, opts) { opts = opts || {};
 
 /* ---------- v1.3: prompt-first, Jyutping, schedule, performance, image-text,
    genre presets, link guide, dubbing guide, long-video, emoji captions, handover ---------- */
-const VERSION = '2.2.0';
+const VERSION = '2.2.1';
 const CN_NUM = { '一':1,'二':2,'兩':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'廿':20,'卅':30 };
 function cnNum(s) { s = String(s || '').trim(); if (/^\d+$/.test(s)) return +s;
   if (s.length === 1) return CN_NUM[s] || null;
@@ -1457,7 +1457,7 @@ function schedulePlan(episodes, opts) {
 function icsEscape(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); }
 function scheduleICS(plan, opts) {
   opts = opts || {}; const items = (plan && plan.items) || plan || [];
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//EssenceCut Studio//Schedule Draft//ZH'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CantonReel Studio//Schedule Draft//ZH'];
   items.forEach((it, i) => { const dt = String(it.datetime || '').replace(/[-:]/g, '').replace('T', 'T').slice(0, 15);
     lines.push('BEGIN:VEVENT', 'UID:essencecut-ep' + it.ep + '-' + dt + '@local',
       'DTSTART:' + dt, 'SUMMARY:' + icsEscape('發布草稿 第' + it.ep + '集 ' + it.title),
@@ -1848,7 +1848,7 @@ function settingsImport(pack) {
 }
 function configToml(settings) {
   const s = sanitizeProject(settings || {});
-  const lines = ['# EssenceCut Studio settings (no keys in this file — enter your own in the app)',
+  const lines = ['# CantonReel Studio settings (no keys in this file — enter your own in the app)',
     '[essencecut]'];
   const flat = {};
   const walk = (v, prefix) => { if (v && typeof v === 'object' && !Array.isArray(v))
@@ -3966,7 +3966,7 @@ function redactDiagnostic(text) {
 }
 function diagnosticReport(err, context) {
   const c = context || {};
-  const lines = ['EssenceCut diagnostic v' + VERSION,
+  const lines = ['CantonReel diagnostic v' + VERSION,
     'when: ' + (c.when || ''), 'stage: ' + (c.stage || 'unknown'),
     'browser: ' + redactDiagnostic(c.userAgent || ''),
     'clips: ' + (c.clipCount == null ? '?' : c.clipCount) + ' cues: ' + (c.cueCount == null ? '?' : c.cueCount),
@@ -4053,7 +4053,7 @@ function translationMemoryOps(memory, action, pair) {
   return { memory: mem, count: Object.keys(mem).length };
 }
 const DEPENDENCIES_V21 = [
-  { name: 'EssenceCut Studio 本體', licence: 'MIT', note: '自家程式碼' },
+  { name: 'CantonReel Studio 本體', licence: 'MIT', note: '自家程式碼' },
   { name: 'FFmpeg（桌面，用戶自裝）', licence: 'LGPL/GPL（視 build）', note: '唔捆綁，用戶自己安裝' },
   { name: 'Whisper 工具（桌面，可選）', licence: 'MIT / Apache-2.0（視工具）', note: '唔自動下載模型' },
   { name: 'PyInstaller（打包，可選）', licence: 'GPLv2 連分發例外', note: '只用嚟打包桌面版' },
@@ -4226,7 +4226,7 @@ function perfAuditV22(sizes) {
     note: '首屏只載入同源靜態檔，零第三方請求；PWA 快取後離線開。真機載入時間未量度，唔扮跑分。' };
 }
 function seoMetaV22() {
-  return { title: '精剪工坊 EssenceCut Studio — 長片變精華剪接台',
+  return { title: '精剪工坊 CantonReel Studio — 長片變精華剪接台',
     description: '免費開源、冇廣告：長影片自動剪多段精華、必有重點字、多語字幕、Timeline 微調、一片多版同發布包。原片只喺裝置處理。',
     url: 'https://matthewksc1219.github.io/essencecut-studio/',
     image: 'https://matthewksc1219.github.io/essencecut-studio/icons/icon-512.png',

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""精剪工坊 EssenceCut Studio — desktop CLI renderer.
+"""精剪工坊 CantonReel Studio（原名 EssenceCut Studio）— desktop CLI renderer.
 
 Reads a project JSON exported from the WebApp and renders with the system
 FFmpeg: trim/concat clips, crop-or-blur-pad to the target format, burn the
@@ -2062,8 +2062,8 @@ def _force_utf8_stdio():
 
 def main(argv=None):
     _force_utf8_stdio()
-    ap = argparse.ArgumentParser(description="EssenceCut Studio desktop renderer / 精剪工坊桌面渲染")
-    ap.add_argument("--version", action="version", version="EssenceCut Studio v2.1.1")
+    ap = argparse.ArgumentParser(description="CantonReel Studio desktop renderer / 精剪工坊桌面渲染")
+    ap.add_argument("--version", action="version", version="CantonReel Studio v2.2.1")
     ap.add_argument("--project", help="project JSON exported from WebApp")
     ap.add_argument("--media-dir", default=".", help="folder containing source media files")
     ap.add_argument("--out", help="output .mp4/.mkv/.webm (or .srt/.json for --transcribe/--beats)")

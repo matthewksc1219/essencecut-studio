@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.2.1 — 2026-12-20
+改名批：英文名由 EssenceCut Studio 改為 CantonReel Studio（Kenny 揀定首選候選；海外近似產品 Essence Cut AI 混淆風險，見 docs/名稱查冊.md、docs/英文名候選研究.md 一併上載）。中文名「精剪工坊」不變；GitHub 倉庫名 essencecut-studio 同 Pages 連結保留唔改免失效；介面三語/title/og/manifest/README/docs/桌面 --version/水印預設改新名，舊名只喺改名說明標原名；內部檔名 desktop/essencecut.py、本機儲存 key、備份格式等相容識別保留。官方商標檢索要驗證碼未完成，唔扮清權，冇申請商標/域名/社交。冇廣告、MIT、只上 GitHub。
+未驗：官方商標查冊、域名註冊狀態、社交帳號可用性、真長片、真機、Safari、4K、CI。
+
 ## v2.2.0 — 2026-12-20
 名稱查冊/安全無障礙/拼音直播封面批：名稱初步查冊 docs/名稱查冊.md（海外近似產品 Essence Cut AI 同類 AI 剪片，EssenceCut 英文名混淆風險中高；「精剪工坊」未見同類香港產品同名；香港商標註冊處官方檢索要驗證碼未完成，唔扮清權；域名未能可靠核實、社交未見明確同名但唔等於可用；只查唔申請唔買域名，唔係法律意見）；CSP meta 加固（object-src none/base-uri self/form-action self/worker/manifest 限制）＋docs/SECURITY_HEADERS.md 自架標頭範例（GitHub Pages 設唔到標頭、內嵌 script 仍要 unsafe-inline、connect-src 容許用戶 AI 端點同 localhost，誠實標示）；無障礙 WCAG 審核 docs/WCAG_AUDIT.md（橙掣白字 2.57:1 改深字 6.34:1、chip/summary 觸控 44px、prefers-reduced-motion、skip link、救援掣 aria-label；唔係認證，真螢幕閱讀器未驗）；粵語拼音搜尋逐字稿（唔分聲調、字典 958 字覆蓋率誠實）＋拼音字幕匯出 SRT/VTT/ASS/TTML/SBV；直播精華模式（章節/彈幕 CSV/JSON 標記匯入唔顯示用戶名、密度高潮建議、三預設）；封面變體批量（多標題×四構圖、安全區字數檢查、A/B 清單 CSV）；效能審核（大小預算、零第三方請求、header logo 改 64px 圖示）；分享 SEO（description/og/twitter/canonical/JSON-LD SoftwareApplication，分享圖用程式圖示）。三語 674 keys。冇廣告、MIT、只上 GitHub。
 未驗：真長片、真 AI/素材 Key、真機、Safari、4K、官方商標查冊、域名註冊狀態、社交帳號可用性、真螢幕閱讀器、CI。
