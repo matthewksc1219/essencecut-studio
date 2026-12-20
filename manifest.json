@@ -1,5 +1,5 @@
 {
-  "version": "2.3.0",
+  "version": "2.4.0",
   "files": {
     "index.html": "d6c94c94f67a18f497dfc166947fed8897fc476740de2edc8f10c778d1692194",
     "core.js": "0600f83a88c74d0b30d62492b696c3a99d02df773ce09b477f9a96aa388cd35c",
@@ -22,7 +22,7 @@
     "docs/en/README.md": "ce9171a41a6caea33cbe7aef9d934438fd5893b0f35788d59c6904ad7abbaada",
     "tests/test_core.js": "d4b39b8f43a257e16928996d2af809eb902df3f52b84414f66e34e837cdd6a1c",
     "tests/test_cli.py": "568fa065e4cf41952d6fad6dccba2431d923b80f8ca60997429b557f492dd005",
-    "scripts/automate.py": "1d2e1d512c379fa258841b9e24b1d1dce2aee9a39e7de5c6818453bbc780ba73",
+    "scripts/automate.py": "0982cac94605fab7d325a2e21f72f40c7074ac7251e3e045d8e7005fd9f3f1bd",
     "scripts/package_desktop.py": "80a9787ce62d83797481475a301cf1714178916cacf38453fc52df313866087d",
     "CHANGELOG.md": "1d96d8326b625e41a861e09c9bdeb3f2345cd64e4cd6b9ec92c83cddefa18d2d",
     "LICENSE": "d73f0674f19d00e01f42ff17544cb928f80902505ce3b7397827b0ddbb3b9e3c",
@@ -33,5 +33,5 @@
     ".github/workflows/ci.yml": "bdcb4ed66ab098fb7e4d37ce0de16509bda783afa7f1028388095bc15f2f0b59",
     ".github/workflows/build.yml": "85e9b46447ca4de16abd7f674749326a96b75c1070378efc02cd90775c9ccecc"
   },
-  "zip_sha256": "467d2bad3d43fac944bd0fb71f145f492c36268ec56b3212a0bbbe32c6d82d16"
+  "zip_sha256": "c35d6ab77440cf930b1f0616027da30248016449911398792cec6c27d6f42381"
 }

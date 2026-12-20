@@ -42,7 +42,9 @@ def main():
             z.writestr("EssenceCutStudio/" + rel, data)
     zip_hash = hashlib.sha256(open(zip_path, "rb").read()).hexdigest()
     with open(os.path.join(ROOT, "manifest.json"), "w", encoding="utf-8") as fh:
-        json.dump({"version": "2.3.0", "files": manifest, "zip_sha256": zip_hash}, fh, indent=2)
+        core = open(os.path.join(ROOT, "core.js"), encoding="utf-8").read()
+        ver = re.search(r"const VERSION = '([0-9.]+)'", core).group(1)
+        json.dump({"version": ver, "files": manifest, "zip_sha256": zip_hash}, fh, indent=2)
     print(f"zip: {zip_path} sha256={zip_hash}")
     failed = [n for n, rc in steps if rc]
     print("PIPELINE:", "FAILED " + ",".join(failed) if failed else "ALL GREEN")
