@@ -2,6 +2,7 @@
 
 ## v2.1.1 — 2026-12-20
 跨平台打包修復（CI run 50614486150 Windows/macOS Tests 失敗）：drawtext 改 expansion=none，% 字面顯示唔再 \% 跳脫（新 FFmpeg「Stray %」）；drawtext 自動揀系統字型 fontfile（Windows 微軟正黑/雅黑、macOS PingFang、Linux Noto CJK，ffmpeg-full 無 fontconfig 預設字型都出到字）；字幕/LUT 路徑 Windows 磁碟機冒號單反斜線跳脫（雙反斜線會令冒號變選項分隔符、路徑尾段被當 original_size 解析，CI run 50617072766 Windows 9 項失敗根源；本地以冒號+~+空格路徑真 FFmpeg 重現同驗證）；subprocess 統一 UTF-8 解碼（Windows cp1252 唔再爆中文輸出）；測試暫存目錄 ignore_cleanup_errors（Windows 檔案鎖）。新增跨平台回歸測試 4 個（RUNNER~1 暫存路徑模擬+真渲染）。冇廣告、MIT。
+CLI `--help`／無參數顯示用法 exit 0（CI Smoke test CLI 回歸測試 3 個）。
 未驗：Windows/macOS CI 重跑結果（上載後觸發）、真機。
 
 ## v2.1.0 — 2026-12-20

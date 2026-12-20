@@ -909,3 +909,28 @@ class TestCrossPlatform(unittest.TestCase):
                                encoding="utf-8", errors="replace")
             self.assertEqual(r.returncode, 0, r.stderr[-1500:])
             self.assertNotIn("original_size", r.stderr)
+
+class TestCliHelp(unittest.TestCase):
+    # Regression: CI Smoke test CLI runs `essencecut --help`; --help and
+    # no-args must print usage and exit 0 (never "unrecognized arguments").
+    def _run_cli(self, *cli_args):
+        script = os.path.join(os.path.dirname(__file__), "..", "desktop", "essencecut.py")
+        return subprocess.run([sys.executable, script, *cli_args],
+                              capture_output=True, text=True,
+                              encoding="utf-8", errors="replace")
+    def test_help_exit_zero(self):
+        for flag in ("--help", "-h"):
+            r = self._run_cli(flag)
+            self.assertEqual(r.returncode, 0, r.stderr[-500:])
+            self.assertIn("usage:", r.stdout)
+            self.assertNotIn("unrecognized arguments", r.stdout + r.stderr)
+    def test_no_args_exit_zero(self):
+        r = self._run_cli()
+        self.assertEqual(r.returncode, 0, r.stderr[-500:])
+        self.assertIn("usage:", r.stdout)
+    def test_main_no_args_returns_zero(self):
+        import contextlib, io
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            self.assertEqual(ec.main([]), 0)
+        self.assertIn("usage:", buf.getvalue())

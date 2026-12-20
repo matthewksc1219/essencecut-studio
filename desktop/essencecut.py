@@ -2152,6 +2152,11 @@ def main(argv=None):
                     help="v2.1 convert subtitle file (SRT/VTT/ASS/TTML/SBV) to --out")
     ap.add_argument("--to", choices=["srt", "vtt", "ass", "ssa", "ttml", "sbv"],
                     help="--subtitle-convert target format")
+    # No arguments (e.g. double-click / smoke test): show usage, exit 0.
+    # --help/-h are handled by argparse itself (prints help, exit 0).
+    if not (sys.argv[1:] if argv is None else argv):
+        ap.print_help()
+        return 0
     args = ap.parse_args(argv)
     if args.portable:
         print("精剪工坊桌面版：單檔便攜、免安裝、免管理員權限；WebApp 開網址即用。")
