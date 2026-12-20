@@ -88,7 +88,7 @@ label{max-width:100%}
 </header>
 <main id="main">
  <section class="card" id="essenceCard" style="border:2px solid var(--acc)">
-  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.8.0</span></h2>
+  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.9.0</span></h2>
   <p class="hint" data-ess="v15Hint"></p>
   <div class="chips" role="navigation" aria-label="essence steps">
    <button class="chip" data-essgo="essS1" data-ess="essStep1"></button>
@@ -649,7 +649,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'2.8.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'2.9.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true,trimStart:0,offset:0,licence:''},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -4734,7 +4734,7 @@ $id('v26EncFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
 $id('v26NamingBtn').onclick=()=>{
  const plats=['shorts','reels','youtube','bilibili'];
  const r=C.namingBatchV26($id('v26Tpl').value,plats.map(pl=>({project:P.title||'essencecut',
-  platform:pl,ratio:P.format||'9:16',quality:P.quality||'1080p',version:'2.8.0'})),[]);
+  platform:pl,ratio:P.format||'9:16',quality:P.quality||'1080p',version:'2.9.0'})),[]);
  P.namingTemplateV26=$id('v26Tpl').value;save();
  $id('v26NamingOut').innerHTML=hint(esc(r.note))+r.names.map(n=>hint('📄 '+esc(n))).join('')+
   hint('變量：{date} {project} {title} {version} {platform} {ratio} {quality} {index}');};
@@ -5171,4 +5171,142 @@ $id('langSel').addEventListener('change',()=>setTimeout(paint,280));
 new MutationObserver(()=>paint()).observe(document.documentElement,
  {attributes:true,attributeFilter:['lang']});
 },3600);
+</script>
+<script>
+/* v2.9 translation memory / cover series / template library / waveform / rhythm / compare / verify / a11y */
+setTimeout(function(){
+'use strict';
+const $id=id=>document.getElementById(id);
+if(!$id('essenceCard')||$id('v29Card'))return;
+const card=document.createElement('section');card.className='card';card.id='v29Card';
+card.style.border='2px solid var(--acc)';
+card.innerHTML='<h2>🧠 <span data-v29="v29Title"></span> <span class="badge">v2.9.0</span></h2>'+
+ '<p class="hint" data-v29="v29Hint"></p>'+
+ '<details><summary data-v29="v29Tm"></summary><textarea id="v29TmText" rows="3" style="width:100%"></textarea>'+
+ '<div class="chips"><button id="v29TmBtn"></button><button id="v29TmLearn"></button><button id="v29TmExport"></button></div><div id="v29TmOut" role="status"></div></details>'+
+ '<details><summary data-v29="v29Cover"></summary><textarea id="v29CoverText" rows="3" style="width:100%"></textarea>'+
+ '<div class="chips"><button id="v29CoverBtn"></button></div><div id="v29CoverOut" role="status"></div></details>'+
+ '<details><summary data-v29="v29Tpl"></summary><input id="v29TplQ" style="width:100%">'+
+ '<div class="chips"><button id="v29TplBtn"></button><button id="v29TplExport"></button></div><div id="v29TplOut" role="status"></div></details>'+
+ '<details><summary data-v29="v29Wave"></summary><textarea id="v29WaveText" rows="3" style="width:100%"></textarea>'+
+ '<div class="chips"><button id="v29WaveBtn"></button></div><div id="v29WaveOut" role="status"></div></details>'+
+ '<details><summary data-v29="v29Rhythm"></summary><select id="v29RhythmPreset"><option value="elder"></option><option value="child"></option><option value="standard" selected></option></select>'+
+ '<div class="chips"><button id="v29RhythmBtn"></button></div><div id="v29RhythmOut" role="status"></div></details>'+
+ '<details><summary data-v29="v29Compare"></summary><div class="chips"><button id="v29CompareBtn"></button></div><div id="v29CompareOut" role="status"></div></details>'+
+ '<details><summary data-v29="v29Verify"></summary><div class="chips"><button id="v29VerifyBtn"></button></div><div id="v29VerifyOut" role="status"></div></details>'+
+ '<details><summary data-v29="v29A11y"></summary><div class="chips"><button id="v29A11yBtn"></button></div><div id="v29A11yOut" role="status"></div></details>';
+const anchor=$id('v28Card')||$id('essenceCard');anchor.after(card);
+function hint(h){return '<p class="hint">'+h+'</p>';}
+function load(k,d){try{return JSON.parse(localStorage.getItem(k)||'null')||d;}catch(e){return d;}}
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+let tm=load('ec-v29-tm',[]), userTpl=load('ec-v29-templates',[]);
+function cues(){return (P.subTracks&&P.subTracks[0]&&P.subTracks[0].cues)||[];}
+function paint(){
+ card.querySelectorAll('[data-v29]').forEach(el=>el.textContent=t(el.dataset.v29));
+ ['v29TmBtn','v29TmLearn','v29TmExport','v29CoverBtn','v29TplBtn','v29TplExport',
+  'v29WaveBtn','v29RhythmBtn','v29CompareBtn','v29VerifyBtn','v29A11yBtn']
+  .forEach(id=>{const el=$id(id);if(el)el.textContent=t(id);});
+ $id('v29TmText').placeholder=t('v29TmPh');$id('v29CoverText').placeholder=t('v29CoverPh');
+ $id('v29TplQ').placeholder=t('v29TplPh');$id('v29WaveText').placeholder=t('v29WavePh');
+ const sel=$id('v29RhythmPreset');
+ sel.options[0].textContent=t('v29PresetElder');sel.options[1].textContent=t('v29PresetChild');
+ sel.options[2].textContent=t('v29PresetStd');
+}
+$id('v29TmBtn').onclick=()=>{
+ const lines=$id('v29TmText').value.split(/\n/).map(x=>x.trim()).filter(Boolean);
+ const r=C.tmV29(tm,'suggest',{sentences:lines.length?lines:cues().map(c=>c.text)});
+ $id('v29TmOut').innerHTML=hint(esc(r.note)+'｜記憶 '+r.entries.length+' 句對｜命中 '+r.matched)+
+  r.suggestions.slice(0,12).map(x=>hint(esc(x.text)+(x.suggestion?
+   ' → '+esc(x.suggestion.target)+'（相似度 '+Math.round(x.suggestion.similarity*100)+'%'+
+   (x.suggestion.exact?'，完全相同':'')+'，逐項確認先套用）':' → 未有相似句，唔填假翻譯'))).join('');};
+$id('v29TmLearn').onclick=()=>{
+ const tr=P.subTracks||[];const pairs=[];
+ if(tr.length>=2)(tr[0].cues||[]).forEach((c,i)=>{const o=(tr[1].cues||[])[i];
+  if(o)pairs.push({source:c.text,target:o.text,lang:tr[1].lang||''});});
+ const r=C.tmV29(tm,'learn',{pairs});tm=r.entries;store('ec-v29-tm',tm);
+ $id('v29TmOut').innerHTML=hint(pairs.length?'✓ 已學 '+pairs.length+' 句對（首兩條字幕軌對齊），記憶共 '+tm.length+' 句對。':
+  '要有兩條字幕軌（原文+譯文）先學到句對；未學任何嘢，唔扮有記憶。');};
+$id('v29TmExport').onclick=()=>{const r=C.tmV29(tm,'export');
+ downloadText('cantonreel-translation-memory.json',r.text,'application/json');};
+$id('v29CoverBtn').onclick=()=>{
+ const titles=$id('v29CoverText').value.split(/\n/).map(x=>x.trim()).filter(Boolean);
+ const r=C.coverSeriesV29(titles.length?titles:[P.title||'精華短片'],{ratio:P.format||'9:16'});
+ $id('v29CoverOut').innerHTML=hint(esc(r.note)+'｜統一字級 '+r.fontPx+'px｜安全 '+r.safeCount+'/'+r.rows.length)+
+  r.rows.map(x=>hint((x.safe?'🟢 ':'🟡 ')+esc(x.fileName)+'｜'+esc(x.lines.join(' / '))+
+   (x.warning?'｜⚠ '+esc(x.warning):''))).join('')+
+  '<div class="chips"><button id="v29CoverDl">下載封面清單</button></div>';
+ $id('v29CoverDl').onclick=()=>downloadText('cantonreel-cover-series.txt',r.list);};
+function renderTpl(){
+ const r=C.templateLibraryV29(userTpl,'search',{query:$id('v29TplQ').value});
+ $id('v29TplOut').innerHTML=hint(esc(r.note)+'｜分類：'+esc(r.categories.join('、')))+
+  r.results.map(x=>hint((x.builtin?'📦 ':'⭐ ')+esc(x.preview)+
+   (x.builtin?'':' <button class="chip v29fav" data-id="'+esc(x.id)+'">'+(x.favourite?'取消收藏':'收藏')+'</button>'))).join('');
+ $id('v29TplOut').querySelectorAll('.v29fav').forEach(b=>b.onclick=()=>{
+  userTpl=C.templateLibraryV29(userTpl,'fav',{id:b.dataset.id}).user;
+  store('ec-v29-templates',userTpl);renderTpl();});}
+$id('v29TplBtn').onclick=renderTpl;$id('v29TplQ').oninput=renderTpl;
+$id('v29TplExport').onclick=()=>{const r=C.templateLibraryV29(userTpl,'export');
+ downloadText('cantonreel-template-library.json',r.text,'application/json');};
+$id('v29WaveBtn').onclick=()=>{
+ const ops=$id('v29WaveText').value.split(/\n/).map(line=>{
+  const m=line.trim().split(/\s+/);return{type:m[0],start:+m[1],end:+m[2]};})
+  .filter(x=>x.type&&!isNaN(x.start)&&!isNaN(x.end));
+ const dur=(P.clips||[]).reduce((a,c)=>a+Math.max(0,(+c.end||0)-(+c.start||0)),0);
+ const r=C.waveformEditV29(ops,{duration:dur||undefined});
+ $id('v29WaveOut').innerHTML=hint(esc(r.note))+
+  hint('剪走 '+r.cutSec+' 秒'+(r.keptSec!=null?'｜保留 '+r.keptSec+' 秒':'')+
+   '｜靜音段 '+r.mutes.length+'｜標記 '+r.markers.length)+
+  hint(esc(r.desktop));};
+$id('v29RhythmBtn').onclick=()=>{
+ const r=C.subtitleRhythmV29(cues(),{preset:$id('v29RhythmPreset').value});
+ $id('v29RhythmOut').innerHTML=hint(esc(r.note))+
+  (r.rows.length?hint('熱圖 '+r.heatmap+'｜平均 '+r.avgCps+' 字/秒｜過密 '+r.hotCount+' 句')+
+   r.rows.filter(x=>x.heat==='hot').slice(0,10).map(x=>hint('🔴 '+x.cps+' 字/秒｜'+
+    esc(x.text)+'｜建議：'+esc(x.splitSuggestion))).join('')
+   :hint('未有字幕；匯入或生成字幕後再分析。'));};
+$id('v29CompareBtn').onclick=()=>{
+ const clips=P.clips||[];
+ const alt=clips.filter((c,i)=>i%2===0);
+ const r=C.versionCompareV29([{name:'目前版本',clips},{name:'備選（隔段）',clips:alt}],
+  {mustHave:P.keep||'',mergeIndexes:[0,1]});
+ $id('v29CompareOut').innerHTML=hint(esc(r.note))+
+  r.rows.map(x=>hint('🎬 '+esc(x.name)+'｜'+x.clipCount+' 段｜'+x.durSec+' 秒'+
+   (x.avgScore!=null?'｜平均分 '+x.avgScore:'')+
+   (x.keywordCoverage!=null?'｜必有字覆蓋 '+x.keywordCoverage+'%':'')+
+   (x.keywordMissing.length?'｜缺：'+esc(x.keywordMissing.join('、')):''))).join('')+
+  hint('合併去重後 '+r.merged.clipCount+' 段、'+r.merged.durSec+' 秒（唔自動套用）。');};
+$id('v29VerifyBtn').onclick=()=>{
+ const dur=(P.clips||[]).reduce((a,c)=>a+Math.max(0,(+c.end||0)-(+c.start||0)),0);
+ const est=C.estimateOutput?C.estimateOutput({totalSec:dur||60,quality:P.quality,ratio:P.format}):null;
+ const hist=load('ec-v28-exports',[]);
+ const r=C.exportVerifyV29({ok:dur>0,fileName:(P.title||'cantonreel')+'.mp4',
+  format:P.format,quality:P.quality,platform:P.platform,fps:P.fps,durSec:dur,
+  estMB:est&&est.sizeMB,actualMB:null,settings:P,
+  qcInput:{file:{size:dur>0?1024:0,duration:dur,expectedDuration:dur},cues:cues()}},hist);
+ store('ec-v28-exports',r.history);
+ $id('v29VerifyOut').innerHTML=hint(esc(r.note)+'｜QC '+r.qc.score+' 分（'+r.qc.grade+'）'+
+  (r.deviationPct!=null?'｜大小偏差 '+r.deviationPct+'%':''))+
+  r.advice.map(a=>hint('• '+esc(a))).join('');};
+$id('v29A11yBtn').onclick=()=>{
+ const unlabelled=[],touch=[],seen=new Set();
+ document.querySelectorAll('button,input,select,textarea,a[href]').forEach(el=>{
+  const name=(el.getAttribute('aria-label')||el.textContent||el.placeholder||'').trim();
+  if(!name&&el.id&&!seen.has(el.id)){seen.add(el.id);unlabelled.push(el.id);}
+  const r=el.getBoundingClientRect();
+  if(r.width>0&&r.height>0&&(r.height<44||r.width<24)&&el.id)
+   touch.push({id:el.id,w:Math.round(r.width),h:Math.round(r.height)});});
+ const r=C.a11yAuditV29({positiveTabindex:document.querySelectorAll('[tabindex]:not([tabindex="-1"]):not([tabindex="0"])').length,
+  unlabelled,touchTargets:touch.slice(0,40)});
+ $id('v29A11yOut').innerHTML=hint(esc(r.note)+'｜🟢 '+r.green+'/'+r.total+'（'+r.score+' 分）')+
+  r.rows.map(x=>hint((x.level==='green'?'🟢 ':'🟡 ')+esc(x.label)+'：'+esc(x.detail)+
+   (x.jump&&document.getElementById(x.jump)?
+    ' <button class="chip v29jump" data-id="'+esc(x.jump)+'">跳去修復</button>':''))).join('');
+ $id('v29A11yOut').querySelectorAll('.v29jump').forEach(b=>b.onclick=()=>{
+  const el=document.getElementById(b.dataset.id);
+  if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.focus&&el.focus();}});};
+paint();renderTpl();
+$id('langSel').addEventListener('change',()=>setTimeout(paint,280));
+new MutationObserver(()=>paint()).observe(document.documentElement,
+ {attributes:true,attributeFilter:['lang']});
+},3800);
 </script>
