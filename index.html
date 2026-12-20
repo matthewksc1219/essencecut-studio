@@ -88,7 +88,7 @@ label{max-width:100%}
 </header>
 <main id="main">
  <section class="card" id="essenceCard" style="border:2px solid var(--acc)">
-  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v3.0.0</span></h2>
+  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v3.1.0</span></h2>
   <p class="hint" data-ess="v15Hint"></p>
   <div class="chips" role="navigation" aria-label="essence steps">
    <button class="chip" data-essgo="essS1" data-ess="essStep1"></button>
@@ -649,7 +649,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'2.9.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'3.1.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true,trimStart:0,offset:0,licence:''},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -5430,4 +5430,173 @@ $id('langSel').addEventListener('change',()=>setTimeout(()=>{paint();renderNav()
 new MutationObserver(()=>paint()).observe(document.documentElement,
  {attributes:true,attributeFilter:['lang']});
 },4000);
+</script>
+<script>
+/* v3.1 trial wizard / error rescue / handover / subtitle match / tags / watermark / backup / update */
+setTimeout(function(){
+'use strict';
+const $id=id=>document.getElementById(id);
+if(!$id('essenceCard')||$id('v31Card'))return;
+const card=document.createElement('section');card.className='card';card.id='v31Card';
+card.style.border='2px solid var(--acc)';
+card.innerHTML='<h2>🛟 <span data-v31="v31Title"></span> <span class="badge">v3.1.0</span></h2>'+
+ '<p class="hint" data-v31="v31Hint"></p>'+
+ '<details open><summary data-v31="v31Wizard"></summary><div class="chips"><button id="v31WizardBtn"></button></div><div id="v31WizardOut" role="status"></div></details>'+
+ '<details><summary data-v31="v31Error"></summary><input id="v31ErrorQ" style="width:100%">'+
+ '<div class="chips"><button id="v31ErrorBtn"></button><button id="v31DiagDl"></button></div><div id="v31ErrorOut" role="status"></div></details>'+
+ '<details><summary data-v31="v31Handover"></summary><div class="chips"><button id="v31HandoverBtn"></button></div><div id="v31HandoverOut" role="status"></div></details>'+
+ '<details><summary data-v31="v31Match"></summary><textarea id="v31MatchIn" rows="6" style="width:100%"></textarea>'+
+ '<div class="chips"><button id="v31MatchBtn"></button></div><div id="v31MatchOut" role="status"></div></details>'+
+ '<details><summary data-v31="v31Tags"></summary><input id="v31TagsIn" style="width:100%">'+
+ '<div class="chips"><button id="v31TagsBtn"></button><button id="v31TagsAdd"></button></div><div id="v31TagsOut" role="status"></div></details>'+
+ '<details><summary data-v31="v31Watermark"></summary><input id="v31WmText" style="width:100%">'+
+ '<div class="chips"><label><input type="checkbox" id="v31WmOn"> <span id="v31WmOnLbl"></span></label>'+
+ '<select id="v31WmPos"></select><label>α <input type="range" id="v31WmAlpha" min="5" max="100" value="75" style="width:110px"></label>'+
+ '<button id="v31WatermarkBtn"></button></div><div id="v31WatermarkOut" role="status"></div></details>'+
+ '<details><summary data-v31="v31Backup"></summary><div class="chips"><button id="v31BackupBtn"></button><button id="v31BackupMark"></button></div><div id="v31BackupOut" role="status"></div></details>'+
+ '<details><summary data-v31="v31Update"></summary><div class="chips"><button id="v31UpdateBtn"></button></div><div id="v31UpdateOut" role="status"></div></details>';
+const anchor=$id('v30Card')||$id('essenceCard');anchor.after(card);
+function hint(h){return '<p class="hint">'+h+'</p>';}
+function load(k,d){try{return JSON.parse(localStorage.getItem(k)||'null')||d;}catch(e){return d;}}
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function jumpBtn(target){return target&&$id(target)?
+ ' <button class="chip v31jump" data-id="'+esc(target)+'">'+esc(t('v31Jump'))+'</button>':'';}
+function wireJumps(root){root.querySelectorAll('.v31jump').forEach(b=>b.onclick=()=>{
+ const el=$id(b.dataset.id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});});}
+function paint(){
+ card.querySelectorAll('[data-v31]').forEach(el=>el.textContent=t(el.dataset.v31));
+ ['v31WizardBtn','v31ErrorBtn','v31DiagDl','v31HandoverBtn','v31MatchBtn',
+  'v31TagsBtn','v31TagsAdd','v31WatermarkBtn','v31BackupBtn','v31BackupMark','v31UpdateBtn']
+  .forEach(id=>{const el=$id(id);if(el)el.textContent=t(id);});
+ $id('v31ErrorQ').placeholder=t('v31ErrorPh');
+ $id('v31MatchIn').placeholder=t('v31MatchPh');
+ $id('v31TagsIn').placeholder=t('v31TagsPh');
+ $id('v31WmText').placeholder=t('v31WatermarkPh');
+ $id('v31WmOnLbl').textContent=t('v31Watermark');}
+$id('v31WmPos').innerHTML=C.WATERMARK_POS_V31.map(p=>
+ '<option value="'+p+'"'+(p==='bottom-right'?' selected':'')+'>'+p+'</option>').join('');
+let wizState=load('ec-v31-wizard',{});
+function renderWizard(){
+ const r=C.trialWizardV31(P,wizState,{exportHistory:load('ec-v28-exports',[])});
+ $id('v31WizardOut').innerHTML=hint(esc(r.note)+'｜進度 <strong>'+r.doneCount+'/'+r.total+
+  '（'+r.percent+'%）</strong>'+(r.currentStep?'｜下一步：'+esc(r.currentStep):'｜全部完成 🎉'))+
+  r.steps.map(s=>hint((s.passed?'☑ ':'☐ ')+'<strong>'+esc(s.label)+'</strong>｜通過條件：'+esc(s.pass)+
+   (s.autoPassed?'｜程式偵測已通過':s.manualDone?'｜人手確認':'')+
+   '<br>卡住自救：'+esc(s.rescue)+
+   ' <button class="chip v31step" data-id="'+esc(s.id)+'">'+esc(t(s.manualDone?'v31Undo':'v31Done'))+'</button>'+
+   jumpBtn(s.target))).join('')+
+  '<div class="chips"><button id="v31WizardDl">'+esc(t('v31WizardDl'))+'</button></div>';
+ $id('v31WizardOut').querySelectorAll('.v31step').forEach(b=>b.onclick=()=>{
+  wizState=C.trialWizardOpsV31(wizState,'toggle',b.dataset.id).state;
+  store('ec-v31-wizard',wizState);renderWizard();});
+ $id('v31WizardDl').onclick=()=>downloadText('cantonreel-trial-report.txt',r.report);
+ wireJumps($id('v31WizardOut'));}
+$id('v31WizardBtn').onclick=renderWizard;
+function renderError(){
+ const r=C.errorRescueV31($id('v31ErrorQ').value);
+ $id('v31ErrorOut').innerHTML=hint(esc(r.note)+'｜'+r.results.length+'/'+r.total)+
+  r.results.map(e=>hint('<strong>'+esc(e.code)+' '+esc(e.title)+'</strong><br>'+
+   e.steps.map((s,i)=>(i+1)+'. '+esc(s)).join('<br>'))).join('');}
+$id('v31ErrorBtn').onclick=renderError;$id('v31ErrorQ').oninput=renderError;
+$id('v31DiagDl').onclick=()=>{
+ const cues=(P.subTracks||[]).reduce((a,tr)=>a+(tr.cues||[]).length,0);
+ const wiz=C.trialWizardV31(P,wizState,{exportHistory:load('ec-v28-exports',[])});
+ const r=C.diagnosticPackV31({stage:'error-rescue',device:navigator.userAgent,
+  error:$id('v31ErrorQ').value,clipCount:(P.clips||[]).length,cueCount:cues,
+  mediaCount:(P.mediaManifest||[]).length,wizard:wiz});
+ downloadText('cantonreel-diagnostic.json',r.json,'application/json');};
+$id('v31HandoverBtn').onclick=()=>{
+ const r=C.desktopHandoverV31(P);
+ const chk=C.handoverRestoreCheckV31(r.manifest,
+  r.manifest.files.map(f=>f.name).concat(r.mediaNeeded));
+ $id('v31HandoverOut').innerHTML=hint(esc(r.note)+'｜校驗碼 <strong>'+esc(r.checksum)+
+  '</strong>｜還原檢查：'+chk.present+'/'+chk.total+'（'+esc(chk.note)+'）')+
+  '<pre style="white-space:pre-wrap;max-height:300px;overflow:auto">'+esc(r.listText)+'</pre>'+
+  '<div class="chips"><button id="v31HandoverDl">'+esc(t('v31HandoverDl'))+'</button></div>';
+ $id('v31HandoverDl').onclick=()=>{
+  downloadText('cantonreel-handover-list.txt',r.listText);
+  r.files.forEach(f=>downloadText(f.name,f.content,
+   f.name.endsWith('.json')?'application/json':'text/plain;charset=utf-8'));};};
+$id('v31MatchBtn').onclick=()=>{
+ const parts=$id('v31MatchIn').value.split(/\n\s*\n/);
+ const lines=s=>(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
+ let media=lines(parts[0]),subs=lines(parts[1]);
+ if(!subs.length&&media.length){
+  subs=media.filter(n=>/\.(srt|vtt|ass|ssa|ttml|sbv)$/i.test(n));
+  media=media.filter(n=>!/\.(srt|vtt|ass|ssa|ttml|sbv)$/i.test(n));}
+ if(!media.length){media=(P.mediaManifest||[]).map(m=>m.name).filter(Boolean);}
+ const r=C.subtitleBatchMatchV31(media,subs);
+ $id('v31MatchOut').innerHTML=hint(esc(r.note))+
+  r.pairs.map(p=>hint('🎬 '+esc(p.media)+' ↔ 💬 '+esc(p.subtitle)+'（'+p.score+' 分'+
+   (p.lang?'，'+esc(p.lang):'')+'）')).join('')+
+  r.conflicts.map(c=>hint('⚠️ '+esc(c.media)+'：'+esc(c.reason)+'（'+esc(c.candidates.join('、'))+'）')).join('')+
+  (r.unmatchedMedia.length?hint('未配字幕嘅片：'+esc(r.unmatchedMedia.join('、'))):'')+
+  (r.unmatchedSubs.length?hint('未配片嘅字幕：'+esc(r.unmatchedSubs.join('、'))):'');};
+function renderTags(){
+ const r=C.clipTagsV31(P.clips||[]);
+ $id('v31TagsOut').innerHTML=hint(esc(r.note)+'｜片段 '+(P.clips||[]).length+
+  ' 段，未標籤 '+r.untagged+' 段')+
+  (r.stats.length?r.stats.map(s=>hint('🏷️ <strong>'+esc(s.tag)+'</strong>：'+s.count+' 段 · '+s.sec+' 秒')).join('')
+   :hint('未有標籤，喺上面輸入標籤批量加。'));}
+$id('v31TagsBtn').onclick=renderTags;
+$id('v31TagsAdd').onclick=()=>{
+ const tags=$id('v31TagsIn').value.trim();if(!tags)return;
+ snapshot();
+ P.clips=C.clipTagsV31(P.clips||[],'add',{tags}).clips;
+ commit();renderTags();};
+function renderWatermark(){
+ const dims=C.outputDims(P.format||'9:16',P.quality||'720p');
+ const settings={enabled:$id('v31WmOn').checked,text:$id('v31WmText').value,
+  position:$id('v31WmPos').value,opacity:+$id('v31WmAlpha').value/100};
+ const r=C.watermarkPlanV31(settings,dims,
+  [{ratio:'9:16',quality:'720p'},{ratio:'16:9',quality:'720p'},{ratio:'1:1',quality:'720p'}]);
+ const pct=(v,total)=>Math.round(v/total*1000)/10;
+ $id('v31WatermarkOut').innerHTML=hint(esc(r.note)+
+  (r.warnings.length?'｜⚠️ '+esc(r.warnings.join('；')):''))+
+  '<div style="position:relative;width:min(220px,70%);aspect-ratio:'+dims.w+'/'+dims.h+
+  ';background:var(--surface2,#223);border:1px solid var(--line,#888);border-radius:8px;overflow:hidden">'+
+  (r.enabled&&r.text?'<span style="position:absolute;left:'+pct(r.box.x,dims.w)+'%;top:'+pct(r.box.y,dims.h)+
+   '%;opacity:'+r.opacity+';color:#fff;font-weight:700;font-size:13px;white-space:nowrap">'+esc(r.text)+'</span>':'')+
+  '</div>'+
+  hint('位置 '+esc(r.position)+'｜透明度 '+Math.round(r.opacity*100)+'%｜字高約 '+r.fontPx+'px（'+dims.w+'×'+dims.h+'）')+
+  r.batch.map(b=>hint('批量 '+esc(b.ratio)+' '+esc(b.quality)+'：'+b.w+'×'+b.h+
+   '，水印框 '+b.box.x+','+b.box.y+' '+b.box.w+'×'+b.box.h)).join('');
+ if(r.enabled&&r.text){P.watermark=r.text;const el=$id('watermark');if(el)el.value=r.text;save();}
+ else if(!r.enabled){P.watermark='';const el=$id('watermark');if(el)el.value='';save();}}
+$id('v31WatermarkBtn').onclick=renderWatermark;
+function renderBackup(){
+ const st=load('ec-v31-backup',{});
+ const r=C.backupReminderV31(st,Date.now(),P);
+ const light=r.level==='green'?'🟢':r.level==='red'?'🔴':'🟡';
+ $id('v31BackupOut').innerHTML=hint(light+' '+esc(r.note)+
+  (r.ageDays==null?'':'｜備份年齡 '+r.ageDays+' 日')+
+  '｜策略：保留 '+r.policy.keep+' 個快照、每 '+r.policy.everyDays+' 日提醒'+
+  '｜儲存估算約 '+r.storageEstimateKB+' KB'+(r.warning?'｜⚠️ '+esc(r.warning):''));}
+$id('v31BackupBtn').onclick=renderBackup;
+$id('v31BackupMark').onclick=()=>{
+ const st=load('ec-v31-backup',{});
+ st.lastBackupAt=new Date().toISOString();store('ec-v31-backup',st);renderBackup();};
+function renderUpdate(latest){
+ const st=load('ec-v31-update',{});
+ const r=C.updatePromptV31(C.VERSION,latest,st,Date.now(),navigator.onLine);
+ $id('v31UpdateOut').innerHTML=hint(esc(r.note)+'｜目前 v'+esc(r.current)+
+  (r.latest?'｜最新 v'+esc(r.latest):'')+'｜'+esc(r.reason))+
+  (r.show?hint('<strong>新版本功能摘要：</strong><br>'+r.summary.map(s=>'• '+esc(s)).join('<br>'))+
+   '<div class="chips"><button id="v31UpdateSkip">'+esc(t('v31UpdateSkip'))+'</button>'+
+   '<button id="v31UpdateSnooze">'+esc(t('v31UpdateSnooze'))+'</button></div>':'');
+ if(r.show){
+  $id('v31UpdateSkip').onclick=()=>{store('ec-v31-update',
+   C.updatePromptOpsV31(st,'skip',latest).state);renderUpdate(latest);};
+  $id('v31UpdateSnooze').onclick=()=>{store('ec-v31-update',
+   C.updatePromptOpsV31(st,'snooze',latest).state);renderUpdate(latest);};}}
+$id('v31UpdateBtn').onclick=()=>{
+ if(!navigator.onLine){renderUpdate(null);return;}
+ fetch('manifest.json',{cache:'no-store'}).then(r=>r.ok?r.json():null)
+  .then(m=>renderUpdate(m&&m.version?m.version:null))
+  .catch(()=>renderUpdate(null));};
+paint();renderWizard();renderError();renderTags();renderBackup();renderUpdate(null);
+$id('langSel').addEventListener('change',()=>setTimeout(()=>{paint();renderWizard();renderTags();},280));
+new MutationObserver(()=>paint()).observe(document.documentElement,
+ {attributes:true,attributeFilter:['lang']});
+},4300);
 </script>
