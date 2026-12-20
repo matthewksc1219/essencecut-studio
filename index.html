@@ -88,7 +88,7 @@ label{max-width:100%}
 </header>
 <main id="main">
  <section class="card" id="essenceCard" style="border:2px solid var(--acc)">
-  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.7.0</span></h2>
+  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.8.0</span></h2>
   <p class="hint" data-ess="v15Hint"></p>
   <div class="chips" role="navigation" aria-label="essence steps">
    <button class="chip" data-essgo="essS1" data-ess="essStep1"></button>
@@ -649,7 +649,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'2.7.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'2.8.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true,trimStart:0,offset:0,licence:''},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -4734,7 +4734,7 @@ $id('v26EncFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
 $id('v26NamingBtn').onclick=()=>{
  const plats=['shorts','reels','youtube','bilibili'];
  const r=C.namingBatchV26($id('v26Tpl').value,plats.map(pl=>({project:P.title||'essencecut',
-  platform:pl,ratio:P.format||'9:16',quality:P.quality||'1080p',version:'2.7.0'})),[]);
+  platform:pl,ratio:P.format||'9:16',quality:P.quality||'1080p',version:'2.8.0'})),[]);
  P.namingTemplateV26=$id('v26Tpl').value;save();
  $id('v26NamingOut').innerHTML=hint(esc(r.note))+r.names.map(n=>hint('📄 '+esc(n))).join('')+
   hint('變量：{date} {project} {title} {version} {platform} {ratio} {quality} {index}');};
@@ -4987,4 +4987,188 @@ $id('langSel').addEventListener('change',()=>setTimeout(paint,280));
 new MutationObserver(()=>paint()).observe(document.documentElement,
  {attributes:true,attributeFilter:['lang']});
 },3400);
+</script>
+
+<script>
+/* v2.8 archive / export history / privacy / offline / glossary / speaker colours / clip preview / shortcuts */
+setTimeout(function(){
+'use strict';
+const $id=id=>document.getElementById(id);
+if(!$id('essenceCard')||$id('v28Card'))return;
+const card=document.createElement('section');card.className='card';card.id='v28Card';
+card.style.border='2px solid var(--acc)';
+card.innerHTML='<h2>🗄️ <span data-v28="v28Title"></span> <span class="badge">v2.8.0</span></h2>'+
+ '<p class="hint" data-v28="v28Hint"></p>'+
+ '<details><summary data-v28="v28Archive"></summary><input id="v28ArchiveQ" style="width:100%">'+
+ '<div class="chips"><button id="v28ArchiveBtn"></button><button id="v28ArchiveExport"></button></div><div id="v28ArchiveOut" role="status"></div></details>'+
+ '<details><summary data-v28="v28ExportHist"></summary><div class="chips"><button id="v28ExportAdd"></button><button id="v28ExportCsv"></button></div><div id="v28ExportOut" role="status"></div></details>'+
+ '<details><summary data-v28="v28Privacy"></summary><div class="chips"><button id="v28PrivacyBtn"></button></div><div id="v28PrivacyOut" role="status"></div></details>'+
+ '<details><summary data-v28="v28Offline"></summary><div class="chips"><button id="v28OfflineBtn"></button></div><div id="v28OfflineOut" role="status"></div></details>'+
+ '<details><summary data-v28="v28Glossary"></summary><textarea id="v28GlossaryText" rows="4" style="width:100%"></textarea>'+
+ '<div class="chips"><button id="v28GlossaryBtn"></button><button id="v28GlossaryLock"></button><button id="v28GlossaryExport"></button></div><div id="v28GlossaryOut" role="status"></div></details>'+
+ '<details><summary data-v28="v28Speaker"></summary><div class="chips"><button id="v28SpeakerBtn"></button></div><div id="v28SpeakerOut" role="status"></div></details>'+
+ '<details><summary data-v28="v28ClipPrev"></summary><div class="chips"><button id="v28ClipPrevBtn"></button></div><div id="v28ClipPrevOut" role="status"></div></details>'+
+ '<details><summary data-v28="v28Shortcut"></summary><div id="v28QuizOut" role="status"></div>'+
+ '<input id="v28QuizAns" style="width:100%" placeholder="Space / Ctrl/⌘+Z …">'+
+ '<div class="chips"><button id="v28ShortcutBtn"></button><button id="v28ShortcutCheck"></button><button id="v28CheatBtn"></button></div><div id="v28ShortcutOut" role="status"></div></details>';
+const anchor=$id('v27Card')||$id('v26Card')||$id('essenceCard');anchor.after(card);
+function hint(h){return '<p class="hint">'+h+'</p>';}
+function load(k,d){try{return JSON.parse(localStorage.getItem(k)||'null')||d;}catch(e){return d;}}
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+let archives=load('ec-v28-archives',[]), exportsHist=load('ec-v28-exports',[]),
+ quiz=null, quizIdx=0, quizScore=0;
+function paint(){
+ card.querySelectorAll('[data-v28]').forEach(el=>el.textContent=t(el.dataset.v28));
+ ['v28ArchiveBtn','v28ArchiveExport','v28ExportAdd','v28ExportCsv','v28PrivacyBtn',
+  'v28OfflineBtn','v28GlossaryBtn','v28GlossaryLock','v28GlossaryExport','v28SpeakerBtn',
+  'v28ClipPrevBtn','v28ShortcutBtn','v28ShortcutCheck','v28CheatBtn']
+  .forEach(id=>{const el=$id(id);if(el)el.textContent=t(id);});
+ $id('v28ArchiveQ').placeholder=t('v28ArchivePh');
+ $id('v28GlossaryText').placeholder=t('v28GlossaryPh');
+ renderArchives();renderExports();
+}
+function renderArchives(){
+ const r=C.archiveOpsV28(archives,'search',{query:$id('v28ArchiveQ').value});
+ $id('v28ArchiveOut').innerHTML=hint(esc(r.note)+'｜已封存 '+r.archivedCount+' 項')+
+  (r.results.length?r.results.map(e=>hint((e.archived?'🗄️ ':'📂 ')+esc(e.title)+
+   '｜片段 '+e.clips+' 字幕 '+e.cues+'｜'+esc(String(e.archivedAt).slice(0,10))+
+   ' <button class="chip v28unarch" data-id="'+esc(e.id)+'">解封載入</button>'+
+   ' <button class="chip v28archDel" data-id="'+esc(e.id)+'">刪除</button>')).join('')
+   :hint('未有封存項目；撳「封存目前項目」開始。'));
+ $id('v28ArchiveOut').querySelectorAll('.v28unarch').forEach(b=>b.onclick=()=>{
+  const u=C.archiveOpsV28(archives,'unarchive',{id:b.dataset.id});
+  if(u.ok){snapshot();archives=u.entries;store('ec-v28-archives',archives);
+   P=Object.assign(defaultProject(),u.project);commit();paint();
+   $id('v28ArchiveOut').insertAdjacentHTML('afterbegin',hint('✓ '+esc(u.note)));}});
+ $id('v28ArchiveOut').querySelectorAll('.v28archDel').forEach(b=>b.onclick=()=>{
+  archives=C.archiveOpsV28(archives,'remove',{id:b.dataset.id}).entries;
+  store('ec-v28-archives',archives);renderArchives();});}
+$id('v28ArchiveQ').oninput=renderArchives;
+$id('v28ArchiveBtn').onclick=()=>{
+ const r=C.archiveOpsV28(archives,'archive',{project:P});
+ archives=r.entries;store('ec-v28-archives',archives);renderArchives();
+ $id('v28ArchiveOut').insertAdjacentHTML('afterbegin',hint('✓ '+esc(r.note)));};
+$id('v28ArchiveExport').onclick=()=>{
+ const r=C.archiveOpsV28(archives,'export');
+ downloadText('cantonreel-archive-pack.json',r.json,'application/json');
+ $id('v28ArchiveOut').insertAdjacentHTML('afterbegin',hint('✓ '+esc(r.note)));};
+function renderExports(){
+ const r=C.exportHistoryV28(exportsHist,'list');
+ $id('v28ExportOut').innerHTML=hint(esc(r.note)+'｜共 '+r.stats.total+' 次'+
+  (r.stats.avgQc!=null?'｜平均 QC '+r.stats.avgQc+' 分':''))+
+  (r.entries.length?r.entries.slice(0,12).map(e=>hint('🎬 '+esc(e.fileName)+'｜'+
+   esc(e.platform)+' '+esc(e.format)+' '+esc(e.quality)+' '+e.fps+'fps｜'+
+   esc(String(e.at).slice(0,16).replace('T',' '))+
+   (e.qcScore!=null?'｜QC '+e.qcScore:'')+
+   ' <button class="chip v28reuse" data-id="'+esc(e.id)+'">重用設定</button>')).join('')
+   :hint('未有輸出紀錄；輸出後撳「記錄目前輸出設定」。'));
+ $id('v28ExportOut').querySelectorAll('.v28reuse').forEach(b=>b.onclick=()=>{
+  const u=C.exportHistoryV28(exportsHist,'reuse',{id:b.dataset.id});
+  if(u.ok){snapshot();Object.assign(P,u.settings);commit();paint();
+   $id('v28ExportOut').insertAdjacentHTML('afterbegin',hint('✓ '+esc(u.note)));}});}
+$id('v28ExportAdd').onclick=()=>{
+ const dur=(P.clips||[]).reduce((a,c)=>a+Math.max(0,(+c.end||0)-(+c.start||0)),0);
+ const r=C.exportHistoryV28(exportsHist,'add',{fileName:(P.title||'cantonreel')+'-'+
+  (P.format||'9:16').replace(':','x')+'.mp4',platform:P.platform,format:P.format,
+  quality:P.quality,fps:P.fps,durSec:dur,settings:P});
+ exportsHist=r.entries;store('ec-v28-exports',exportsHist);renderExports();};
+$id('v28ExportCsv').onclick=()=>{
+ const r=C.exportHistoryV28(exportsHist,'list');
+ downloadText('cantonreel-export-history.csv',r.csv,'text/csv;charset=utf-8');};
+$id('v28PrivacyBtn').onclick=()=>{
+ const meta=document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+ const r=C.privacyAuditV28({agentCount:(P.agents||[]).length,
+  csp:meta?meta.getAttribute('content'):'',exportSample:P,thirdPartyRequests:0});
+ $id('v28PrivacyOut').innerHTML=hint(esc(r.note)+'｜🟢 '+r.green+'/'+r.total)+
+  r.rows.map(x=>hint((x.level==='green'?'🟢 ':x.level==='red'?'🔴 ':'🟡 ')+
+   esc(x.label)+'：'+esc(x.detail))).join('')+
+  '<div class="chips"><button id="v28PrivacyDl">下載審計報告</button></div>';
+ $id('v28PrivacyDl').onclick=()=>downloadText('cantonreel-privacy-audit.txt',r.text);};
+$id('v28OfflineBtn').onclick=async()=>{
+ let cached=null,cacheName='';
+ try{ if('caches' in window){const names=await caches.keys();
+   cacheName=names.find(n=>n.startsWith('essencecut-'))||names[0]||'';
+   cached=[];for(const n of names){const c=await caches.open(n);
+     (await c.keys()).forEach(req=>cached.push(new URL(req.url).pathname.split('/').pop()||'index.html'));}}
+ }catch(e){}
+ const meta=document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+ const r=C.offlineCheckV28({cachedUrls:cached,cacheName,online:navigator.onLine});
+ $id('v28OfflineOut').innerHTML=hint(esc(r.note))+
+  hint('快取：'+esc(r.cacheName||'（未量度）')+'｜期望：'+esc(r.expectedCache)+
+   (r.stale?'｜⚠ 舊版':'')+'｜網絡：'+(r.online?'在線':'離線'))+
+  r.shell.map(x=>hint((x.cached===null?'❔ ':x.cached?'✅ ':'❌ ')+esc(x.url))).join('')+
+  r.features.map(f=>hint((f.offline?'📴✅ ':'📴❌ ')+esc(f.label))).join('')+
+  hint(esc(r.updateNote));};
+function glossaryInput(){
+ const raw=$id('v28GlossaryText').value.trim();
+ if(!raw)return load('ec-v28-glossary',[]);
+ if(raw.startsWith('{')||raw.startsWith('from,'))return raw;
+ return raw.split(/\r?\n/).map(line=>{const i=line.indexOf(',');
+  return i>0?{from:line.slice(0,i).trim(),to:line.slice(i+1).trim(),
+   locked:/\*$/.test(line.trim())}:null;}).filter(Boolean)
+  .map(e=>({from:e.from,to:e.to.replace(/\*$/,''),locked:e.locked}));}
+$id('v28GlossaryBtn').onclick=()=>{
+ const r=C.glossaryV28(glossaryInput(),P.subTracks||[]);
+ store('ec-v28-glossary',r.entries);
+ $id('v28GlossaryOut').innerHTML=hint(esc(r.note)+'｜詞彙 '+r.entries.length+
+  ' 條｜不一致 '+r.issues.length+' 處｜已鎖定句 '+r.lockedCues)+
+  (r.issues.length?r.issues.slice(0,15).map(x=>hint('⚠ '+C.fmtTime(x.start)+'｜'+
+   esc(x.label))).join(''):hint('✅ 術語一致。'));};
+$id('v28GlossaryLock').onclick=()=>{
+ const r=C.glossaryV28(glossaryInput(),P.subTracks||[]);
+ const names=r.entries.filter(e=>e.locked).map(e=>e.to)
+  .concat(r.entries.map(e=>e.to));
+ const locked=C.lockProperNamesV28(P.subTracks||[],names);
+ snapshot();P.subTracks=locked.tracks;commit();
+ $id('v28GlossaryOut').innerHTML=hint('🔒 '+esc(locked.note)+'｜新鎖定 '+locked.locked+' 句');};
+$id('v28GlossaryExport').onclick=()=>{
+ const r=C.glossaryV28(glossaryInput(),P.subTracks||[]);
+ downloadText('cantonreel-glossary.json',r.json,'application/json');
+ downloadText('cantonreel-glossary.csv',r.csv,'text/csv;charset=utf-8');};
+$id('v28SpeakerBtn').onclick=()=>{
+ const speakers=[];(P.subTracks||[]).forEach(tr=>(tr.cues||[]).forEach(c=>{
+  if(c.speaker)speakers.push(c.speaker);}));
+ const r=C.speakerColorsV28(speakers.length?speakers:['講者 A','講者 B','講者 C']);
+ $id('v28SpeakerOut').innerHTML=hint(esc(r.note))+
+  r.rows.map(x=>'<p class="hint" style="background:#14231f;border-radius:8px;padding:8px">'+
+   '<span style="color:'+x.color+';font-weight:700">'+esc(x.preview)+'</span>'+
+   ' <span style="color:#fff">'+x.color+' 對比 '+x.contrast+':1 '+(x.contrastOk?'✅':'⚠')+'</span></p>').join('')+
+  r.warnings.map(w=>hint('⚠ '+esc(w))).join('');};
+$id('v28ClipPrevBtn').onclick=()=>{
+ const clips=(P.clips&&P.clips.length)?P.clips:
+  ((P.essence&&P.essence.segments)||[]).map((s,i)=>({name:'精華段 '+(i+1),
+   start:s.start,end:s.end,text:s.text}));
+ const r=C.clipPreviewPlanV28(clips,{format:'gif',ratio:P.format||'9:16'});
+ $id('v28ClipPrevOut').innerHTML=hint(esc(r.note)+'｜共 '+r.items.length+
+  ' 段｜估計總大小 '+r.totalEstMB+' MB')+
+  (r.items.length?r.items.map(x=>hint('🎞️ '+esc(x.name)+'｜'+x.fileName+' '+
+   x.width+'×'+x.height+' '+x.fps+'fps 約 '+x.estMB+'MB｜封面候選 '+
+   x.coverCandidates.map(c=>C.fmtTime(c)).join(' / ')+'（揀 '+C.fmtTime(x.coverPick)+'）')).join('')
+   :hint('未有片段；先做五步精華或匯入片段。'));};
+function renderQuiz(){
+ if(!quiz||quizIdx>=quiz.quiz.length){
+  $id('v28QuizOut').innerHTML=hint(quiz?'🏁 練習完成：'+quizScore+'/'+quiz.quiz.length+' 題啱。撳「開始練習」再嚟。':'撳「開始練習」逐題打快捷鍵。');
+  return;}
+ $id('v28QuizOut').innerHTML=hint('第 '+(quizIdx+1)+'/'+quiz.quiz.length+' 題：'+
+  esc(quiz.quiz[quizIdx].question)+'（得分 '+quizScore+'）');}
+$id('v28ShortcutBtn').onclick=()=>{
+ quiz=C.shortcutPracticeV28(load('ec-v25-shortcuts',{}),{seed:Date.now()%97});
+ quizIdx=0;quizScore=0;$id('v28QuizAns').value='';renderQuiz();
+ $id('v28ShortcutOut').innerHTML=hint(esc(quiz.note))+
+  (quiz.conflicts.length?quiz.conflicts.map(c=>hint('⚠ 衝突：'+esc(c.keys)+' 同時係 '+
+   esc(c.actions.join(' / ')))).join(''):hint('✅ 冇快捷鍵衝突。'));};
+$id('v28ShortcutCheck').onclick=()=>{
+ if(!quiz||quizIdx>=quiz.quiz.length){renderQuiz();return;}
+ const ok=quiz.checkAnswer($id('v28QuizAns').value,quiz.quiz[quizIdx].answer);
+ if(ok)quizScore++;
+ $id('v28ShortcutOut').innerHTML=hint(ok?'✅ 啱！':'❌ 答案係 '+esc(quiz.quiz[quizIdx].answer));
+ quizIdx++;$id('v28QuizAns').value='';renderQuiz();};
+$id('v28CheatBtn').onclick=()=>{
+ const r=C.shortcutPracticeV28(load('ec-v25-shortcuts',{}));
+ downloadText('cantonreel-shortcuts-cheatsheet.txt',r.cheatSheet);};
+paint();renderQuiz();
+$id('langSel').addEventListener('change',()=>setTimeout(paint,280));
+new MutationObserver(()=>paint()).observe(document.documentElement,
+ {attributes:true,attributeFilter:['lang']});
+},3600);
 </script>

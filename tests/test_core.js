@@ -1153,7 +1153,7 @@ ok('v2.1 security audit + dependencies + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v21Title', 'v21Cleanup', 'v21Scene', 'v21Speaker', 'v21Help', 'v21Security']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.7.0');
+  assert.strictEqual(C.VERSION, '2.8.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 ok('v2.2 security audit CSP + headers example', () => {
@@ -1199,7 +1199,7 @@ ok('v2.2 perf audit + seo meta + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v22Title', 'v22Name', 'v22Jyut', 'v22Live', 'v22Cover', 'v22Perf']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.7.0');
+  assert.strictEqual(C.VERSION, '2.8.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1264,7 +1264,7 @@ ok('v2.3 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v23Title', 'v23Narr', 'v23SubAnim', 'v23News', 'v23Tpl']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.7.0');
+  assert.strictEqual(C.VERSION, '2.8.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1340,7 +1340,7 @@ ok('v2.4 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v24Title', 'v24Qc', 'v24Lib', 'v24Batch', 'v24Import']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.7.0');
+  assert.strictEqual(C.VERSION, '2.8.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1410,7 +1410,7 @@ ok('v2.5 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v25Title', 'v25Text', 'v25Mixer', 'v25Gif', 'v25Cmd']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.7.0');
+  assert.strictEqual(C.VERSION, '2.8.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1462,7 +1462,7 @@ ok('v2.6 encrypted backup roundtrip wrong password no keys', async () => {
 ok('v2.6 naming template variables collision batch', () => {
   const one = C.namingTemplateV26('{date}_{project}_{platform}_{ratio}_{version}',
     { date: '2026-12-20', project: '講道 精華', platform: 'shorts', ratio: '9:16' }, []);
-  assert.strictEqual(one.name, '2026_12_20_講道_精華_shorts_9x16_v2.7.0.mp4');
+  assert.strictEqual(one.name, '2026_12_20_講道_精華_shorts_9x16_v2.8.0.mp4');
   const batch = C.namingBatchV26('{project}_{platform}',
     [{ project: '講道', platform: 'shorts' }, { project: '講道', platform: 'shorts' }],
     ['講道_shorts.mp4']);
@@ -1508,7 +1508,7 @@ ok('v2.6 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v26Title', 'v26Proxy', 'v26Health', 'v26Backup', 'v26Audit']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.7.0');
+  assert.strictEqual(C.VERSION, '2.8.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1608,7 +1608,86 @@ ok('v2.7 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v27Title', 'v27Trial', 'v27Perf', 'v27Hist', 'v27Preset', 'v27Search', 'v27Proof',
    'v27Read', 'v27Tut'].forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.7.0');
+  assert.strictEqual(C.VERSION, '2.8.0');
   console.log('   i18n keys per language:', counts[0]); });
 
-console.log('\nV2.7 total core tests: ' + n);
+ok('v2.8 archive search unarchive export strips media and keys', () => {
+  const proj = { title: '信心講道', tags: ['教會'], clips: [{ name: 'a', dataUrl: 'data:video/mp4;base64,AAAA' }],
+    subTracks: [{ cues: [{ text: '信心', start: 0 }] }],
+    agents: [{ name: 'x', key: 'sk-' + 'a'.repeat(24) }] };
+  let r = C.archiveOpsV28([], 'archive', { project: proj, id: 'a1' });
+  assert.strictEqual(r.entries.length, 1);
+  assert.ok(!JSON.stringify(r.entries).includes('data:video'));
+  assert.ok(!JSON.stringify(r.entries).includes('sk-'));
+  const found = C.archiveOpsV28(r.entries, 'search', { query: '教會' });
+  assert.strictEqual(found.results.length, 1); assert.strictEqual(found.archivedCount, 1);
+  const un = C.archiveOpsV28(r.entries, 'unarchive', { id: 'a1' });
+  assert.ok(un.ok && un.project.title === '信心講道');
+  const exp = C.archiveOpsV28(r.entries, 'export');
+  assert.ok(exp.ok && exp.verifiedClean && !exp.json.includes('data:video')); });
+ok('v2.8 export history reuse csv stats', () => {
+  let r = C.exportHistoryV28([], 'add', { id: 'e1', fileName: 'a.mp4', platform: 'shorts',
+    format: '9:16', quality: '720p', fps: 30, durSec: 42, qcScore: 90,
+    settings: { platform: 'shorts', format: '9:16', quality: '720p', apiKey: 'x' } });
+  r = C.exportHistoryV28(r.entries, 'add', { id: 'e2', fileName: 'b.mp4', qcScore: 70 });
+  const list = C.exportHistoryV28(r.entries, 'list');
+  assert.strictEqual(list.stats.total, 2); assert.strictEqual(list.stats.avgQc, 80);
+  assert.ok(list.csv.includes('"a.mp4"') && list.csv.startsWith('time,fileName'));
+  const reuse = C.exportHistoryV28(r.entries, 'reuse', { id: 'e1' });
+  assert.ok(reuse.ok && reuse.settings.quality === '720p' && !('apiKey' in reuse.settings)); });
+ok('v2.8 privacy audit report honest', () => {
+  const r = C.privacyAuditV28({ agentCount: 2, thirdPartyRequests: 0,
+    csp: "object-src 'none'", exportSample: { agents: [{ key: 'sk-x' }] } });
+  assert.ok(r.green >= 4 && r.text.includes('唔係正式'));
+  assert.ok(!r.text.includes('sk-x'));
+  assert.strictEqual(JSON.parse(r.json).formalAudit, false); });
+ok('v2.8 offline check missing stale features', () => {
+  const okR = C.offlineCheckV28({ cachedUrls: ['index.html','core.js','i18n.js','manifest.webmanifest'],
+    cacheName: 'essencecut-v2.8.0', online: false });
+  assert.ok(okR.ready && okR.missing.length === 0);
+  assert.ok(okR.features.some(f => f.id === 'cloud-ai' && !f.offline));
+  const bad = C.offlineCheckV28({ cachedUrls: ['index.html'], cacheName: 'essencecut-v2.7.0' });
+  assert.ok(!bad.ready && bad.stale && bad.missing.includes('./core.js'));
+  assert.strictEqual(C.offlineCheckV28({}).ready, null); });
+ok('v2.8 glossary consistency lock export import', () => {
+  const tracks = [{ cues: [{ text: '耶穌基督嘅恩典', start: 0 },
+    { text: '約翰福音 3:16', start: 3 }, { text: '普通一句', start: 6 }] }];
+  const r = C.glossaryV28([{ from: '耶穌基督', to: '主耶穌', locked: true }], tracks);
+  assert.strictEqual(r.issues.length, 1);
+  assert.ok(r.issues[0].suggestion.includes('主耶穌'));
+  assert.ok(r.json.includes('主耶穌') && r.csv.includes('耶穌基督'));
+  const imp = C.glossaryV28('from,to\n"恩典","恩惠"\n', tracks);
+  assert.strictEqual(imp.entries[0].to, '恩惠');
+  const locked = C.lockProperNamesV28(tracks, ['主耶穌', '恩典']);
+  assert.ok(locked.tracks[0].cues[0].locked && locked.tracks[0].cues[1].locked);
+  assert.ok(!locked.tracks[0].cues[2].locked); });
+ok('v2.8 speaker colours contrast colourblind tag', () => {
+  const r = C.speakerColorsV28(['阿明', '阿珍', '阿明', '牧師']);
+  assert.strictEqual(r.rows.length, 3);
+  assert.ok(r.rows.every(x => x.contrastOk && x.tag.includes(x.speaker)));
+  assert.strictEqual(new Set(r.rows.map(x => x.color)).size, 3);
+  const many = C.speakerColorsV28(Array.from({ length: 10 }, (_, i) => 'S' + i));
+  assert.ok(many.warnings.some(w => w.includes('重用'))); });
+ok('v2.8 clip preview plan cover linkage batch', () => {
+  const r = C.clipPreviewPlanV28([{ name: '金句段', start: 10, end: 16 },
+    { name: '應用段', start: 30, end: 34 }], { format: 'webp', ratio: '9:16' });
+  assert.strictEqual(r.items.length, 2);
+  assert.ok(r.items[0].fileName.endsWith('.webp') && r.items[0].coverCandidates.length === 3);
+  assert.ok(r.items[0].coverPick > 10 && r.totalEstMB > 0); });
+ok('v2.8 shortcut practice conflicts cheatsheet', () => {
+  const r = C.shortcutPracticeV28({ '自訂動作': 'Space' }, { seed: 1 });
+  assert.ok(r.conflicts.some(c => c.keys === 'space'));
+  assert.ok(r.quiz.length >= 5 && r.cheatSheet.includes('小抄'));
+  assert.ok(r.checkAnswer(' ctrl/⌘+z ', 'Ctrl/⌘+Z'));
+  assert.ok(!r.checkAnswer('S', 'Space')); });
+ok('v2.8 i18n/version', () => {
+  const I = require('../i18n.js').T;
+  const counts = Object.values(I).map(x => Object.keys(x).length);
+  assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
+  ['v28Title','v28Archive','v28ExportHist','v28Privacy','v28Offline','v28Glossary',
+   'v28Speaker','v28ClipPrev','v28Shortcut'].forEach(k =>
+   Object.values(I).forEach(x => assert.ok(x[k], k)));
+  assert.strictEqual(C.VERSION, '2.8.0');
+  console.log('   i18n keys per language:', counts[0]); });
+
+console.log('\nV2.8 total core tests: ' + n);

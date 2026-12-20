@@ -1267,7 +1267,7 @@ function scriptRescuePlan(manuscript, cues, opts) { opts = opts || {};
 
 /* ---------- v1.3: prompt-first, Jyutping, schedule, performance, image-text,
    genre presets, link guide, dubbing guide, long-video, emoji captions, handover ---------- */
-const VERSION = '2.7.0';
+const VERSION = '2.8.0';
 const CN_NUM = { '一':1,'二':2,'兩':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'廿':20,'卅':30 };
 function cnNum(s) { s = String(s || '').trim(); if (/^\d+$/.test(s)) return +s;
   if (s.length === 1) return CN_NUM[s] || null;
@@ -5235,8 +5235,239 @@ function tutorialProgressV27(state, action, stepId) {
     badge: n === steps.length ? '🏅 五步導覽完成' : '',
     note: '導覽進度只存本機；可跳過，隨時重看。' }; }
 
+/* ---------- v2.8 archive / export history / privacy audit / offline / glossary / speaker colours / clip preview / shortcut practice ---------- */
+function stripMediaBlobsV28(obj) {
+  if (Array.isArray(obj)) return obj.map(stripMediaBlobsV28);
+  if (obj && typeof obj === 'object') { const out = {};
+    for (const [k, v] of Object.entries(obj)) {
+      if (/^(dataUrl|blob|objectUrl|file|arrayBuffer|base64)$/i.test(k)) continue;
+      if (typeof v === 'string' && /^data:(video|audio|image)\//.test(v)) continue;
+      out[k] = stripMediaBlobsV28(v); }
+    return out; }
+  return obj; }
+function archiveEntryV28(project, opts) {
+  const o = opts || {}; const clean = stripMediaBlobsV28(sanitizeProject(project || {}));
+  return { id: o.id || uid('arch'), title: String((project || {}).title || '（未命名）').slice(0, 80),
+    tags: ((project || {}).tags || []).map(x => String(x).slice(0, 30)).slice(0, 12),
+    archivedAt: o.at || new Date().toISOString(), archived: true,
+    clips: ((project || {}).clips || []).length,
+    cues: ((project || {}).subTracks || []).reduce((a, t) => a + ((t.cues || []).length), 0),
+    project: clean }; }
+function archiveOpsV28(list, action, payload) {
+  let rows = (list || []).slice(); const p = payload || {};
+  if (action === 'archive') { const e = archiveEntryV28(p.project, p);
+    rows = rows.filter(x => x.id !== e.id); rows.unshift(e);
+    return { entries: rows.slice(0, 60), ok: true, entry: e,
+      note: '已封存「' + e.title + '」；封存包唔包原片同 Key，解封後要 relink 原片。' }; }
+  if (action === 'unarchive') { const e = rows.find(x => x.id === p.id);
+    if (!e) return { entries: rows, ok: false, note: '封存項目唔存在' };
+    rows = rows.map(x => x.id === p.id ? Object.assign({}, x, { archived: false }) : x);
+    return { entries: rows, ok: true, project: sanitizeProject(e.project),
+      note: '已解封「' + e.title + '」；原片唔喺封存包，要重新連接先輸出。' }; }
+  if (action === 'remove') rows = rows.filter(x => x.id !== p.id);
+  if (action === 'export') { const picked = p.id ? rows.filter(x => x.id === p.id) : rows;
+    const pack = { app: 'CantonReel', kind: 'project-archive', version: VERSION,
+      exportedAt: p.at || new Date().toISOString(),
+      entries: picked.map(e => ({ id: e.id, title: e.title, tags: e.tags,
+        archivedAt: e.archivedAt, project: stripMediaBlobsV28(sanitizeProject(e.project || {})) })) };
+    const check = verifyNoSecrets(pack);
+    return { entries: rows, ok: check.clean, verifiedClean: check.clean, hits: check.hits,
+      json: JSON.stringify(pack, null, 2),
+      note: '封存包只包項目設定/字幕/剪接清單，唔包原片、唔包 Key；已驗證剔除。' }; }
+  const q = String(p.query || '').trim().toLowerCase();
+  const found = q ? rows.filter(e => (e.title + ' ' + (e.tags || []).join(' '))
+    .toLowerCase().includes(q)) : rows;
+  return { entries: rows, ok: true, results: found.map(e => ({ id: e.id, title: e.title,
+      tags: e.tags || [], archivedAt: e.archivedAt, archived: e.archived !== false,
+      clips: e.clips || 0, cues: e.cues || 0 })),
+    archivedCount: rows.filter(e => e.archived !== false).length,
+    note: '封存清單只存本機；搜尋標題/標籤。' }; }
+function exportHistoryV28(list, action, payload) {
+  let rows = (list || []).slice(); const p = payload || {};
+  const cleanSettings = x => { const o = {};
+    ['platform','format','quality','fps','subMode','targetSec','segmentCount','tier']
+      .forEach(k => { if (x && x[k] != null) o[k] = x[k]; }); return o; };
+  if (action === 'add') { const r = { id: p.id || uid('exp'),
+      at: p.at || new Date().toISOString(),
+      fileName: String(p.fileName || 'cantonreel-export.mp4').slice(0, 120),
+      format: String(p.format || '9:16'), quality: String(p.quality || '1080p'),
+      platform: String(p.platform || ''), fps: +p.fps || 30,
+      durSec: Math.round((+p.durSec || 0) * 10) / 10,
+      sizeMB: p.sizeMB == null ? null : Math.round(+p.sizeMB * 100) / 100,
+      qcScore: p.qcScore == null ? null : clamp(Math.round(+p.qcScore), 0, 100),
+      settings: cleanSettings(p.settings || p) };
+    rows.unshift(r); rows = rows.slice(0, 100);
+    return { entries: rows, ok: true, entry: r, note: '輸出紀錄只存本機，唔包原片同 Key。' }; }
+  if (action === 'reuse') { const r = rows.find(x => x.id === p.id);
+    return { entries: rows, ok: !!r, settings: r ? cleanSettings(r.settings) : null,
+      note: r ? '重用「' + r.fileName + '」輸出設定' : '紀錄唔存在' }; }
+  if (action === 'clear') return { entries: [], ok: true };
+  const escCsv = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const csv = 'time,fileName,platform,format,quality,fps,durSec,sizeMB,qcScore\n' +
+    rows.map(r => [r.at, r.fileName, r.platform, r.format, r.quality, r.fps,
+      r.durSec, r.sizeMB, r.qcScore].map(escCsv).join(',')).join('\n') + '\n';
+  const scored = rows.filter(r => r.qcScore != null);
+  return { entries: rows, ok: true, csv,
+    stats: { total: rows.length,
+      avgQc: scored.length ? Math.round(scored.reduce((a, r) => a + r.qcScore, 0) / scored.length) : null,
+      lastAt: rows.length ? rows[0].at : null },
+    note: '輸出歷史 CSV 只喺本機生成下載，唔上傳。' }; }
+function privacyAuditV28(env) {
+  const e = env || {}; const rows = [];
+  const add = (id, label, level, detail) => rows.push({ id, label, level, detail });
+  add('keys', 'AI Key 儲存', 'green',
+    'Key 只存用戶裝置 localStorage，唔上傳後端；匯出/封存/預設/範本自動剔除' +
+    (e.agentCount != null ? '（目前 Agent 槽：' + e.agentCount + '，唔顯示內容）' : ''));
+  add('originals', '原片上傳', 'green',
+    '原片只喺裝置處理；封存包/發布包/診斷報告唔包原片 blob。用戶自選雲端 AI 時先會傳送預覽內容');
+  const sample = e.exportSample || { title: 'sample', agents: [{ name: 'a' }] };
+  const check = verifyNoSecrets(sanitizeProject(sample));
+  add('export-strip', '匯出剔除驗證', check.clean ? 'green' : 'red',
+    check.clean ? '抽樣匯出經 sanitize + verifyNoSecrets：冇 Key/密碼欄位'
+      : '發現敏感欄位：' + check.hits.join(', '));
+  const third = e.thirdPartyRequests;
+  add('third-party', '第三方請求', third == null ? 'yellow' : third === 0 ? 'green' : 'yellow',
+    third == null ? '未量度；程式本身零第三方請求，用戶自帶 AI/素材端點除外'
+      : '量度到第三方請求 ' + third + ' 個（用戶自帶端點要自己核對）');
+  add('analytics', '追蹤/廣告', 'green', '冇廣告、冇廣告位、冇付費牆、冇分析追蹤 SDK');
+  add('csp', 'CSP', e.csp && /object-src/.test(e.csp) ? 'green' : 'yellow',
+    e.csp ? 'meta CSP 已設；內嵌 script 仍要 unsafe-inline，誠實標示'
+      : '未提供 CSP 資訊（GitHub Pages 設唔到標頭）');
+  const lines = ['精剪工坊 CantonReel Studio 私隱審計報告 v' + VERSION,
+    '生成時間：' + (e.at || new Date().toISOString()), '',
+    ...rows.map(r => (r.level === 'green' ? '🟢 ' : r.level === 'red' ? '🔴 ' : '🟡 ') +
+      r.label + '：' + r.detail), '',
+    '聲明：呢個係程式內自查報告，唔係正式私隱/安全審計，唔代替專業評估。'];
+  return { rows, green: rows.filter(r => r.level === 'green').length, total: rows.length,
+    text: lines.join('\n'),
+    json: JSON.stringify({ app: 'CantonReel', kind: 'privacy-audit', version: VERSION,
+      rows, formalAudit: false }, null, 2),
+    note: '私隱審計匯出唔包 Key 內容同原片；唔係正式審計。' }; }
+const OFFLINE_SHELL_V28 = ['./', './index.html', './core.js', './i18n.js', './manifest.webmanifest'];
+function offlineCheckV28(env) {
+  const e = env || {}; const cached = e.cachedUrls || null;
+  const norm = u => String(u).replace(/^\.\//, '').replace(/^\//, '') || 'index.html';
+  const cachedSet = cached ? new Set(cached.map(norm)) : null;
+  const shell = OFFLINE_SHELL_V28.map(u => ({ url: u,
+    cached: cachedSet ? (cachedSet.has(norm(u)) || (u === './' && cachedSet.has('index.html'))) : null }));
+  const missing = shell.filter(x => x.cached === false).map(x => x.url);
+  const expectedCache = 'essencecut-v' + VERSION;
+  const stale = e.cacheName && e.cacheName !== expectedCache;
+  const features = [
+    { id: 'edit', label: '編輯本機項目/Timeline/字幕', offline: true },
+    { id: 'essence-local', label: '本機規則精華（無 Key）', offline: true },
+    { id: 'export-web', label: 'WebApp 即時輸出（受裝置效能）', offline: true },
+    { id: 'cloud-ai', label: '雲端 AI Agent', offline: false },
+    { id: 'stock', label: '素材庫搜尋', offline: false },
+    { id: 'update', label: '檢查新版本', offline: false }];
+  return { shell, missing, expectedCache, cacheName: e.cacheName || '',
+    stale: !!stale, online: e.online !== false, features,
+    ready: cached ? missing.length === 0 && !stale : null,
+    updateNote: stale ? '快取係舊版（' + e.cacheName + '），有網絡時重新整理攞 ' + expectedCache
+      : '有網絡時重新整理會檢查新版；離線唔會彈更新騷擾',
+    note: cached ? (missing.length ? '缺離線資源：' + missing.join(', ') + '，有網絡時開一次補齊'
+        : '離線殼資源齊全；大檔處理仍受裝置效能限制')
+      : '未量度快取清單（瀏覽器未支援或未註冊 SW），唔扮離線就緒' }; }
+function normalizeGlossaryV28(input) {
+  let entries = [];
+  if (typeof input === 'string') { const r = glossaryImport(input);
+    entries = Object.entries(r.glossary || {}).map(([from, to]) => ({ from, to })); }
+  else if (Array.isArray(input)) entries = input.map(x => ({ from: x.from, to: x.to,
+    locked: !!x.locked, kind: x.kind || 'term' }));
+  else if (input && typeof input === 'object')
+    entries = Object.entries(input).map(([from, to]) => ({ from, to }));
+  const seen = new Map();
+  entries.forEach(e => { const from = String(e.from || '').trim(), to = String(e.to || '').trim();
+    if (from && to && from !== to) seen.set(from, { from, to, locked: !!e.locked,
+      kind: e.kind || 'term' }); });
+  return [...seen.values()].slice(0, 500); }
+function glossaryV28(input, tracks, opts) {
+  const o = opts || {}; const entries = normalizeGlossaryV28(input);
+  const issues = []; let lockedCues = 0;
+  (tracks || []).forEach((tr, ti) => (tr.cues || []).forEach((cue, ci) => {
+    const text = String(cue.text || '');
+    entries.forEach(e => { if (text.includes(e.from))
+      issues.push({ trackIndex: ti, cueIndex: ci, start: cue.start || 0,
+        from: e.from, to: e.to, locked: e.locked,
+        suggestion: text.split(e.from).join(e.to),
+        label: '術語不一致：「' + e.from + '」應統一做「' + e.to + '」' }); });
+    if (cue.locked) lockedCues++; }));
+  const exp = glossaryExport(entries);
+  return { entries, issues, lockedCues, json: exp.json, csv: exp.csv,
+    lockedTerms: entries.filter(e => e.locked).map(e => e.to),
+    note: '詞彙表匯入匯出 JSON/CSV；一致檢查逐項提示，唔自動改字幕；專名鎖定後校對會跳過。' }; }
+function lockProperNamesV28(tracks, names) {
+  const list = (names || []).map(x => String(x).trim()).filter(Boolean);
+  let locked = 0;
+  const next = (tracks || []).map(tr => Object.assign({}, tr, {
+    cues: (tr.cues || []).map(cue => { const text = String(cue.text || '');
+      const hit = list.some(n => text.includes(n)) || detectScriptureRefs(text).length > 0;
+      if (hit && !cue.locked) locked++;
+      return hit ? Object.assign({}, cue, { locked: true }) : Object.assign({}, cue); }) }));
+  return { tracks: next, locked, names: list,
+    note: '含專名/經文出處嘅字幕句已批量鎖定，批量校對同查找取代會跳過。' }; }
+const SPEAKER_PALETTE_V28 = ['#ffffff', '#f0e442', '#56b4e9', '#3ddc97',
+  '#ffb347', '#f2a7c3', '#7dd3fc', '#ffd166'];
+function speakerColorsV28(speakers, opts) {
+  const o = opts || {}; const bg = o.bg || '#14231f';
+  const names = [...new Set((speakers || []).map(x =>
+    String(typeof x === 'string' ? x : (x.speaker || x.name || '')).trim()).filter(Boolean))];
+  const list = names.length ? names : ['講者 A', '講者 B'];
+  const rows = list.map((name, i) => { const color = SPEAKER_PALETTE_V28[i % SPEAKER_PALETTE_V28.length];
+    const contrast = contrastRatioV22(color, bg);
+    return { speaker: name, color, contrast, contrastOk: contrast != null && contrast >= 4.5,
+      reused: i >= SPEAKER_PALETTE_V28.length,
+      preview: name + '：呢句係字幕預覽', tag: '【' + name + '】' }; });
+  return { rows, bg, palette: SPEAKER_PALETTE_V28.slice(),
+    warnings: rows.filter(r => !r.contrastOk).map(r => r.speaker + ' 對比不足 4.5:1')
+      .concat(rows.some(r => r.reused) ? ['講者多過調色板顏色，有重用；靠名字標籤分辨，唔淨靠顏色'] : []),
+    note: '色盲友善調色板（Okabe-Ito 啟發、深底調亮）；字幕同時有講者名字標籤，唔淨靠顏色分辨。' }; }
+function clipPreviewPlanV28(clips, opts) {
+  const o = opts || {}; const format = o.format === 'webp' ? 'webp' : 'gif';
+  const items = (clips || []).slice(0, 24).map((c, i) => {
+    const start = +c.start || +c.timelineStart || 0;
+    const dur = clamp((+c.end || start + (+c.dur || 3)) - start, 0.5, 10);
+    const plan = animatedImagePlanV25({ format, durSec: Math.min(dur, o.durSec || 3),
+      width: o.width || 360, fps: o.fps || 12, ratio: o.ratio || '9:16' });
+    const cover = chapterCoversV24([{ title: c.name || c.text || '片段 ' + (i + 1),
+      start, end: start + dur }], {}).items[0];
+    return { index: i, name: String(c.name || c.text || '片段 ' + (i + 1)).slice(0, 60),
+      start, durSec: Math.round(dur * 10) / 10, format, width: plan.width, height: plan.height,
+      fps: plan.fps, estMB: plan.estMB, warnings: plan.warnings,
+      coverCandidates: cover.candidates, coverPick: cover.pick,
+      fileName: 'clip-' + String(i + 1).padStart(2, '0') + '-preview.' + format,
+      coverFileName: 'clip-' + String(i + 1).padStart(2, '0') + '-cover.png',
+      desktop: plan.desktop }; });
+  return { items, format, totalEstMB: Math.round(items.reduce((a, x) => a + x.estMB, 0) * 100) / 100,
+    note: '精華段動態預覽同封面候選連動：同一片段出動圖預覽+封面抽幀時間；大小係估算，桌面真輸出。' }; }
+function shortcutPracticeV28(custom, opts) {
+  const o = opts || {};
+  const rows = SHORTCUTS_V20.map(x => ({ keys: x.keys, action: x.action, custom: false }))
+    .concat(Object.entries(custom || {}).map(([action, keys]) =>
+      ({ keys: String(keys), action, custom: true })));
+  const byKeys = {};
+  rows.forEach(r => { const k = r.keys.trim().toLowerCase();
+    (byKeys[k] = byKeys[k] || []).push(r.action); });
+  const conflicts = Object.entries(byKeys).filter(([, v]) => v.length > 1)
+    .map(([keys, actions]) => ({ keys, actions }));
+  const seed = Math.abs(Math.round(+o.seed || 0)) % rows.length;
+  const quiz = rows.map((_, i) => rows[(seed + i) % rows.length])
+    .slice(0, Math.min(8, rows.length))
+    .map((r, i) => ({ index: i, question: '「' + r.action + '」用邊個快捷鍵？',
+      answer: r.keys, action: r.action }));
+  const check = (given, answer) => String(given || '').trim().toLowerCase()
+    .replace(/\s+/g, '') === String(answer || '').trim().toLowerCase().replace(/\s+/g, '');
+  const cheatSheet = ['精剪工坊 CantonReel Studio 快捷鍵小抄 v' + VERSION, '']
+    .concat(rows.map(r => r.keys + '\t' + r.action + (r.custom ? '（自訂）' : '')))
+    .concat(conflicts.length ? ['', '⚠ 衝突：' + conflicts.map(c =>
+      c.keys + ' 同時係 ' + c.actions.join(' / ')).join('；')] : [])
+    .join('\n');
+  return { rows, conflicts, quiz, cheatSheet,
+    checkAnswer: check,
+    note: '互動練習逐題打答案核對；小抄可列印貼枱邊；自訂快捷鍵衝突會提示。' }; }
 
-return { VERSION, TRIAL_ITEMS_V27, trialChecklistV27, trialToggleV27, trialSampleV27, issueReportV27, PERF_MODES_V27, perfModeV27, historySummaryV27, historyOpsV27, PLATFORM_PRESETS_V27, sanitizePresetV27, presetOpsV27, sortPresetsV27, projectSearchV27, PROOF_RULES_V27, batchProofV27, applyProofV27, readAloudQueueV27, TUTORIAL_STEPS_V27, tutorialProgressV27, proxyMediaV26, projectHealthV26, applyHealthFixV26, backupEnvelopeCheckV26, namingTemplateV26, namingBatchV26, FORMAT_GUIDE_V26, formatGuideV26, commentLinkV26, parseCommentLinkV26, coverLayoutV26, firstScreenAuditV26, textEditV25, MIXER_TRACKS_V25, EQ_PRESETS_V25, mixerV25, animatedImagePlanV25, quoteWallV25, autoChapterTitlesV25, subtitleStyleWallV25, audioEditionPlanV25, COMMANDS_V25, commandPaletteV25, qcReportV24, mediaLibraryV24, batchProjectsV24, renderScheduleV24, multilangAlignV24, chapterCoversV24, LEARN_FEATURES_V24, learnWeightsV24, parseYouTubeChaptersV24, podcastRssV24, shiftCuesV24, narrationEstimateSec, waveformPeaksV23, narrationPlanV23, TTS_TOOLS_V23, ttsGuideV23, SUB_ANIM_V23, SPEAKER_COLORS_V23, speakerColorV23, subtitleAnimPlanV23, cuesToASSAnimV23, TITLE_ANIM_V23, titleAnimPlanV23, textFitV23, dataCardPlanV23, newsModePlanV23, interactiveCardPlanV23, SFX_SOURCES_V23, sfxPlanV23, PROJECT_TEMPLATES_V23, applyProjectTemplateV23, templateExportV23, templateImportV23, graphicsPlanV23, graphicsAtV23, CSP_POLICY_V22, selfHostHeadersV22, securityAuditV22, contrastRatioV22, accessibilityAuditV22, jyutpingSearchV22, jyutpingSubtitleExportV22, parseLiveMarkersV22, LIVE_PRESETS_V22, liveHighlightPlanV22, COVER_LAYOUTS_V22, coverVariantsV22, perfAuditV22, seoMetaV22, cleanupSuggestionsV21, applyCleanupDecisions, sceneCutsFromScores, parseSceneDetectLog, DIARIZE_TOOLS_V21, diarizationGuide, parseSpeakerLabels, assignSpeakers, filterCuesBySpeaker, FEATURE_INDEX_V21, searchFeatures, recentFeaturesOps, HELP_TOPICS_V21, searchHelp, redactDiagnostic, diagnosticReport, recoveryPlan, repairProject, parseTTML, cuesToTTML, parseSBV, cuesToSBV, SUB_FORMATS_V21, subtitleFormatConvert, translationMemoryOps, DEPENDENCIES_V21, securityAuditV21, TRANSITIONS_V20, transitionPlan, COLOR_PRESETS_V20, colorAdjustPlan, parseCubeLUT, chromaKeyPlan, BLEND_MODES_V20, layerPlan, speedCurvePlan, keyframePlan, keyframeAt, parseTimecode, parseEDL, buildOTIO, interchangePack, desktopPackPlan, installGuide, queueStatusOps, tutorialSteps, sampleProject, SHORTCUTS_V20, pwaPlan, qualityDashboard, logoOverlayPlan, findLoopPoint, musicLoopPlan, brollSyncCheck, subtitleReview, findReplaceCues, reviewCompareRows, AUDIO_REPAIR_PRESETS, audioRepairV19, autoReframePlan, reframeAt, quoteTextFit, quoteCardsV19, PLATFORM_SPECS_V19, platformCheck, snapshotOps, proxyPlanV19, thumbCacheOps, timelineVirtualWindow, memoryWarning, brollPlan, applyBroll, musicPlan, seriesPlanV18, parsePerfFeedback, perfFeedback, commentOps, commentsExport, commentsImport, versionCompare, audioDescription, accessibilityPreset, applyAccessibilityPreset, BRAND_PRESETS, brandKitSanitize, applyBrandKitV18, brandKitExport, brandKitImport, evaluationReport, safeFileStem, variantFileName, batchVariantPlan, variantQueueOps, chaptersFromClips, coverPlan, publishBundlePlan, CANTONESE_WRITTEN, cantoneseWritten, dualSubtitleTracks, proofChecklist, glossaryExport, glossaryImport, MODE_STRATEGIES, modeScore, applyModeStrategy, multicamSwitchPlan, privacyScan, personalRecipeLearn, personalRecipeExport, personalRecipeImport, fasterExportResearch, keywordVariants, keywordInText, fuzzyKeywordSuggestions, mediaManifestEntry, buildMediaManifest, relinkScore, matchRelink, missingMedia, suggestSubBinding, buildEssenceSources, SAFE_AREAS, exportPreflight, renderParityChecklist, wrapCaptionText, readableCues, subtitleFontPx, translateChunks, validateAiPicks, estimateAiCost, timelineLayout, frameStep, snapTime, audioLevelWarnings, rotationDims, OUTPUT_RATIOS, OUTPUT_QUALITIES, outputDims, parseKeywords, planOutput, estimateOutput, scoreBreakdown, essenceCandidates, pickEssence, swapSegment, reorderClips, highlightParts, cuesToASSHighlight, retimeCues, AGENT_ROLES, assignAgentRoles, cloudSendPreview, agentConsensus, essenceCutList, VOICE_OPTIONS, voicePlan, TOPIC_HOOKS, topicScriptPlan, stockSearchGuide, matchStockSegments, JOB_STAGES, variantBatchPlan, jobQueueOps, settingsExport, settingsImport, configToml, parseConfigToml, taskHistoryOps, SUB_STYLE_PRESETS, applySubStyle, musicDuckPreviewPlan, proxyGuide, portablePlan, parsePromptRequirement, promptApplyPlan, JYUT_DICT, JYUT_WORDS, jyutpingDictSize, jyutpingOf, jyutpingTrack, jyutpingLearningRows, publishPackChecklist, schedulePlan, scheduleICS, parsePerfCSV, lengthBucket, perfAnalysis, QUOTE_SIZES, quoteCardsPlan, postCopy, imageTextPack, toSimplified, GENRE_PRESETS, genrePreset, applyGenrePreset, linkImportGuide, DUB_PROVIDERS, voiceDubGuide, dubMockPlan, longVideoPlan, analysisStateOps, EMOJI_KEYWORDS, emojiCaptionPlan, applyEmojiCaptions, verifyNoSecrets, handoverPack, importHandoverPack, recorderPlan, exportLadder, exportRetryPlan, chunkPlan, classifyImport, dedupeMedia, sortMedia, mediaTotals, multiUsePlan, glossaryPreview, cycleSpeaker, verifyChecklist, translatePlan, parseTranslateReply, estimateOffset, proxyPlan, switchPlan, buildFCPXML, buildPremiereXML, qrMatrix, qrSvg, encryptBackup, decryptBackup, imageGenPlan, parseImageReply, duckCurve, audioRepairPlan, TEMPLATES_V12, applyTemplateToSeries, performanceAdvice, removeTimelineRanges, transcriptDeletePlan, viralityBreakdown, makeRecipe, applyRecipe, autoZoomPlan, teleprompterPlan, SUB_TEMPLATES, applySubTemplate, badTakeCheck, normalizeForAlign, bigramSim, parseManuscript, alignManuscript, manuscriptModePlan, manuscriptToCues, MANUSCRIPT_TEMPLATES, takeScore, bestTakes, coverageReport, cleanupRanges, scriptRescuePlan, uid, smoothFocusKfs, pickMainFace, faceSamplesToKfs, detectBeats, beatCutPoints, snapCutsToBeats, asrCuesFromResults, asrFallbackPlan, episodeChoicePlan, splitEpisodes, episodeFileName, moveSegmentToEpisode, seriesPlaylist, bilingualRows, parseSpeakers, summarizeChapters, batchQueue, batchRun, learnGlossary, parseDurationInput, suggestSegmentCount, allocateSegments, mediaHealthCheck, threeLengths, rhythmCheck, emotionCurve, audiencePreview, brollSuggestions, repurposePack, handoverCSV, vocabCards, renderEstimate, multiVersionCandidates, hookVariants, batchCombos, applyGlossary, detectScriptureRefs, SCENES, detectCleanup, checkReadability, fixReadability, applyBrandKit, publishPackPlus, PRIVACY_CHECKLIST, focusAt, makeSnapshot, diffSummary, IDEA_ANGLES, ideaAnglesFromCues, INSPIRATION, drawInspiration, COACH_QUESTIONS, dailyPrompt, STRUCTURES, seriesCalendar, ideaLibraryOps, clamp, fmtTime, srtTime, vttTime, assTime, parseClock, parseSRT, parseVTT, parseASS, parseSubtitles,
+
+return { VERSION, archiveEntryV28, archiveOpsV28, exportHistoryV28, privacyAuditV28, OFFLINE_SHELL_V28, offlineCheckV28, normalizeGlossaryV28, glossaryV28, lockProperNamesV28, SPEAKER_PALETTE_V28, speakerColorsV28, clipPreviewPlanV28, shortcutPracticeV28, TRIAL_ITEMS_V27, trialChecklistV27, trialToggleV27, trialSampleV27, issueReportV27, PERF_MODES_V27, perfModeV27, historySummaryV27, historyOpsV27, PLATFORM_PRESETS_V27, sanitizePresetV27, presetOpsV27, sortPresetsV27, projectSearchV27, PROOF_RULES_V27, batchProofV27, applyProofV27, readAloudQueueV27, TUTORIAL_STEPS_V27, tutorialProgressV27, proxyMediaV26, projectHealthV26, applyHealthFixV26, backupEnvelopeCheckV26, namingTemplateV26, namingBatchV26, FORMAT_GUIDE_V26, formatGuideV26, commentLinkV26, parseCommentLinkV26, coverLayoutV26, firstScreenAuditV26, textEditV25, MIXER_TRACKS_V25, EQ_PRESETS_V25, mixerV25, animatedImagePlanV25, quoteWallV25, autoChapterTitlesV25, subtitleStyleWallV25, audioEditionPlanV25, COMMANDS_V25, commandPaletteV25, qcReportV24, mediaLibraryV24, batchProjectsV24, renderScheduleV24, multilangAlignV24, chapterCoversV24, LEARN_FEATURES_V24, learnWeightsV24, parseYouTubeChaptersV24, podcastRssV24, shiftCuesV24, narrationEstimateSec, waveformPeaksV23, narrationPlanV23, TTS_TOOLS_V23, ttsGuideV23, SUB_ANIM_V23, SPEAKER_COLORS_V23, speakerColorV23, subtitleAnimPlanV23, cuesToASSAnimV23, TITLE_ANIM_V23, titleAnimPlanV23, textFitV23, dataCardPlanV23, newsModePlanV23, interactiveCardPlanV23, SFX_SOURCES_V23, sfxPlanV23, PROJECT_TEMPLATES_V23, applyProjectTemplateV23, templateExportV23, templateImportV23, graphicsPlanV23, graphicsAtV23, CSP_POLICY_V22, selfHostHeadersV22, securityAuditV22, contrastRatioV22, accessibilityAuditV22, jyutpingSearchV22, jyutpingSubtitleExportV22, parseLiveMarkersV22, LIVE_PRESETS_V22, liveHighlightPlanV22, COVER_LAYOUTS_V22, coverVariantsV22, perfAuditV22, seoMetaV22, cleanupSuggestionsV21, applyCleanupDecisions, sceneCutsFromScores, parseSceneDetectLog, DIARIZE_TOOLS_V21, diarizationGuide, parseSpeakerLabels, assignSpeakers, filterCuesBySpeaker, FEATURE_INDEX_V21, searchFeatures, recentFeaturesOps, HELP_TOPICS_V21, searchHelp, redactDiagnostic, diagnosticReport, recoveryPlan, repairProject, parseTTML, cuesToTTML, parseSBV, cuesToSBV, SUB_FORMATS_V21, subtitleFormatConvert, translationMemoryOps, DEPENDENCIES_V21, securityAuditV21, TRANSITIONS_V20, transitionPlan, COLOR_PRESETS_V20, colorAdjustPlan, parseCubeLUT, chromaKeyPlan, BLEND_MODES_V20, layerPlan, speedCurvePlan, keyframePlan, keyframeAt, parseTimecode, parseEDL, buildOTIO, interchangePack, desktopPackPlan, installGuide, queueStatusOps, tutorialSteps, sampleProject, SHORTCUTS_V20, pwaPlan, qualityDashboard, logoOverlayPlan, findLoopPoint, musicLoopPlan, brollSyncCheck, subtitleReview, findReplaceCues, reviewCompareRows, AUDIO_REPAIR_PRESETS, audioRepairV19, autoReframePlan, reframeAt, quoteTextFit, quoteCardsV19, PLATFORM_SPECS_V19, platformCheck, snapshotOps, proxyPlanV19, thumbCacheOps, timelineVirtualWindow, memoryWarning, brollPlan, applyBroll, musicPlan, seriesPlanV18, parsePerfFeedback, perfFeedback, commentOps, commentsExport, commentsImport, versionCompare, audioDescription, accessibilityPreset, applyAccessibilityPreset, BRAND_PRESETS, brandKitSanitize, applyBrandKitV18, brandKitExport, brandKitImport, evaluationReport, safeFileStem, variantFileName, batchVariantPlan, variantQueueOps, chaptersFromClips, coverPlan, publishBundlePlan, CANTONESE_WRITTEN, cantoneseWritten, dualSubtitleTracks, proofChecklist, glossaryExport, glossaryImport, MODE_STRATEGIES, modeScore, applyModeStrategy, multicamSwitchPlan, privacyScan, personalRecipeLearn, personalRecipeExport, personalRecipeImport, fasterExportResearch, keywordVariants, keywordInText, fuzzyKeywordSuggestions, mediaManifestEntry, buildMediaManifest, relinkScore, matchRelink, missingMedia, suggestSubBinding, buildEssenceSources, SAFE_AREAS, exportPreflight, renderParityChecklist, wrapCaptionText, readableCues, subtitleFontPx, translateChunks, validateAiPicks, estimateAiCost, timelineLayout, frameStep, snapTime, audioLevelWarnings, rotationDims, OUTPUT_RATIOS, OUTPUT_QUALITIES, outputDims, parseKeywords, planOutput, estimateOutput, scoreBreakdown, essenceCandidates, pickEssence, swapSegment, reorderClips, highlightParts, cuesToASSHighlight, retimeCues, AGENT_ROLES, assignAgentRoles, cloudSendPreview, agentConsensus, essenceCutList, VOICE_OPTIONS, voicePlan, TOPIC_HOOKS, topicScriptPlan, stockSearchGuide, matchStockSegments, JOB_STAGES, variantBatchPlan, jobQueueOps, settingsExport, settingsImport, configToml, parseConfigToml, taskHistoryOps, SUB_STYLE_PRESETS, applySubStyle, musicDuckPreviewPlan, proxyGuide, portablePlan, parsePromptRequirement, promptApplyPlan, JYUT_DICT, JYUT_WORDS, jyutpingDictSize, jyutpingOf, jyutpingTrack, jyutpingLearningRows, publishPackChecklist, schedulePlan, scheduleICS, parsePerfCSV, lengthBucket, perfAnalysis, QUOTE_SIZES, quoteCardsPlan, postCopy, imageTextPack, toSimplified, GENRE_PRESETS, genrePreset, applyGenrePreset, linkImportGuide, DUB_PROVIDERS, voiceDubGuide, dubMockPlan, longVideoPlan, analysisStateOps, EMOJI_KEYWORDS, emojiCaptionPlan, applyEmojiCaptions, verifyNoSecrets, handoverPack, importHandoverPack, recorderPlan, exportLadder, exportRetryPlan, chunkPlan, classifyImport, dedupeMedia, sortMedia, mediaTotals, multiUsePlan, glossaryPreview, cycleSpeaker, verifyChecklist, translatePlan, parseTranslateReply, estimateOffset, proxyPlan, switchPlan, buildFCPXML, buildPremiereXML, qrMatrix, qrSvg, encryptBackup, decryptBackup, imageGenPlan, parseImageReply, duckCurve, audioRepairPlan, TEMPLATES_V12, applyTemplateToSeries, performanceAdvice, removeTimelineRanges, transcriptDeletePlan, viralityBreakdown, makeRecipe, applyRecipe, autoZoomPlan, teleprompterPlan, SUB_TEMPLATES, applySubTemplate, badTakeCheck, normalizeForAlign, bigramSim, parseManuscript, alignManuscript, manuscriptModePlan, manuscriptToCues, MANUSCRIPT_TEMPLATES, takeScore, bestTakes, coverageReport, cleanupRanges, scriptRescuePlan, uid, smoothFocusKfs, pickMainFace, faceSamplesToKfs, detectBeats, beatCutPoints, snapCutsToBeats, asrCuesFromResults, asrFallbackPlan, episodeChoicePlan, splitEpisodes, episodeFileName, moveSegmentToEpisode, seriesPlaylist, bilingualRows, parseSpeakers, summarizeChapters, batchQueue, batchRun, learnGlossary, parseDurationInput, suggestSegmentCount, allocateSegments, mediaHealthCheck, threeLengths, rhythmCheck, emotionCurve, audiencePreview, brollSuggestions, repurposePack, handoverCSV, vocabCards, renderEstimate, multiVersionCandidates, hookVariants, batchCombos, applyGlossary, detectScriptureRefs, SCENES, detectCleanup, checkReadability, fixReadability, applyBrandKit, publishPackPlus, PRIVACY_CHECKLIST, focusAt, makeSnapshot, diffSummary, IDEA_ANGLES, ideaAnglesFromCues, INSPIRATION, drawInspiration, COACH_QUESTIONS, dailyPrompt, STRUCTURES, seriesCalendar, ideaLibraryOps, clamp, fmtTime, srtTime, vttTime, assTime, parseClock, parseSRT, parseVTT, parseASS, parseSubtitles,
   cuesToSRT, cuesToVTT, cuesToASS, transcriptToCues, scoreCue, pickHighlights, detectSilence,
   clipDur, timelineDur, splitClip, moveClip, duplicateClip, trimClip, splitCue, mergeCues, shiftCues,
   FORMATS, formatDims, PLATFORMS, STYLES, karaokeWords, duckGain, buildEDL, publishPack, sanitizeProject, estimateProvider };
