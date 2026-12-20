@@ -865,6 +865,47 @@ class TestCrossPlatform(unittest.TestCase):
             self.assertIn("drawtext=text='增長 30%':expansion=none", graph)
             self.assertNotIn("\\%", graph)
     def test_filter_path_escape_windows(self):
+        # Single backslash-colon inside the quoted option value: a double
+        # backslash leaves the drive colon as an option separator and FFmpeg
+        # parses the rest of the path as original_size (Windows CI failure).
         self.assertEqual(ec._filter_path_escape(r"C:\Users\runner\burn.ass"),
-                         r"C\\:/Users/runner/burn.ass")
+                         r"C\:/Users/runner/burn.ass")
+        self.assertEqual(
+            ec._filter_path_escape(
+                r"C:\Users\RUNNER~1\AppData\Local\Temp\My Subs\burn.ass"),
+            r"C\:/Users/RUNNER~1/AppData/Local/Temp/My Subs/burn.ass")
         self.assertEqual(ec._filter_path_escape("/tmp/x/burn.ass"), "/tmp/x/burn.ass")
+    def test_subtitles_graph_windows_temp_path(self):
+        # Simulate a Windows runner temp workdir in the assembled graph.
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            win_td = os.path.join(td, "C:", "Users", "RUNNER~1", "App Data")
+            os.makedirs(win_td)
+            argv, _ = ec.build_command(PROJECT, td, os.path.join(td, "o.mp4"),
+                                       workdir=win_td)
+            graph = argv[argv.index("-filter_complex") + 1]
+            self.assertIn("subtitles='", graph)
+            # POSIX keeps the literal C: dir; Windows ntpath drops that
+            # component and the real drive colon leads the path instead.
+            self.assertIn("RUNNER~1/App Data/burn.ass", graph)
+            self.assertNotIn(r"C\\:", graph)  # never double-backslash colon
+            if os.name == "nt":
+                self.assertIn(r"subtitles='C\:/", graph)
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not available")
+    def test_render_subtitles_colon_space_tilde_path(self):
+        # Real FFmpeg: drive-style colon + ~ + space in the subtitle path
+        # (the exact shape that failed on the Windows runner).
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            win_td = os.path.join(td, "C:", "Users", "RUNNER~1", "App Data")
+            os.makedirs(win_td)
+            src = os.path.join(td, "src.mp4")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i",
+                            "testsrc=size=640x360:rate=30:duration=4",
+                            "-f", "lavfi", "-i", "sine=frequency=440:duration=4",
+                            "-shortest", "-c:v", "libx264", "-c:a", "aac", src],
+                           check=True, capture_output=True)
+            argv, _ = ec.build_command(PROJECT, td, os.path.join(td, "out.mp4"),
+                                       workdir=win_td)
+            r = subprocess.run(argv, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace")
+            self.assertEqual(r.returncode, 0, r.stderr[-1500:])
+            self.assertNotIn("original_size", r.stderr)

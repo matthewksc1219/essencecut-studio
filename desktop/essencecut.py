@@ -339,9 +339,14 @@ def _fontfile_opt():
     return ""
 
 def _filter_path_escape(path):
-    # Filtergraph option value in quotes: Windows drive colon needs escaping
-    # for both the filter parser and the option parser (C\\:/...).
-    return (str(path).replace("\\", "/").replace(":", "\\\\:")
+    # Quoted filtergraph option value (subtitles='...', lut3d='...'): the
+    # graph parser keeps backslashes inside single quotes, so a single
+    # backslash-colon reaches the option parser and makes the Windows drive
+    # colon literal. A double backslash is an escaped backslash to the
+    # option parser, leaving the colon as an option separator (filename
+    # truncated at the drive, next chunk parsed as original_size) - the
+    # Windows CI subtitle failure. Same escaping as _fontfile_opt.
+    return (str(path).replace("\\", "/").replace(":", "\\:")
             .replace("'", "\\'"))
 
 def render_parity_warnings(project):
