@@ -1153,7 +1153,7 @@ ok('v2.1 security audit + dependencies + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v21Title', 'v21Cleanup', 'v21Scene', 'v21Speaker', 'v21Help', 'v21Security']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.5.0');
+  assert.strictEqual(C.VERSION, '2.6.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 ok('v2.2 security audit CSP + headers example', () => {
@@ -1199,7 +1199,7 @@ ok('v2.2 perf audit + seo meta + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v22Title', 'v22Name', 'v22Jyut', 'v22Live', 'v22Cover', 'v22Perf']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.5.0');
+  assert.strictEqual(C.VERSION, '2.6.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1264,7 +1264,7 @@ ok('v2.3 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v23Title', 'v23Narr', 'v23SubAnim', 'v23News', 'v23Tpl']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.5.0');
+  assert.strictEqual(C.VERSION, '2.6.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1340,7 +1340,7 @@ ok('v2.4 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v24Title', 'v24Qc', 'v24Lib', 'v24Batch', 'v24Import']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.5.0');
+  assert.strictEqual(C.VERSION, '2.6.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1410,7 +1410,105 @@ ok('v2.5 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v25Title', 'v25Text', 'v25Mixer', 'v25Gif', 'v25Cmd']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.5.0');
+  assert.strictEqual(C.VERSION, '2.6.0');
   console.log('   i18n keys per language:', counts[0]); });
 
-console.log('\nV2.5 total core tests: ' + n);
+
+
+ok('v2.6 proxy mapping ready stale export-original', () => {
+  const r = C.proxyMediaV26([
+    { mediaId: 'a', name: '講道.mp4', w: 3840, h: 2160, dur: 3600, proxyDur: 3600 },
+    { mediaId: 'b', name: '教學.mov', w: 1920, h: 1080, dur: 600, proxyDur: 300 },
+    { mediaId: 'c', name: '細片.mp4', w: 640, h: 360, dur: 30 }]);
+  assert.strictEqual(r.rows[0].status, 'ready');
+  assert.strictEqual(r.rows[0].previewSource, '講道_proxy.mp4');
+  assert.strictEqual(r.rows[0].exportSource, '講道.mp4');
+  assert.strictEqual(r.rows[1].status, 'stale');
+  assert.strictEqual(r.rows[1].previewSource, '教學.mov');
+  assert.strictEqual(r.ready, 1); assert.strictEqual(r.stale, 1);
+  assert.ok(r.batchCommand.includes('--proxy-batch')); });
+ok('v2.6 project health detect and safe fix with backup', () => {
+  const proj = { title: '測試', fps: 17, quality: '999p', format: '3:2', targetSec: 60,
+    clips: [{ id: 'c1', mediaId: 'm1', name: 'a.mp4', in: 10, out: 5 }],
+    subTracks: [{ cues: [{ start: 0, end: 3, text: '一' }, { start: 2, end: 2, text: '二' }] }],
+    music: { name: 'bgm.mp3' }, broll: [{ name: 'stock.mp4' }] };
+  const h = C.projectHealthV26(proj, { availableIds: [] });
+  const kinds = h.issues.map(x => x.kind);
+  ['missing-media', 'time-inverted', 'cue-overlap', 'cue-inverted', 'licence-missing', 'export-conflict']
+    .forEach(k => assert.ok(kinds.includes(k), k));
+  const r = C.applyHealthFixV26(proj);
+  assert.strictEqual(r.backup.fps, 17);
+  assert.strictEqual(r.project.fps, 30);
+  assert.strictEqual(r.project.quality, '1080p');
+  assert.ok(r.project.clips[0].out > r.project.clips[0].in);
+  const cues = r.project.subTracks[0].cues;
+  assert.ok(cues[1].start >= cues[0].end && cues[1].end > cues[1].start);
+  assert.ok(r.skipped.length >= 2);
+  assert.ok(!r.after.issues.some(x => x.fixable)); });
+ok('v2.6 encrypted backup roundtrip wrong password no keys', async () => {
+  const proj = { title: '講道', clips: [], agents: [{ name: 'x', key: 'sk-secretsecretsecret' }],
+    apiKey: 'sk-secretsecretsecret' };
+  const enc = await C.encryptBackup(proj, 'correct-horse');
+  assert.ok(enc.ok);
+  const chk = C.backupEnvelopeCheckV26(enc.envelope);
+  assert.ok(chk.ok && !chk.containsKeyLike);
+  assert.ok(!JSON.stringify(enc.envelope).includes('sk-secret'));
+  const dec = await C.decryptBackup(enc.envelope, 'correct-horse');
+  assert.ok(dec.ok && dec.project.title === '講道');
+  assert.ok(!JSON.stringify(dec.project).includes('sk-secret'));
+  const bad = await C.decryptBackup(enc.envelope, 'wrong-password');
+  assert.ok(!bad.ok);
+  assert.ok(!C.backupEnvelopeCheckV26({ magic: 'x' }).ok); });
+ok('v2.6 naming template variables collision batch', () => {
+  const one = C.namingTemplateV26('{date}_{project}_{platform}_{ratio}_{version}',
+    { date: '2026-12-20', project: '講道 精華', platform: 'shorts', ratio: '9:16' }, []);
+  assert.strictEqual(one.name, '2026_12_20_講道_精華_shorts_9x16_v2.6.0.mp4');
+  const batch = C.namingBatchV26('{project}_{platform}',
+    [{ project: '講道', platform: 'shorts' }, { project: '講道', platform: 'shorts' }],
+    ['講道_shorts.mp4']);
+  assert.deepStrictEqual(batch.names, ['講道_shorts-2.mp4', '講道_shorts-3.mp4']); });
+ok('v2.6 format guide honest support', () => {
+  const pro = C.formatGuideV26('講道.mov', 'prores');
+  assert.strictEqual(pro.label, 'ProRes'); assert.ok(!pro.likelyPlayable);
+  assert.ok(pro.browser.includes('未探測'));
+  assert.ok(pro.transcodeCommand.includes('--transcode'));
+  const hevc = C.formatGuideV26('片.mp4', 'hevc', { canPlay: false });
+  assert.ok(hevc.browser.includes('唔可播'));
+  const av1 = C.formatGuideV26('片.webm', 'av1', { canPlay: true });
+  assert.ok(av1.likelyPlayable);
+  const unk = C.formatGuideV26('片.xyz', '');
+  assert.ok(unk.risk.includes('唔扮支援')); });
+ok('v2.6 comment deep link roundtrip', () => {
+  const r = C.commentLinkV26({ id: 'c9', t: 83.5, text: '呢度好', target: 'clip', targetId: 'k1' },
+    'https://example.com/app/#old');
+  assert.ok(r.url.includes('#t=83.50') && r.url.includes('comment=c9'));
+  assert.ok(r.shareText.includes('1:23'));
+  const back = C.parseCommentLinkV26(r.url);
+  assert.ok(back.ok && back.t === 83.5 && back.commentId === 'c9' && back.targetId === 'k1');
+  assert.ok(!C.parseCommentLinkV26('#hello').ok); });
+ok('v2.6 cover layout wrap scale contrast batch consistency', () => {
+  const r = C.coverLayoutV26(['信心盼望感恩喜樂平安健康幸福美滿長長標題測試文字',
+    '短標題'], { ratio: '9:16', fg: '#ffffff', bg: '#0b5d4e' });
+  assert.strictEqual(r.rows.length, 2);
+  assert.ok(r.rows[0].lines.length >= 2 && r.rows[0].lines.length <= 3);
+  assert.strictEqual(r.rows[0].batchFontPx, r.rows[1].batchFontPx);
+  assert.ok(r.rows[0].contrastOk && r.contrast >= 4.5);
+  const bad = C.coverLayoutV26(['標題'], { fg: '#ffffff', bg: '#eeeeee' });
+  assert.ok(!bad.rows[0].contrastOk); });
+ok('v2.6 first screen audit', () => {
+  const good = C.firstScreenAuditV26({ stepChips: 5, openDetails: 1, totalDetails: 90,
+    overflow: false, hasSearch: true, domNodes: 4000, cards: 25 });
+  assert.strictEqual(good.green, good.total);
+  const bad = C.firstScreenAuditV26({ stepChips: 0, openDetails: 20, overflow: true,
+    hasSearch: false, domNodes: 9000, cards: 60 });
+  assert.ok(bad.green < bad.total); });
+ok('v2.6 i18n/version', () => {
+  const I = require('../i18n.js').T;
+  const counts = Object.values(I).map(x => Object.keys(x).length);
+  assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
+  ['v26Title', 'v26Proxy', 'v26Health', 'v26Backup', 'v26Audit']
+    .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
+  assert.strictEqual(C.VERSION, '2.6.0');
+  console.log('   i18n keys per language:', counts[0]); });
+
+console.log('\nV2.6 total core tests: ' + n);

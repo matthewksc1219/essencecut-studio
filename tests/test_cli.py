@@ -1057,3 +1057,48 @@ class TestV25(unittest.TestCase):
             self.assertTrue(a["ok"] and a["size"] > 0)
             self.assertTrue(a["cover"] and os.path.isfile(a["cover"]))
             self.assertEqual(a["chapters"], 1)
+
+
+class TestV26(unittest.TestCase):
+    def test_health_fix_backup_and_naming_format(self):
+        proj = {"title": "測試", "fps": 17, "quality": "999p", "format": "3:2",
+                "clips": [{"id": "c1", "name": "a.mp4", "in": 10, "out": 5}],
+                "subTracks": [{"cues": [{"start": 0, "end": 3, "text": "一"},
+                                        {"start": 2, "end": 2, "text": "二"}]}],
+                "music": {"name": "bgm.mp3"}}
+        h = ec.project_health(proj)
+        kinds = [x["kind"] for x in h["issues"]]
+        for k in ("time-inverted", "cue-overlap", "licence-missing", "export-conflict"):
+            self.assertIn(k, kinds)
+        r = ec.apply_health_fix(proj)
+        self.assertEqual(r["backup"]["fps"], 17)
+        self.assertEqual(r["project"]["fps"], 30)
+        self.assertTrue(all(not x["fixable"] for x in r["after"]["issues"]))
+        n = ec.naming_template("{date}_{project}_{platform}",
+                               {"date": "2026-12-20", "project": "講道", "platform": "shorts"},
+                               ["2026_12_20_講道_shorts.mp4"])
+        self.assertEqual(n["name"], "2026_12_20_講道_shorts-2.mp4")
+        self.assertTrue(n["collided"])
+        g = ec.format_guide("講道.mov")
+        self.assertEqual(g["label"], "MOV")
+        self.assertIn("--transcode", g["transcodeCommand"])
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg required")
+    def test_proxy_batch_and_synthetic_export(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            src = os.path.join(td, "講道.mp4")
+            subprocess.run(["ffmpeg", "-y", "-f", "lavfi",
+                            "-i", "testsrc=size=1280x720:rate=12:duration=2",
+                            "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+                            "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                            "-c:a", "aac", src], capture_output=True, check=True)
+            out_dir = os.path.join(td, "proxies")
+            r = ec.proxy_batch(td, out_dir)
+            self.assertEqual(r["ready"], 1)
+            self.assertEqual(r["rows"][0]["exportSource"], "講道.mp4")
+            proxy = os.path.join(out_dir, "講道_proxy.mp4")
+            self.assertTrue(os.path.isfile(proxy) and os.path.getsize(proxy) > 0)
+            info = ec.probe_media(proxy)
+            self.assertLessEqual(max(info["width"], info["height"]), 854)
+            g = ec.format_guide(src)
+            self.assertEqual(g["codec"], "h264")

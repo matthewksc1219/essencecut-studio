@@ -1,4 +1,6 @@
-# 精剪工坊 CantonReel Studio v2.5.0
+# 精剪工坊 CantonReel Studio v2.6.0
+
+> **v2.6.0 代理健康備份批**：代理媒體（桌面 `--proxy-batch` 批量生成 854px 低解像代理、WebApp 代理對應原片狀態清單 ready/stale/missing、預覽用代理輸出永遠用原片）；項目健康修復（缺片/字幕重疊/時間倒置/授權缺失/輸出設定衝突逐項建議、一鍵修可安全修嘅、修前備份下載、桌面 `--project-health [--fix]`，缺片授權唔作）；加密備份（WebCrypto AES-GCM-256+PBKDF2、信封驗證、還原驗證、唔包 Key、密碼錯誠實提示項目唔改動）；輸出命名範本（{date}_{project}_{version}_{platform}_{ratio}_{quality}_{index} 變量、重名 -2 防撞、批量預覽，桌面 `--naming-preview`）；格式引導（MOV/HEVC/ProRes/AV1/MKV 支援偵測 canPlayType 探測、唔扮支援、轉碼/代理桌面命令，桌面 `--format-guide` ffprobe codec）；註解時間碼深連結（#t=&comment= 生成/複製分享文字/貼連結定位，唔帶原片同 Key）；封面排版加強（文字自動換行縮放、安全區、對比 AA、批量統一字級一致性）；首屏精簡審計（一般模式自動收起進階卡、搜尋直達、首屏五步唔加長、DOM/溢出即時量度）。三語 771 keys。冇廣告、MIT、只上 GitHub。
 
 > **v2.5.0 文字混音動圖批**：文字剪片加強（逐字稿選句刪除/保留、搜尋詞批量標記、句段排序預覽、還原，唔改原話）；多軌混音器（人聲/音樂/旁白/音效音量聲像靜音獨奏、EQ preset、ducking 曲線，桌面 `--mixer` 同一 filter 真混音）；動圖匯出（GIF/WebP 時長尺寸 fps 大小估算，桌面 `--animated-image` 真輸出）；金句牆（批量圖卡牆、揀選 ZIP 清單、品牌套件）；自動章節標題（停頓+主題詞建議可改、時間碼匯出）；字幕樣式預覽牆（並排預覽一撳套用、對比 AA 檢查）；音訊封面（播客 MP3/M4A 桌面真輸出、波形封面、章節標記，`--audio-edition`）；快捷操作（命令面板 Ctrl/⌘+K 搜尋功能、最近項目、快捷鍵自訂衝突檢查）。三語 746 keys。冇廣告、MIT、只上 GitHub。
 

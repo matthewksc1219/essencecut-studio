@@ -1,4 +1,6 @@
-# CantonReel Studio v2.5.0
+# CantonReel Studio v2.6.0
+
+> v2.6.0: proxy media (desktop `--proxy-batch` 854px proxies, ready/stale/missing mapping, preview on proxy, export always original); project health (missing media/subtitle overlap/inverted times/missing licences/export conflicts, safe one-tap fixes with backup first, desktop `--project-health`); encrypted backup (AES-GCM-256 envelope verification, no keys inside, wrong password reported honestly); output naming templates (date/project/version/platform/ratio/quality/index, collision-safe batch preview); format guide (MOV/HEVC/ProRes/AV1 detection without faking support, transcode/proxy commands); comment timecode deep links; cover layout (auto wrap/scale, safe area, contrast, batch-consistent type size); first-screen audit (general mode collapses advanced cards, search jumps, five steps unchanged). Ad-free, MIT, GitHub only.
 
 > v2.5.0: text editing (transcript sentence delete/keep, search marking, reorder preview, restore; original wording untouched); multitrack mixer (voice/music/narration/SFX volume, pan, mute/solo, EQ presets, ducking curve; same FFmpeg filters on desktop); animated image export (GIF/WebP size estimate, real desktop output); quote wall (batch cards, selection ZIP list, brand kit); auto chapter titles (editable, timecode export); subtitle style wall (side-by-side preview, one-tap apply, contrast check); audio cover (podcast MP3/M4A, waveform cover, chapter markers); shortcuts (command palette, recent projects, custom shortcut conflict check). Ad-free, MIT, GitHub only.
 

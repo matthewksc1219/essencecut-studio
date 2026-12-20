@@ -2384,10 +2384,139 @@ def _force_utf8_stdio():
         except Exception:
             pass
 
+# ---------- v2.6 proxy batch / project health / naming / format guide ----------
+def proxy_batch(folder, out_dir, max_long=854):
+    """Generate low-res proxies for every video in folder; originals untouched,
+    export always uses originals. Per-file failure isolation."""
+    if not shutil.which("ffmpeg"):
+        raise RuntimeError("未找到 FFmpeg，請先安裝（--doctor 睇指引）")
+    os.makedirs(out_dir, exist_ok=True)
+    rows = []
+    for name in sorted(os.listdir(folder)):
+        if os.path.splitext(name)[1].lower() not in VIDEO_EXTS or "_proxy" in name:
+            continue
+        src = os.path.join(folder, name)
+        if not os.path.isfile(src):
+            continue
+        proxy_name = os.path.splitext(name)[0] + "_proxy.mp4"
+        dst = os.path.join(out_dir, proxy_name)
+        r = subprocess.run(proxy_command(src, dst, max_long),
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        ok = r.returncode == 0 and os.path.isfile(dst) and os.path.getsize(dst) > 0
+        rows.append({"name": name, "proxyName": proxy_name,
+                     "status": "ready" if ok else "failed",
+                     "previewSource": proxy_name if ok else name, "exportSource": name,
+                     "proxyDur": probe_duration(dst) if ok else None,
+                     "error": "" if ok else (r.stderr or "")[-200:]})
+    return {"rows": rows, "ready": sum(1 for x in rows if x["status"] == "ready"),
+            "failed": sum(1 for x in rows if x["status"] == "failed"),
+            "note": "預覽用代理、輸出用原片；失敗逐條隔離唔停其他。"}
+
+def project_health(project):
+    p = project or {}; issues = []
+    def add(kind, label, fix, fixable):
+        issues.append({"id": f"{kind}-{len(issues)+1}", "kind": kind, "label": label,
+                       "fix": fix, "fixable": fixable})
+    for i, c in enumerate(p.get("clips") or []):
+        if c.get("kind") != "card" and float(c.get("out") or 0) <= float(c.get("in") or 0):
+            add("time-inverted", f"片段 {i+1} 時間倒置", "交換 in/out", True)
+    for ti, tr in enumerate(p.get("subTracks") or []):
+        cues = tr.get("cues") or []
+        for i, c in enumerate(cues):
+            if float(c.get("end") or 0) <= float(c.get("start") or 0):
+                add("cue-inverted", f"字幕軌 {ti+1} 第 {i+1} 句完結 ≤ 開始", "完結=開始+0.8", True)
+            if i + 1 < len(cues) and float(cues[i+1].get("start") or 0) < float(c.get("end") or 0):
+                add("cue-overlap", f"字幕軌 {ti+1} 第 {i+1}/{i+2} 句重疊", "下一句推後", True)
+    lic = list(p.get("broll") or []) + list(p.get("sfxMarkers") or [])
+    if (p.get("music") or {}).get("name"):
+        lic.append(p["music"])
+    for x in lic:
+        if not (x.get("licence") or x.get("license") or x.get("licenceNote")):
+            add("licence-missing", "素材未記授權：" + str(x.get("name") or x.get("title") or "?"),
+                "人手補授權（唔作）", False)
+    if p.get("fps") is not None and int(p["fps"]) not in (24, 25, 30, 50, 60):
+        add("export-conflict", f"fps {p['fps']} 異常", "改 30", True)
+    if p.get("quality") and p["quality"] not in QUALITY:
+        add("export-conflict", f"解像度異常 {p['quality']}", "改 1080p", True)
+    if p.get("format") and p["format"] not in ("9:16", "16:9", "1:1", "4:5"):
+        add("export-conflict", f"比例異常 {p['format']}", "改 9:16", True)
+    return {"issues": issues, "healthy": not issues,
+            "note": "一鍵修復只修可安全自動修嘅；修前備份，缺片/授權唔作。"}
+
+def apply_health_fix(project):
+    import copy
+    backup = copy.deepcopy(project or {})
+    p = copy.deepcopy(project or {})
+    for c in p.get("clips") or []:
+        if c.get("kind") != "card" and float(c.get("out") or 0) <= float(c.get("in") or 0):
+            c["in"], c["out"] = c.get("out") or 0, max(float(c.get("in") or 0), float(c.get("out") or 0) + 1)
+    for tr in p.get("subTracks") or []:
+        cues = sorted(tr.get("cues") or [], key=lambda c: float(c.get("start") or 0))
+        for i, c in enumerate(cues):
+            c["start"] = max(0.0, float(c.get("start") or 0))
+            if float(c.get("end") or 0) <= c["start"]:
+                c["end"] = round(c["start"] + 0.8, 2)
+            if i + 1 < len(cues) and float(cues[i+1].get("start") or 0) < float(c["end"]):
+                cues[i+1]["start"] = float(c["end"])
+        tr["cues"] = cues
+    if p.get("fps") is not None and int(p["fps"]) not in (24, 25, 30, 50, 60):
+        p["fps"] = 30
+    if p.get("quality") and p["quality"] not in QUALITY:
+        p["quality"] = "1080p"
+    if p.get("format") and p["format"] not in ("9:16", "16:9", "1:1", "4:5"):
+        p["format"] = "9:16"
+    return {"project": p, "backup": backup, "after": project_health(p)}
+
+def naming_template(template, variables, existing=None):
+    v = variables or {}
+    def stem(x):
+        s = re.sub(r"[\\/:*?\"<>|\s]+", "-", str(x or "essencecut")).strip("-")
+        return s[:60] or "essencecut"
+    vals = {"date": v.get("date") or time.strftime("%Y-%m-%d"),
+            "project": stem(v.get("project") or v.get("title")),
+            "title": stem(v.get("title") or v.get("project")),
+            "version": "v" + str(v.get("version") or "2.6.0").lstrip("v"),
+            "platform": stem(v.get("platform") or "shorts"),
+            "ratio": str(v.get("ratio") or "9:16").replace(":", "x"),
+            "quality": v.get("quality") or "1080p",
+            "index": f"{int(v.get('index') or 1):02d}"}
+    name = re.sub(r"\{(\w+)\}", lambda m: str(vals.get(m.group(1), "")),
+                  template or "{date}_{project}_{platform}_{ratio}")
+    name = stem(name.replace("_", "-")).replace("-", "_") + (v.get("ext") or ".mp4")
+    taken = {str(x).lower() for x in (existing or [])}
+    base, ext = os.path.splitext(name); n = 2; out = name
+    while out.lower() in taken:
+        out = f"{base}-{n}{ext}"; n += 1
+    return {"name": out, "collided": n > 2, "note": "重名加 -2 防撞，唔覆寫。"}
+
+FORMAT_GUIDE = {
+    "mov": ("MOV", "編碼可能 HEVC/ProRes，瀏覽器未必播到"),
+    "hevc": ("HEVC/H.265", "Safari 較大機會，Chrome/Firefox 唔保證"),
+    "h265": ("HEVC/H.265", "Safari 較大機會，Chrome/Firefox 唔保證"),
+    "prores": ("ProRes", "瀏覽器一般唔支援，要轉碼"),
+    "av1": ("AV1", "新瀏覽器多數支援，舊裝置可能慢"),
+    "mkv": ("MKV", "瀏覽器一般唔直接播"),
+    "h264": ("MP4/H.264", "最穩陣"), "mp4": ("MP4/H.264", "最穩陣"),
+    "webm": ("WebM", "Safari 支援有限")}
+
+def format_guide(path):
+    ext = os.path.splitext(str(path))[1].lstrip(".").lower()
+    codec = ""
+    info = probe_media(path) if os.path.isfile(str(path)) else None
+    if info:
+        codec = str(info.get("codec") or "").lower()
+    key = codec or ext
+    label, risk = FORMAT_GUIDE.get(key, FORMAT_GUIDE.get(ext, ("未知", "唔扮支援，先轉 MP4")))
+    return {"file": os.path.basename(str(path)), "ext": ext, "codec": codec or "未探測",
+            "label": label, "risk": risk,
+            "transcodeCommand": f'python3 desktop/essencecut.py --transcode "{os.path.basename(str(path))}" --out "原片.mp4"',
+            "proxyCommand": f'python3 desktop/essencecut.py --proxy "{os.path.basename(str(path))}" --out "原片_proxy.mp4"',
+            "note": "播唔到就轉 H.264 MP4 或生成代理，原片保留。"}
+
 def main(argv=None):
     _force_utf8_stdio()
     ap = argparse.ArgumentParser(description="CantonReel Studio desktop renderer / 精剪工坊桌面渲染")
-    ap.add_argument("--version", action="version", version="CantonReel Studio v2.5.0")
+    ap.add_argument("--version", action="version", version="CantonReel Studio v2.6.0")
     ap.add_argument("--project", help="project JSON exported from WebApp")
     ap.add_argument("--media-dir", default=".", help="folder containing source media files")
     ap.add_argument("--out", help="output .mp4/.mkv/.webm (or .srt/.json for --transcribe/--beats)")
@@ -2502,6 +2631,11 @@ def main(argv=None):
     ap.add_argument("--batch-projects", metavar="FILE", help="v2.4 batch project queue status JSON")
     ap.add_argument("--render-schedule", metavar="FILE", help="v2.4 render schedule plan JSON")
     ap.add_argument("--paused", action="store_true", help="--render-schedule paused state")
+    ap.add_argument("--proxy-batch", metavar="DIR", help="v2.6 generate low-res proxies to --out-dir (originals kept)")
+    ap.add_argument("--project-health", metavar="FILE", help="v2.6 project health check JSON")
+    ap.add_argument("--fix", action="store_true", help="--project-health apply safe fixes to --out (backup written beside)")
+    ap.add_argument("--naming-preview", metavar="TEMPLATE", help="v2.6 output naming template preview")
+    ap.add_argument("--format-guide", metavar="FILE", help="v2.6 MOV/HEVC/ProRes/AV1 support guide + transcode command")
     ap.add_argument("--diarize-check", action="store_true",
                     help="v2.1 check speaker diarization tools (never downloads models)")
     ap.add_argument("--subtitle-convert", metavar="FILE",
@@ -2590,6 +2724,24 @@ def main(argv=None):
         print(json.dumps(batch_projects(json.load(open(args.batch_projects, encoding="utf-8"))), ensure_ascii=False, indent=2)); return 0
     if args.render_schedule:
         print(json.dumps(render_schedule(json.load(open(args.render_schedule, encoding="utf-8")), paused=args.paused), ensure_ascii=False, indent=2)); return 0
+    if args.proxy_batch:
+        try:
+            print(json.dumps(proxy_batch(args.proxy_batch, args.out_dir or "proxies"), ensure_ascii=False, indent=2)); return 0
+        except Exception as e:
+            print(str(e), file=sys.stderr); return 2
+    if args.project_health:
+        project = json.load(open(args.project_health, encoding="utf-8"))
+        if args.fix:
+            if not args.out: ap.error("--project-health --fix needs --out")
+            r = apply_health_fix(project)
+            open(args.out + ".bak.json", "w", encoding="utf-8").write(json.dumps(r["backup"], ensure_ascii=False, indent=2))
+            open(args.out, "w", encoding="utf-8").write(json.dumps(r["project"], ensure_ascii=False, indent=2))
+            print(json.dumps({"out": args.out, "backup": args.out + ".bak.json", "after": r["after"]}, ensure_ascii=False, indent=2)); return 0
+        print(json.dumps(project_health(project), ensure_ascii=False, indent=2)); return 0
+    if args.naming_preview:
+        print(json.dumps(naming_template(args.naming_preview, {"project": "項目", "platform": "shorts"}), ensure_ascii=False, indent=2)); return 0
+    if args.format_guide:
+        print(json.dumps(format_guide(args.format_guide), ensure_ascii=False, indent=2)); return 0
     if args.diarize_check:
         print(json.dumps(diarize_check(), ensure_ascii=False, indent=2)); return 0
     if args.subtitle_convert:
