@@ -27,7 +27,7 @@ class TestAssembly(unittest.TestCase):
         self.assertIn("00:00:00,000 --> 00:00:02,000", s)
 
     def test_build_burn(self):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             argv, subs = ec.build_command(PROJECT, td, os.path.join(td, "o.mp4"), workdir=td)
             joined = " ".join(argv)
             self.assertIn("concat=n=2", joined)
@@ -36,7 +36,7 @@ class TestAssembly(unittest.TestCase):
             self.assertTrue(subs and os.path.isfile(subs[0]))
 
     def test_build_soft_subs_multitrack(self):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             argv, subs = ec.build_command(PROJECT, td, os.path.join(td, "o.mkv"),
                                           soft_subs=True, loudnorm=True, workdir=td)
             joined = " ".join(argv)
@@ -51,7 +51,7 @@ class TestAssembly(unittest.TestCase):
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not available")
 class TestRealRender(unittest.TestCase):
     def test_render_mp4_with_burned_subs(self):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             src = os.path.join(td, "src.mp4")
             subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i",
                             "testsrc=size=640x360:rate=30:duration=8",
@@ -65,12 +65,12 @@ class TestRealRender(unittest.TestCase):
             r = subprocess.run([sys.executable,
                                 os.path.join(os.path.dirname(__file__), "..", "desktop", "essencecut.py"),
                                 "--project", proj, "--media-dir", td, "--out", out],
-                               capture_output=True, text=True)
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(r.returncode, 0, r.stderr[-2000:])
             self.assertTrue(os.path.getsize(out) > 10000)
             probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
                                     "stream=codec_type,width,height", "-of", "json", out],
-                                   capture_output=True, text=True)
+                                   capture_output=True, text=True, encoding="utf-8", errors="replace")
             info = json.loads(probe.stdout)
             v = [s for s in info["streams"] if s["codec_type"] == "video"][0]
             self.assertEqual((v["width"], v["height"]), (720, 1280))  # 9:16 720p
@@ -89,7 +89,7 @@ class TestV11(unittest.TestCase):
         self.assertIn("faster-whisper", ec.ASR_GUIDE); self.assertIn("唔會假裝內置模型", ec.ASR_GUIDE)
     @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not available")
     def test_focus_tracking_render_and_beats_audio(self):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             src = os.path.join(td, "src.mp4")
             subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=size=1280x720:rate=30:duration=4",
                             "-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-shortest",
@@ -97,10 +97,10 @@ class TestV11(unittest.TestCase):
             proj = json.loads(json.dumps(PROJECT))
             proj["clips"][0]["focusKfs"] = [{"t": 0, "x": 0.2, "y": 0.5}, {"t": 4, "x": 0.8, "y": 0.5}]
             proj["clips"][0]["out"] = 4
-            pp = os.path.join(td, "p.json"); json.dump(proj, open(pp, "w"))
+            pp = os.path.join(td, "p.json"); json.dump(proj, open(pp, "w", encoding="utf-8"), ensure_ascii=False)
             out = os.path.join(td, "out.mp4")
             r = subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "..", "desktop", "essencecut.py"),
-                                "--project", pp, "--media-dir", td, "--out", out], capture_output=True, text=True)
+                                "--project", pp, "--media-dir", td, "--out", out], capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(r.returncode, 0, r.stderr[-1500:]); self.assertGreater(os.path.getsize(out), 5000)
             # synthetic click track 120bpm -> beats
             click = os.path.join(td, "click.wav")
@@ -123,7 +123,7 @@ class TestV11(unittest.TestCase):
     def test_v12_audio_repair_and_music_duck_command(self):
         proj = json.loads(json.dumps(PROJECT))
         proj["audioRepair"] = {"denoise": True, "dereverb": True, "loudnorm": True}
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             # fake music file present -> sidechain ducking in filter graph
             open(os.path.join(td, "music.mp3"), "wb").write(b"fake")
             proj["music"] = {"name": "music.mp3", "volume": 0.3, "duck": True}
@@ -134,14 +134,14 @@ class TestV11(unittest.TestCase):
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("node"), "ffmpeg/node not available")
     def test_v12_proxy_render_sync_qr(self):
         cli = os.path.join(os.path.dirname(__file__), "..", "desktop", "essencecut.py")
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             src = os.path.join(td, "src.mp4")
             subprocess.run(["ffmpeg","-y","-f","lavfi","-i","testsrc=size=1280x720:rate=30:duration=3",
                             "-f","lavfi","-i","sine=frequency=440:duration=3","-shortest",
                             "-c:v","libx264","-c:a","aac",src], check=True, capture_output=True)
             proxy = os.path.join(td, "proxy.mp4")
             r = subprocess.run([sys.executable, cli, "--proxy", src, "--out", proxy],
-                               capture_output=True, text=True)
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(r.returncode, 0, r.stderr[-1000:]); self.assertGreater(os.path.getsize(proxy), 3000)
             # delayed copy -> sync offset ~1.0s
             # irregular clicks (periodic clicks are inherently ambiguous for offset)
@@ -163,7 +163,7 @@ class TestV11(unittest.TestCase):
             self.assertAlmostEqual(off, 1.0, delta=0.25, msg=f"off={off} conf={conf}")
             qr = os.path.join(td, "qr.svg")
             r = subprocess.run([sys.executable, cli, "--qr", "https://example.com/EP01", "--out", qr],
-                               capture_output=True, text=True)
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(r.returncode, 0, r.stderr[-1000:])
             self.assertIn("<svg", open(qr, encoding="utf-8").read())
 
@@ -186,7 +186,7 @@ class TestWatchAutopilot(unittest.TestCase):
         self.assertIn("唔自動發布", ec.draft_markdown(plan))
 
     def test_watch_scan_once_and_dedupe(self):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             open(os.path.join(td, "a.mp4"), "wb").write(b"fake")
             open(os.path.join(td, "notes.txt"), "w").write("ignore me")
             made = ec.watch_scan(td)
@@ -203,20 +203,20 @@ class TestWatchAutopilot(unittest.TestCase):
 
     def test_watch_cli_once(self):
         cli = os.path.join(os.path.dirname(__file__), "..", "desktop", "essencecut.py")
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             open(os.path.join(td, "b.mov"), "wb").write(b"fake")
             r = subprocess.run([sys.executable, cli, "--watch", td, "--once"],
-                               capture_output=True, text=True)
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(r.returncode, 0, r.stderr[-1000:])
             self.assertIn("1 條新草稿", r.stdout)
             self.assertTrue(os.path.isfile(
                 os.path.join(td, "essencecut-drafts", "b-draft.md")))
             r2 = subprocess.run([sys.executable, cli, "--watch", td, "--once"],
-                                capture_output=True, text=True)
+                                capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertIn("0 條新草稿", r2.stdout)
             r3 = subprocess.run([sys.executable, cli, "--watch",
                                  os.path.join(td, "nope"), "--once"],
-                                capture_output=True, text=True)
+                                capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(r3.returncode, 2)
 
 class TopicV14(unittest.TestCase):
@@ -233,7 +233,7 @@ class TopicV14(unittest.TestCase):
             ec.topic_plan("  ")
 
     def test_config_and_proxy(self):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             cfg = os.path.join(td, "config.toml")
             open(cfg, "w", encoding="utf-8").write(
                 '[essencecut]\nformat = "16:9"\ntargetSec = 45\napiKey = "sk-secret"\n')
@@ -252,15 +252,15 @@ class TopicV14(unittest.TestCase):
 
     def test_topic_cli_and_portable(self):
         cli = os.path.join(os.path.dirname(__file__), "..", "desktop", "essencecut.py")
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             out = os.path.join(td, "plan.md")
             r = subprocess.run([sys.executable, cli, "--topic", "感恩",
                                 "--keywords", "教會,敬拜", "--out", out],
-                               capture_output=True, text=True)
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(r.returncode, 0, r.stderr[-1000:])
             self.assertIn("主題出片計劃", open(out, encoding="utf-8").read())
             r2 = subprocess.run([sys.executable, cli, "--portable"],
-                                capture_output=True, text=True)
+                                capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(r2.returncode, 0)
             self.assertIn("免安裝", r2.stdout)
             self.assertIn("唔用共享 Key", r2.stdout)
@@ -323,7 +323,7 @@ class TestV15Essence(unittest.TestCase):
                                "style": {"size": 44},
                                "cues": [{"start": 0, "end": 3, "text": "記住金句"}]}],
                 "filter": {}, "music": {}}
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             argv, subs = ec.build_command(proj, td, os.path.join(td, "o.mp4"), workdir=td)
             joined = " ".join(argv)
             self.assertIn("-r 24", joined)
@@ -335,7 +335,7 @@ class TestV15Essence(unittest.TestCase):
         if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
             self.skipTest("ffmpeg/ffprobe not available")
         cli = os.path.join(os.path.dirname(__file__), "..", "desktop", "essencecut.py")
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             # two synthetic long-ish videos with different must keywords in sidecar SRT
             specs = [("a.mp4", "testsrc=size=1280x720:rate=30:duration=30", "sine=frequency=440:duration=30",
                       [(0, 10, "歡迎寒暄普通內容"), (10, 20, "記住呢句金句好重要"), (20, 30, "結尾普通分享")]),
@@ -360,14 +360,14 @@ class TestV15Essence(unittest.TestCase):
                                 "--must", "金句,秘訣", "--format", "9:16",
                                 "--quality", "720p", "--fps", "30",
                                 "--out", out, "--project-out", proj_out],
-                               capture_output=True, text=True)
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-2000:])
             self.assertIn("金句", r.stdout)
             self.assertIn('"missingMust": []', r.stdout)
             probe = json.loads(subprocess.run(
                 ["ffprobe", "-v", "error", "-show_entries",
                  "stream=codec_type,width,height,r_frame_rate:format=duration",
-                 "-of", "json", out], capture_output=True, text=True, check=True).stdout)
+                 "-of", "json", out], capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout)
             v = [s for s in probe["streams"] if s["codec_type"] == "video"][0]
             self.assertEqual((v["width"], v["height"]), (720, 1280))
             self.assertAlmostEqual(float(probe["format"]["duration"]), 12, delta=1.5)
@@ -383,7 +383,7 @@ if __name__ == "__main__":
 
 class TestV16(unittest.TestCase):
     def test_whisper_mock_chunk_merge_resume(self):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             src = os.path.join(td, "a.wav")
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
                             "-i", "sine=frequency=330:duration=12", src], check=True)
@@ -404,7 +404,7 @@ class TestV16(unittest.TestCase):
                                     {"start": 0.5, "end": 2.5, "text": "同句"}])
             self.assertEqual(len(merged), 1)
     def test_essence_transcribe_mock_cache_no_overwrite(self):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             src = os.path.join(td, "talk.mp4")
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
                             "-i", "testsrc=size=320x180:rate=10:duration=20",
@@ -419,7 +419,7 @@ class TestV16(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(td, "talk.essencecut.srt")))
             self.assertEqual(report["missingMust"], [])
     def test_missing_strict_and_transcode_and_rotation(self):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             with self.assertRaises(ValueError):
                 ec.build_command(PROJECT, td, os.path.join(td, "o.mp4"),
                                  workdir=td, strict_missing=True)
@@ -428,7 +428,7 @@ class TestV16(unittest.TestCase):
             self.assertEqual(ec.rotation_dims(1920, 1080, 90), (1080, 1920, 90))
     @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg")
     def test_no_audio_video_render(self):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             src = os.path.join(td, "silent.mp4")
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
                             "-i", "testsrc=size=320x240:rate=10:duration=4",
@@ -447,12 +447,12 @@ class TestV16(unittest.TestCase):
                                    "cues": [{"start": 0, "end": 2, "text": "Quote"}]}]}
             out = os.path.join(td, "out.mp4")
             argv, _ = ec.build_command(proj, td, out, workdir=td, strict_missing=True)
-            r = subprocess.run(argv, capture_output=True, text=True)
+            r = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(r.returncode, 0, r.stderr[-1500:])
             probe = json.loads(subprocess.run(
                 ["ffprobe", "-v", "error", "-show_entries",
                  "stream=codec_type,width,height", "-of", "json", out],
-                capture_output=True, text=True).stdout)
+                capture_output=True, text=True, encoding="utf-8", errors="replace").stdout)
             kinds = {s["codec_type"] for s in probe["streams"]}
             self.assertEqual(kinds, {"video", "audio"})  # silent audio track added
             v = [s for s in probe["streams"] if s["codec_type"] == "video"][0]
@@ -466,7 +466,7 @@ class TestV16(unittest.TestCase):
         self.assertEqual({f["kind"] for f in findings}, {"phone", "email", "sensitive-word"})
     @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg")
     def test_v17_batch_two_ratios_and_publish_pack(self):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             src = os.path.join(td, "src.mp4")
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
                             "-i", "testsrc=size=640x360:rate=15:duration=8",
@@ -490,7 +490,7 @@ class TestV16(unittest.TestCase):
                     ["ffprobe", "-v", "error", "-show_entries",
                      "stream=width,height", "-show_entries", "format=duration",
                      "-of", "json", os.path.join(out_dir, r["fileName"])],
-                    capture_output=True, text=True).stdout)
+                    capture_output=True, text=True, encoding="utf-8", errors="replace").stdout)
                 v = probe["streams"][0]
                 dims_seen.append((v["width"], v["height"]))
                 self.assertAlmostEqual(float(probe["format"]["duration"]), 6, delta=1.5)
@@ -520,7 +520,7 @@ class TestV18(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg")
     def test_broll_music_brand_render(self):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             src = os.path.join(td, "src.mp4")
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
                             "-i", "testsrc=size=640x360:rate=15:duration=6",
@@ -556,12 +556,12 @@ class TestV18(unittest.TestCase):
             self.assertIn("broll0", joined)
             self.assertIn("afade=t=in", joined)
             self.assertIn("品牌片頭", joined)
-            r = subprocess.run(argv, capture_output=True, text=True)
+            r = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(r.returncode, 0, r.stderr[-2000:])
             probe = json.loads(subprocess.run(
                 ["ffprobe", "-v", "error", "-show_entries",
                  "stream=codec_type,width,height", "-show_entries", "format=duration",
-                 "-of", "json", out], capture_output=True, text=True).stdout)
+                 "-of", "json", out], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout)
             v = [s for s in probe["streams"] if s["codec_type"] == "video"][0]
             self.assertEqual((v["width"], v["height"]), (720, 1280))
             self.assertAlmostEqual(float(probe["format"]["duration"]), 6, delta=1.5)
@@ -594,7 +594,7 @@ class TestV19(unittest.TestCase):
     @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg")
     def test_logo_broll_video_loop_reframe_render_and_quote_cards(self):
         import zipfile
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             src = os.path.join(td, "src.mp4")
             subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
                             "-i", "testsrc=size=640x360:rate=15:duration=8",
@@ -640,12 +640,12 @@ class TestV19(unittest.TestCase):
             self.assertIn("zoompan", joined)
             self.assertIn("alimiter", joined)
             self.assertIn("trim=start=0.5", joined)
-            r = subprocess.run(argv, capture_output=True, text=True)
+            r = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(r.returncode, 0, r.stderr[-2000:])
             probe = json.loads(subprocess.run(
                 ["ffprobe", "-v", "error", "-show_entries",
                  "stream=codec_type,width,height", "-show_entries", "format=duration",
-                 "-of", "json", out], capture_output=True, text=True).stdout)
+                 "-of", "json", out], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout)
             v = [s for s in probe["streams"] if s["codec_type"] == "video"][0]
             self.assertEqual((v["width"], v["height"]), (720, 1280))
             self.assertAlmostEqual(float(probe["format"]["duration"]), 8, delta=1.5)
@@ -691,7 +691,7 @@ class TestV20Interchange(unittest.TestCase):
         self.assertIn(doc["platform"], ("macos", "windows", "linux"))
         self.assertTrue(any(r["item"] == "FFmpeg" for r in doc["rows"]))
         self.assertTrue(ec.package_plan("windows")["artifact"].endswith(".exe"))
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             path = os.path.join(td, "q.json")
             state = ec.queue_status_write(path, [
                 {"id": "1", "status": "done"}, {"id": "2", "status": "failed",
@@ -710,7 +710,7 @@ class TestV20Interchange(unittest.TestCase):
         self.assertTrue(clips[2]["muted"])
 
     def test_cli_export_import_edl(self):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             proj_path = os.path.join(td, "p.json")
             edl_path = os.path.join(td, "e.edl")
             back_path = os.path.join(td, "back.json")
@@ -727,7 +727,7 @@ class TestV20Interchange(unittest.TestCase):
 @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not available")
 class TestV20RealRender(unittest.TestCase):
     def test_transition_colour_chroma_layer_speed(self):
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             green = os.path.join(td, "green.mp4")
             plain = os.path.join(td, "plain.mp4")
             layer = os.path.join(td, "layer.png")
@@ -771,13 +771,13 @@ class TestV20RealRender(unittest.TestCase):
             for needle in ("xfade=transition=slideleft", "acrossfade",
                            "chromakey=0x00b140", "colorbalance", "[layer0]"):
                 self.assertIn(needle, joined)
-            r = subprocess.run(argv, capture_output=True, text=True)
+            r = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(r.returncode, 0, r.stderr[-2000:])
             probe = json.loads(subprocess.run(
                 ["ffprobe", "-v", "error", "-show_entries",
                  "stream=codec_type,width,height", "-show_entries",
                  "format=duration", "-of", "json", out],
-                capture_output=True, text=True).stdout)
+                capture_output=True, text=True, encoding="utf-8", errors="replace").stdout)
             v = [s for s in probe["streams"] if s["codec_type"] == "video"][0]
             self.assertEqual((v["width"], v["height"]), (720, 1280))
             # speed curve 4s->3s, plus 4s clip, minus 0.5 transition overlap
@@ -816,7 +816,7 @@ class TestV21(unittest.TestCase):
     def test_real_render_silence_cut_and_scene(self):
         if not shutil.which("ffmpeg"):
             self.skipTest("no ffmpeg")
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             src = os.path.join(td, "src.mp4")
             # 3s red+ tone, 3s blue+silence, 3s green+ tone = 9s
             cmd = ["ffmpeg", "-y",
@@ -830,7 +830,7 @@ class TestV21(unittest.TestCase):
                    "[0:v][1:v][2:v]concat=n=3:v=1:a=0[v];"
                    "[4:a]atrim=0:3[sil];[3:a][sil][5:a]concat=n=3:v=0:a=1[a]",
                    "-map", "[v]", "-map", "[a]", "-t", "9", src]
-            r = subprocess.run(cmd, capture_output=True, text=True)
+            r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(r.returncode, 0, r.stderr[-1500:])
             scenes = ec.scene_detect(src, 0.4)
             self.assertGreaterEqual(len(scenes["cuts"]), 1, scenes)
@@ -843,14 +843,28 @@ class TestV21(unittest.TestCase):
                         {"start": 0, "end": 2, "text": "記住金句"}]}]}
             out = os.path.join(td, "out.mp4")
             argv, _ = ec.build_command(proj, td, out, workdir=td)
-            r = subprocess.run(argv, capture_output=True, text=True)
+            r = subprocess.run(argv, capture_output=True, text=True, encoding="utf-8", errors="replace")
             self.assertEqual(r.returncode, 0, r.stderr[-1500:])
             probe = json.loads(subprocess.run(
                 ["ffprobe", "-v", "error", "-show_entries",
                  "stream=codec_type,width,height", "-show_entries",
                  "format=duration", "-of", "json", out],
-                capture_output=True, text=True).stdout)
+                capture_output=True, text=True, encoding="utf-8", errors="replace").stdout)
             v = [s for s in probe["streams"] if s["codec_type"] == "video"][0]
             self.assertEqual((v["width"], v["height"]), (720, 1280))
             # 9s minus accepted 3s silence range = ~6s
             self.assertAlmostEqual(float(probe["format"]["duration"]), 6.0, delta=1.0)
+
+class TestCrossPlatform(unittest.TestCase):
+    def test_drawtext_percent_literal(self):
+        # expansion=none: % stays literal, no \% (Stray % on new FFmpeg)
+        self.assertEqual(ec._drawtext_escape("增長 30%"), "增長 30%")
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            argv, _ = ec.build_command(PROJECT, td, os.path.join(td, "o.mp4"), workdir=td)
+            graph = argv[argv.index("-filter_complex") + 1]
+            self.assertIn("drawtext=text='增長 30%':expansion=none", graph)
+            self.assertNotIn("\\%", graph)
+    def test_filter_path_escape_windows(self):
+        self.assertEqual(ec._filter_path_escape(r"C:\Users\runner\burn.ass"),
+                         r"C\\:/Users/runner/burn.ass")
+        self.assertEqual(ec._filter_path_escape("/tmp/x/burn.ass"), "/tmp/x/burn.ass")

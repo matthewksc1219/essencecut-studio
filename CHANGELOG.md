@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.1.1 — 2026-12-20
+跨平台打包修復（CI run 50614486150 Windows/macOS Tests 失敗）：drawtext 改 expansion=none，% 字面顯示唔再 \% 跳脫（新 FFmpeg「Stray %」）；drawtext 自動揀系統字型 fontfile（Windows 微軟正黑/雅黑、macOS PingFang、Linux Noto CJK，ffmpeg-full 無 fontconfig 預設字型都出到字）；字幕/LUT 路徑 Windows 磁碟機冒號雙重跳脫；subprocess 統一 UTF-8 解碼（Windows cp1252 唔再爆中文輸出）；測試暫存目錄 ignore_cleanup_errors（Windows 檔案鎖）。新增跨平台回歸測試 2 個。冇廣告、MIT。
+未驗：Windows/macOS CI 重跑結果（上載後觸發）、真機。
+
 ## v2.1.0 — 2026-12-20
 靜音贅詞/場景講者/幫助復原批：靜音與贅詞剪走建議（逐字稿間隔+桌面 silencedetect 長靜音、嗯啊口頭禪、重複句，逐項接受/拒絕唔自動刪，平滑 jump-cut，桌面渲染真剪走已接受 cleanupRangesV21）；場景/鏡頭偵測（桌面 FFmpeg scene detect `--scene-detect` 閾值可調、WebApp 取樣估算，切點標記可刪誤報作精華邊界）；講者分離引導（pyannote/WhisperX/sherpa-onnx 偵測/安裝/授權引導 `--diarize-check`，唔自動下載大模型，RTTM/CSV/JSON 講者標籤匯入、按講者篩選、手動標講者）；一般模式瘦身（首屏五步唔變長、進階分組收起、功能搜尋、最近使用本機記錄）；幫助中心（三語五步/桌面/字幕/輸出/缺片/私隱指南、搜尋、長者大字）；錯誤復原（診斷報告剔 Key/電郵/電話/路徑一鍵複製、安全重試步驟、項目損壞修復）；字幕格式（ASS/SSA/TTML/SBV 匯入匯出往返、樣式保留程度標示、桌面 `--subtitle-convert`、翻譯記憶本機學習/匯出入）；安全私隱自查（CSP/儲存/匯出剔除/依賴授權清單，唔扮正式審計）。三語 650 keys。冇廣告、MIT、只上 GitHub。
 未驗：真長片、真講者分離工具/模型、真 AI/素材 Key、真機、Safari、4K、商標、CI。

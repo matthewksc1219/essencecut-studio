@@ -126,7 +126,7 @@ def probe_media(path):
     if shutil.which("ffprobe") and os.path.isfile(path):
         try:
             r = subprocess.run(["ffprobe", "-v", "error", "-show_streams", "-show_format",
-                                "-of", "json", path], capture_output=True, text=True, timeout=30)
+                                "-of", "json", path], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
             data = json.loads(r.stdout or "{}")
             for st in data.get("streams", []):
                 if st.get("codec_type") == "video" and not info["has_video"]:
@@ -312,8 +312,37 @@ def transcode_command(src, out_path, proxy=False, max_long=854):
             "-movflags", "+faststart", out_path]
 
 def _drawtext_escape(text):
+    # Literal text only: callers set expansion=none, so % needs no escaping
+    # (\% triggers "Stray %" on newer FFmpeg builds, e.g. macOS ffmpeg-full).
     return (str(text or "").replace("\\", "\\\\").replace(":", "\\:")
-            .replace("'", "\\'").replace("%", "\\%").replace("\n", " "))
+            .replace("'", "\\'").replace("\n", " "))
+
+_FONT_CANDIDATES = [
+    # Windows (choco ffmpeg-full has no usable fontconfig default)
+    r"C:\Windows\Fonts\msjh.ttc", r"C:\Windows\Fonts\msyh.ttc",
+    r"C:\Windows\Fonts\arial.ttf",
+    # macOS (brew ffmpeg-full likewise)
+    "/System/Library/Fonts/PingFang.ttc",
+    "/System/Library/Fonts/Hiragino Sans GB.ttc",
+    "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+    "/Library/Fonts/Arial Unicode.ttf",
+    # Linux
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+]
+def _fontfile_opt():
+    for cand in _FONT_CANDIDATES:
+        if os.path.isfile(cand):
+            esc = cand.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+            return f":fontfile='{esc}'"
+    return ""
+
+def _filter_path_escape(path):
+    # Filtergraph option value in quotes: Windows drive colon needs escaping
+    # for both the filter parser and the option parser (C\\:/...).
+    return (str(path).replace("\\", "/").replace(":", "\\\\:")
+            .replace("'", "\\'"))
 
 def render_parity_warnings(project):
     warnings = []
@@ -466,7 +495,7 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
                 filters.append(f"[v{i}]{cf}[vc{i}]"); vlabels_fix = f"[vc{i}]"
             card_text = clip.get("text") or clip.get("title") or ""
             if card_text:
-                filters.append(f"{vlabels_fix}drawtext=text='{_drawtext_escape(card_text)}':"
+                filters.append(f"{vlabels_fix}drawtext=text='{_drawtext_escape(card_text)}':expansion=none{_fontfile_opt()}:"
                                f"fontcolor=white:fontsize={max(28, w // 14)}:x=(w-text_w)/2:y=(h-text_h)/2:"
                                f"box=1:boxcolor=black@0.45:boxborderw=18[vf{i}]")
                 vlabels_fix = f"[vf{i}]"
@@ -514,28 +543,28 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
         with open(ass_path, "w", encoding="utf-8") as fh:
             fh.write(cues_to_ass_multi(tracks, kw if project.get("highlightKw", True) else [], w, h))
         sub_files.append(ass_path)
-        esc = ass_path.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+        esc = _filter_path_escape(ass_path)
         vchain.append(f"subtitles='{esc}'")
     # per-clip title overlays + title/end cards + watermark (parity with preview)
     acc = 0.0
     for clip in clips:
         d = max(0.1, (clip.get("out", 0) - clip.get("in", 0)) / (clip.get("speed") or 1))
         if clip.get("title"):
-            vchain.append(f"drawtext=text='{_drawtext_escape(clip['title'])}':fontcolor=white:"
+            vchain.append(f"drawtext=text='{_drawtext_escape(clip['title'])}':expansion=none{_fontfile_opt()}:fontcolor=white:"
                           f"fontsize={max(24, w // 18)}:x=(w-text_w)/2:y=h*0.08:"
                           f"box=1:boxcolor=black@0.45:boxborderw=12:"
                           f"enable='between(t,{acc:.2f},{acc + d:.2f})'")
         acc += d
     if project.get("titleCard"):
-        vchain.append(f"drawtext=text='{_drawtext_escape(project['titleCard'])}':fontcolor=white:"
+        vchain.append(f"drawtext=text='{_drawtext_escape(project['titleCard'])}':expansion=none{_fontfile_opt()}:fontcolor=white:"
                       f"fontsize={max(32, w // 12)}:x=(w-text_w)/2:y=(h-text_h)/2:"
                       f"box=1:boxcolor=black@0.45:boxborderw=20:enable='lt(t,2.2)'")
     if project.get("endCard") and total_dur > 2.2:
-        vchain.append(f"drawtext=text='{_drawtext_escape(project['endCard'])}':fontcolor=white:"
+        vchain.append(f"drawtext=text='{_drawtext_escape(project['endCard'])}':expansion=none{_fontfile_opt()}:fontcolor=white:"
                       f"fontsize={max(32, w // 12)}:x=(w-text_w)/2:y=(h-text_h)/2:"
                       f"box=1:boxcolor=black@0.45:boxborderw=20:enable='gt(t,{total_dur - 2.2:.2f})'")
     if project.get("watermark"):
-        vchain.append(f"drawtext=text='{_drawtext_escape(project['watermark'])}':fontcolor=white@0.75:"
+        vchain.append(f"drawtext=text='{_drawtext_escape(project['watermark'])}':expansion=none{_fontfile_opt()}:fontcolor=white@0.75:"
                       f"fontsize={max(20, w // 30)}:x=w-text_w-w*0.04:y=h*0.03")
     filters.append(f"[vcat]{','.join(vchain)}[vout]")
     vfinal = "[vout]"
@@ -568,7 +597,7 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
             label = _drawtext_escape(b.get("keyword") or b.get("assetName") or "B-roll")
             filters.append(
                 f"[{input_index}:v]setpts=PTS-STARTPTS+{bstart}/TB,"
-                f"drawtext=text='{label}':fontcolor=white:fontsize={max(22, bw // 12)}:"
+                f"drawtext=text='{label}':expansion=none{_fontfile_opt()}:fontcolor=white:fontsize={max(22, bw // 12)}:"
                 f"x=(w-text_w)/2:y=(h-text_h)/2,format=yuva420p,"
                 f"colorchannelmixer=aa={opacity}[broll{bi}]")
         input_index += 1
@@ -600,7 +629,7 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
             label = _drawtext_escape(layer["name"])
             filters.append(
                 f"[{input_index}:v]setpts=PTS-STARTPTS+{lstart}/TB,"
-                f"drawtext=text='{label}':fontcolor=white:fontsize={max(22, lw // 14)}:"
+                f"drawtext=text='{label}':expansion=none{_fontfile_opt()}:fontcolor=white:fontsize={max(22, lw // 14)}:"
                 f"x=(w-text_w)/2:y=(h-text_h)/2,format=yuva420p,"
                 f"colorchannelmixer=aa={layer['opacity']}[layer{li}]")
         input_index += 1
@@ -619,7 +648,7 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
     if (project.get("accessibility") or {}).get("signLanguageReserved"):
         filters.append(
             f"{vfinal}drawbox=x=iw*0.68:y=ih*0.62:w=iw*0.28:h=ih*0.28:color=white@0.9:t=4,"
-            f"drawtext=text='Sign language reserved':fontcolor=white:fontsize={max(18,w//36)}:"
+            f"drawtext=text='Sign language reserved':expansion=none{_fontfile_opt()}:fontcolor=white:fontsize={max(18,w//36)}:"
             f"x=w*0.70:y=h*0.64:box=1:boxcolor=black@0.55[vsign]")
         vfinal = "[vsign]"
     # v1.9 brand logo really embedded (file must sit in media-dir)
@@ -812,7 +841,7 @@ def probe_duration(path):
         return None
     try:
         r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                            "-of", "json", path], capture_output=True, text=True, timeout=30)
+                            "-of", "json", path], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30)
         return float(json.loads(r.stdout)["format"]["duration"])
     except Exception:
         return None
@@ -1565,13 +1594,13 @@ def quote_cards_zip(project, out_zip, media_dir="."):
                         font -= 6
                     wrapped = "\n".join(text[j:j + max(6, int(w * 0.84 / font))]
                                          for j in range(0, len(text), max(6, int(w * 0.84 / font))))
-                    vf = (f"drawtext=text='{_drawtext_escape(wrapped)}':fontcolor=white:"
+                    vf = (f"drawtext=text='{_drawtext_escape(wrapped)}':expansion=none{_fontfile_opt()}:fontcolor=white:"
                           f"fontsize={font}:x=(w-text_w)/2:y=(h-text_h)/2:"
                           f"box=1:boxcolor=black@0.35:boxborderw=24")
                     cmd = ["ffmpeg", "-y", "-f", "lavfi", "-i",
                            f"color=c=0x{colour}:s={w}x{h}", "-frames:v", "1",
                            "-vf", vf, path]
-                    r = subprocess.run(cmd, capture_output=True, text=True)
+                    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
                     if r.returncode or not os.path.isfile(path):
                         raise RuntimeError(f"圖卡生成失敗 {name}: {r.stderr[-300:]}")
                     z.write(path, name)
@@ -1612,7 +1641,7 @@ def color_filter(clip, media_dir="."):
              f"colorbalance=rs={temperature * 0.18:.3f}:bs={-temperature * 0.18:.3f}:gs={tint * 0.1:.3f}")
     lut = find_media({"name": c.get("lutName")}, media_dir) if c.get("lutName") else None
     if lut:
-        esc = lut.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+        esc = _filter_path_escape(lut)
         chain += f",lut3d='{esc}'"
     return chain
 
@@ -1908,7 +1937,7 @@ def scene_detect(path, threshold=0.4):
     cmd = ["ffmpeg", "-i", path, "-filter:v",
            f"select='gt(scene,{threshold})',metadata=print",
            "-f", "null", "-"]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     return {"cuts": parse_scene_log(r.stderr, threshold), "threshold": threshold,
             "note": "切點只係標記，可刪誤報；唔自動剪。"}
 
@@ -1928,7 +1957,7 @@ def silence_detect(path, noise_db=-35, min_sec=1.2):
         raise RuntimeError("未找到 FFmpeg，請先安裝（--doctor 睇指引）")
     cmd = ["ffmpeg", "-i", path, "-af",
            f"silencedetect=noise={noise_db}dB:d={min_sec}", "-f", "null", "-"]
-    r = subprocess.run(cmd, capture_output=True, text=True)
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     return {"silences": parse_silence_log(r.stderr),
             "note": "靜音只係建議，逐項接受先剪；唔自動刪。"}
 
@@ -2266,7 +2295,7 @@ def main(argv=None):
             print("QR 生成需要 node + core.js；或喺 WebApp v1.2 卡生成。", file=sys.stderr); return 2
         js = ("const C=require(process.argv[1]);const r=C.qrSvg(process.argv[2],8);"
               "if(!r.ok){console.error(r.note);process.exit(2)}process.stdout.write(r.svg)")
-        r = subprocess.run([node,"-e",js,core,args.qr], capture_output=True, text=True)
+        r = subprocess.run([node,"-e",js,core,args.qr], capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode: print(r.stderr.strip(), file=sys.stderr); return r.returncode
         open(args.out,"w",encoding="utf-8").write(r.stdout); print(args.out); return 0
     if args.essence:
