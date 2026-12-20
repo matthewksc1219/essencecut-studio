@@ -88,7 +88,7 @@ label{max-width:100%}
 </header>
 <main id="main">
  <section class="card" id="essenceCard" style="border:2px solid var(--acc)">
-  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.2.1</span></h2>
+  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.3.0</span></h2>
   <p class="hint" data-ess="v15Hint"></p>
   <div class="chips" role="navigation" aria-label="essence steps">
    <button class="chip" data-essgo="essS1" data-ess="essStep1"></button>
@@ -649,7 +649,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'2.2.1', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'2.3.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true,trimStart:0,offset:0,licence:''},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -1058,7 +1058,16 @@ function drawFrame(time){
    const cue=tr.cues.find(c=>time>=c.start&&time<c.end); if(!cue) continue;
    const st=tr.style, fs=C.subtitleFontPx(st,{w:W,h:H})*2;
    ctx.save(); ctx.font='800 '+fs+'px "Noto Sans TC","PingFang HK",sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
-   const lines=wrapText(ctx,cue.text,W*0.88); const lh=fs*1.25;
+   let cueText=cue.text, subAlpha=1, subDy=0, subScale=1;
+   if(P.subAnim&&P.subAnim!=='none'){ const pr=C.clamp((time-cue.start)/Math.max(.1,cue.end-cue.start),0,1);
+     const rm=document.body.classList.contains('rm');
+     if(rm) subAlpha=C.clamp(pr*6,0,1);
+     else if(P.subAnim==='typewriter') cueText=[...cue.text].slice(0,Math.max(1,Math.ceil(pr*[...cue.text].length))).join('');
+     else if(P.subAnim==='slide-up'){ subDy=(1-C.clamp(pr*4,0,1))*H*0.03; subAlpha=C.clamp(pr*4,0,1); }
+     else if(P.subAnim==='pop-word'||P.subAnim==='keyword-zoom'){ subScale=1+0.12*(1-C.clamp(pr*5,0,1)); subAlpha=C.clamp(pr*8,0,1); } }
+   ctx.globalAlpha=subAlpha; ctx.translate(0,subDy);
+   if(subScale!==1){ ctx.translate(W/2,H*0.88); ctx.scale(subScale,subScale); ctx.translate(-W/2,-H*0.88); }
+   const lines=wrapText(ctx,cueText,W*0.88); const lh=fs*1.25;
    const cy=st.position==='top'?H*0.1:st.position==='middle'?H*0.5:H*0.88;
    lines.forEach((l,i)=>{ const y=cy+(i-(lines.length-1)/2)*lh; const w=ctx.measureText(l).width;
      ctx.fillStyle=st.bg||'rgba(0,0,0,.55)'; const pad=fs*.35;
@@ -1078,6 +1087,54 @@ function drawFrame(time){
          for(const p of parts){ ctx.fillStyle=p.hit?'#ffe600':(st.color||'#fff'); ctx.fillText(p.text,x,y); x+=ctx.measureText(p.text).width; }
          ctx.textAlign='center'; }
        else { ctx.fillStyle=st.color||'#fff'; ctx.fillText(l,W/2,y); } } });
+   ctx.restore(); }
+ // v2.3 graphics: animated titles / data & interactive cards / news bar + ticker
+ for(const g of C.graphicsAtV23(P,time,W,H)){ ctx.save();
+   const rm=document.body.classList.contains('rm');
+   ctx.globalAlpha=rm?g.enter:Math.min(1,g.enter*1.4);
+   const slide=rm?0:(1-g.enter)*W*0.06;
+   const brand=(P.brandKit&&P.brandKit.color)||'#0b5d4e';
+   const accent=(P.brandKit&&P.brandKit.accent)||'#f59e0b';
+   ctx.textBaseline='middle';
+   if(g.kind==='news'){ ctx.fillStyle=brand; ctx.fillRect(0,H*0.06-slide,W,H*0.075);
+     ctx.fillStyle='#fff'; ctx.textAlign='left'; ctx.font='800 '+Math.round(Math.min(W,H)*0.045)+'px sans-serif';
+     ctx.fillText(g.title||'',W*0.05,H*0.098-slide,W*0.9);
+     if(g.source){ ctx.font='700 '+Math.round(Math.min(W,H)*0.028)+'px sans-serif';
+       ctx.fillText(g.source,W*0.05,H*0.145-slide,W*0.9); }
+     if(g.ticker){ ctx.fillStyle='rgba(0,0,0,.72)'; ctx.fillRect(0,H*0.93,W,H*0.045);
+       ctx.fillStyle='#fff'; ctx.font='700 '+Math.round(Math.min(W,H)*0.03)+'px sans-serif';
+       const tw=ctx.measureText(g.ticker).width;
+       const tx=rm?W*0.04:W-((time*W*0.12)%(tw+W));
+       ctx.fillText(g.ticker,tx,H*0.953); } }
+   else if(g.kind==='title'||g.preset){ const band=g.band||'lower';
+     const bh=H*0.13, by=band==='top'?H*0.07:band==='middle'?H*0.4:H*0.68;
+     ctx.fillStyle=brand; ctx.beginPath(); ctx.roundRect(W*0.06-slide,by,W*0.88,bh,18); ctx.fill();
+     ctx.fillStyle=accent; ctx.fillRect(W*0.06-slide,by,W*0.018,bh);
+     ctx.fillStyle='#fff'; ctx.textAlign='left';
+     ctx.font='800 '+Math.round(Math.min(W,H)*0.052)+'px sans-serif';
+     ctx.fillText(g.title||'',W*0.11-slide,by+bh*(g.subtitle?0.38:0.52),W*0.78);
+     if(g.subtitle){ ctx.font='600 '+Math.round(Math.min(W,H)*0.032)+'px sans-serif';
+       ctx.fillText(g.subtitle,W*0.11-slide,by+bh*0.72,W*0.78); } }
+   else { const bw=W*0.84,bh=H*0.34,bx=(W-bw)/2,by=H*0.3;
+     ctx.fillStyle='rgba(10,30,26,.88)'; ctx.beginPath(); ctx.roundRect(bx,by,bw,bh,24); ctx.fill();
+     ctx.fillStyle=accent; ctx.fillRect(bx,by,bw,8);
+     ctx.fillStyle='#fff'; ctx.textAlign='center';
+     ctx.font='800 '+Math.round(Math.min(W,H)*0.05)+'px sans-serif';
+     ctx.fillText(g.title||g.text||'',W/2,by+bh*0.18,bw*0.9);
+     if(g.kind==='number'){ ctx.font='900 '+Math.round(Math.min(W,H)*0.14)+'px sans-serif';
+       ctx.fillText((g.value||'')+(g.unit||''),W/2,by+bh*0.58,bw*0.9); }
+     else if(g.kind==='bar'){ (g.rows||[]).forEach((r,i)=>{ const y=by+bh*(0.34+i*0.14);
+       ctx.textAlign='left'; ctx.font='700 '+Math.round(Math.min(W,H)*0.032)+'px sans-serif';
+       ctx.fillText(r.label,bx+bw*0.08,y,bw*0.3);
+       ctx.fillStyle=accent; ctx.fillRect(bx+bw*0.4,y-10,bw*0.42*(r.barPct||0)/100*g.enter,20);
+       ctx.fillStyle='#fff'; ctx.fillText(r.display,bx+bw*0.85,y,bw*0.13); }); }
+     else if(g.kind==='list'){ ctx.font='700 '+Math.round(Math.min(W,H)*0.04)+'px sans-serif';
+       (g.items||[]).forEach((it,i)=>ctx.fillText('• '+it,W/2,by+bh*(0.38+i*0.13),bw*0.88)); }
+     else if(g.kind==='qr'){ ctx.font='700 '+Math.round(Math.min(W,H)*0.04)+'px sans-serif';
+       ctx.fillText(g.qrOk?'QR 已生成（發布包有 SVG）':'QR 內容要縮短',W/2,by+bh*0.55,bw*0.88); }
+     else { ctx.font='800 '+Math.round(Math.min(W,H)*0.055)+'px sans-serif';
+       wrapText(ctx,g.text||g.title||'',bw*0.86).forEach((l,i,arr)=>
+         ctx.fillText(l,W/2,by+bh*0.55+(i-(arr.length-1)/2)*Math.min(W,H)*0.065)); } }
    ctx.restore(); }
  if(P.watermark){ ctx.save(); ctx.globalAlpha=.75; ctx.fillStyle='#fff'; ctx.textAlign='right';
    ctx.font='700 '+Math.round(W*.032)+'px sans-serif'; ctx.fillText(P.watermark,W*0.96,H*0.045); ctx.restore(); }
@@ -4123,4 +4180,212 @@ $id('langSel').addEventListener('change',()=>setTimeout(paint,280));
 new MutationObserver(()=>paint()).observe(document.documentElement,
  {attributes:true,attributeFilter:['lang']});
 },2400);
+</script>
+<script>
+/* v2.3 narration / animated subs & titles / data-news-interactive cards / sfx / templates */
+setTimeout(function(){
+'use strict';
+const $id=id=>document.getElementById(id);
+if(!$id('essenceCard')||$id('v23Card'))return;
+const card=document.createElement('section');card.className='card';card.id='v23Card';
+card.style.border='2px solid var(--acc)';
+card.innerHTML='<h2>🎙️ <span data-v23="v23Title"></span> <span class="badge">v2.3.0</span></h2>'+
+ '<p class="hint" data-v23="v23Hint"></p>'+
+ '<details open><summary data-v23="v23Narr"></summary>'+
+ '<textarea id="v23NarrText" style="width:100%"></textarea>'+
+ '<div class="chips"><button id="v23NarrPlan"></button><button id="v23NarrRec"></button>'+
+ '<button id="v23NarrStop"></button><button id="v23NarrPlay"></button><button id="v23Tts"></button></div>'+
+ '<canvas id="v23Wave" width="640" height="64" style="width:100%;height:48px;background:rgba(0,0,0,.08);border-radius:8px"></canvas>'+
+ '<div id="v23NarrOut" role="status"></div></details>'+
+ '<details><summary data-v23="v23SubAnim"></summary>'+
+ '<label><select id="v23SubSel">'+C.SUB_ANIM_V23.map(p=>'<option value="'+p.id+'">'+esc(p.label)+'</option>').join('')+'</select></label>'+
+ '<div class="chips"><button id="v23SubBtn"></button><button id="v23SubAss"></button></div>'+
+ '<div id="v23SubOut" role="status"></div></details>'+
+ '<details><summary data-v23="v23TitleAnim"></summary>'+
+ '<label><select id="v23TitleSel">'+C.TITLE_ANIM_V23.map(p=>'<option value="'+p.id+'">'+esc(p.label)+'</option>').join('')+'</select></label>'+
+ '<input id="v23TitleText" style="width:100%">'+
+ '<div class="chips"><button id="v23TitleBtn"></button></div><div id="v23TitleOut" role="status"></div></details>'+
+ '<details><summary data-v23="v23Data"></summary>'+
+ '<label><select id="v23DataKind"><option value="number">數字大字卡</option><option value="bar">比較條形圖</option>'+
+ '<option value="list">清單卡</option><option value="qr">QR 圖卡</option></select></label>'+
+ '<input id="v23DataTitle" style="width:100%" placeholder="標題">'+
+ '<input id="v23DataValue" style="width:100%" placeholder="數字／QR 文字／清單（逗號分隔）／條形（名稱:數值,名稱:數值）">'+
+ '<div class="chips"><button id="v23DataBtn"></button></div><div id="v23DataOut" role="status"></div></details>'+
+ '<details><summary data-v23="v23News"></summary><textarea id="v23NewsText" style="width:100%"></textarea>'+
+ '<div class="chips"><button id="v23NewsBtn"></button></div><div id="v23NewsOut" role="status"></div></details>'+
+ '<details><summary data-v23="v23Interact"></summary>'+
+ '<label><select id="v23IntKind"><option value="poll">投票</option><option value="question">問題</option>'+
+ '<option value="comment">留言引導</option><option value="subscribe">訂閱提醒</option></select></label>'+
+ '<input id="v23IntText" style="width:100%">'+
+ '<div class="chips"><button id="v23IntBtn"></button></div><div id="v23IntOut" role="status"></div></details>'+
+ '<details><summary data-v23="v23Sfx"></summary><div class="chips"><button id="v23SfxBtn"></button></div>'+
+ '<div id="v23SfxOut" role="status"></div></details>'+
+ '<details><summary data-v23="v23Tpl"></summary>'+
+ '<label><select id="v23TplSel">'+C.PROJECT_TEMPLATES_V23.map(p=>'<option value="'+p.id+'">'+esc(p.label)+'</option>').join('')+'</select></label>'+
+ '<div class="chips"><button id="v23TplBtn"></button><button id="v23TplExport"></button>'+
+ '<label class="chip"><span data-v23="v23TplImport"></span><input id="v23TplFile" type="file" accept=".json" hidden></label></div>'+
+ '<div id="v23TplOut" role="status"></div></details>';
+const anchor=$id('v22Card')||$id('v21Card')||$id('essenceCard');anchor.after(card);
+function hint(html){return '<p class="hint">'+html+'</p>';}
+function allCues(){return (P.subTracks||[]).flatMap(x=>x.cues||[]);}
+function paint(){
+ card.querySelectorAll('[data-v23]').forEach(el=>el.textContent=t(el.dataset.v23));
+ [['v23NarrPlan','v23NarrPlan'],['v23NarrRec','v23NarrRec'],['v23NarrStop','v23NarrStop'],
+  ['v23NarrPlay','v23NarrPlay'],['v23Tts','v23Tts'],['v23SubBtn','v23SubAnimBtn'],['v23SubAss','v23SubAss'],
+  ['v23TitleBtn','v23TitleBtn'],['v23DataBtn','v23DataBtn'],['v23NewsBtn','v23NewsBtn'],
+  ['v23IntBtn','v23InteractBtn'],['v23SfxBtn','v23SfxBtn'],['v23TplBtn','v23TplBtn'],
+  ['v23TplExport','v23TplExport']].forEach(([id,k])=>{const el=$id(id);if(el)el.textContent=t(k);});
+ $id('v23NarrText').placeholder=t('v23NarrPh');$id('v23TitleText').placeholder=t('v23TitlePh');
+ $id('v23NewsText').placeholder=t('v23NewsPh');
+ if(!$id('v23NarrText').value)$id('v23NarrText').value=(P.narrationText||'記住呢句金句。\n今日同大家分享三個重點。');
+ if(!$id('v23TitleText').value)$id('v23TitleText').value=(P.title||'本週金句');
+ if(!$id('v23NewsText').value)$id('v23NewsText').value='今日重點｜官方公佈\n第二項消息｜';
+ if(!$id('v23DataTitle').value)$id('v23DataTitle').value='增長';
+ if(!$id('v23DataValue').value)$id('v23DataValue').value='30%';
+ if(P.subAnim)$id('v23SubSel').value=P.subAnim;
+}
+let recorder=null,recChunks=[],recStream=null,lastTakeUrl='',recStarted=0,analyser=null;
+function drawWave(peaks){
+ const cv=$id('v23Wave'),ctx=cv.getContext('2d');ctx.clearRect(0,0,cv.width,cv.height);
+ ctx.fillStyle='#0b5d4e';const n=Math.max(1,peaks.length),bw=cv.width/n;
+ peaks.forEach((p,i)=>{const h=Math.max(2,p*cv.height);ctx.fillRect(i*bw+1,(cv.height-h)/2,Math.max(1,bw-2),h);});
+}
+function narrPlan(){
+ const plan=C.narrationPlanV23($id('v23NarrText').value,{startAt:0});
+ P.narrationText=$id('v23NarrText').value;
+ P.narration=plan.segments.map((s,i)=>Object.assign({},(P.narration||[])[i]||{},s));
+ save();
+ $id('v23NarrOut').innerHTML=hint(esc(plan.note))+
+  plan.segments.map(s=>hint('🎙️ '+(s.index+1)+'｜'+C.fmtTime(s.start)+'–'+C.fmtTime(s.end)+
+   '（約 '+s.dur+' 秒）'+esc(s.text)+(s.assetName?'｜✓ '+esc(s.assetName):''))).join('');
+ return plan;
+}
+$id('v23NarrPlan').onclick=narrPlan;
+$id('v23NarrRec').onclick=async()=>{
+ if(!navigator.mediaDevices||!window.MediaRecorder){
+  $id('v23NarrOut').innerHTML=hint('⚠ 呢個瀏覽器唔支援錄音；可匯入音檔或用 TTS，唔扮錄到。');return;}
+ try{
+  recStream=await navigator.mediaDevices.getUserMedia({audio:true});
+  recChunks=[];recorder=new MediaRecorder(recStream);recStarted=Date.now();
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(AC){const ac=new AC(),src=ac.createMediaStreamSource(recStream);
+   analyser=ac.createAnalyser();analyser.fftSize=2048;src.connect(analyser);
+   const buf=new Float32Array(analyser.fftSize);
+   const tick=()=>{if(!recorder||recorder.state!=='recording')return;
+    analyser.getFloatTimeDomainData(buf);
+    drawWave(C.waveformPeaksV23([...buf],48).peaks);requestAnimationFrame(tick);};tick();}
+  recorder.ondataavailable=e=>{if(e.data.size)recChunks.push(e.data);};
+  recorder.onstop=()=>{
+   const blob=new Blob(recChunks,{type:recorder.mimeType||'audio/webm'});
+   if(lastTakeUrl)URL.revokeObjectURL(lastTakeUrl);
+   lastTakeUrl=URL.createObjectURL(blob);
+   const dur=Math.max(0.4,(Date.now()-recStarted)/1000);
+   const plan=narrPlan();const seg=plan.segments.find(s=>!s.assetName)||plan.segments[0];
+   if(seg){seg.assetName='narration-'+(seg.index+1)+'.webm';seg.dur=+dur.toFixed(2);
+    seg.end=+(seg.start+seg.dur).toFixed(2);
+    const el=new Audio(lastTakeUrl);
+    media.set('narration-'+seg.index,{id:'narration-'+seg.index,name:seg.assetName,type:'audio',el,url:lastTakeUrl,dur});
+    P.narration=plan.segments;save();drawFrame(playhead);}
+   recStream.getTracks().forEach(tr=>tr.stop());
+   $id('v23NarrOut').innerHTML+=hint('✓ 錄好一段（'+dur.toFixed(1)+' 秒）入旁白軌，只存裝置唔上傳；唔啱可再撳錄呢段重錄。');
+  };
+  recorder.start();
+  $id('v23NarrOut').innerHTML=hint('🔴 錄緊…講完撳停錄。咪只喺你批准後開，錄音唔上傳。');
+ }catch(e){
+  $id('v23NarrOut').innerHTML=hint('⚠ 咪權限未批准或冇咪：'+esc(e.message)+'。可改用 TTS 或匯入音檔。');}
+};
+$id('v23NarrStop').onclick=()=>{if(recorder&&recorder.state==='recording')recorder.stop();};
+$id('v23NarrPlay').onclick=()=>{
+ if(!lastTakeUrl){$id('v23NarrOut').innerHTML=hint('未有錄音，先錄一段。');return;}
+ new Audio(lastTakeUrl).play().catch(()=>{});};
+$id('v23Tts').onclick=()=>{
+ const plan=narrPlan();
+ const guide=C.ttsGuideV23({system:!!window.speechSynthesis});
+ if(window.speechSynthesis){
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(plan.segments.map(s=>s.text).join('。'));
+  u.lang='zh-HK';speechSynthesis.speak(u);}
+ $id('v23NarrOut').innerHTML=hint(esc(guide.note))+
+  guide.tools.map(x=>hint((x.available?'🟢':'⚪')+' <b>'+esc(x.name)+'</b>｜'+esc(x.cost)+
+   (x.local?'｜本機':'｜要網絡')+' — '+esc(x.note)+(x.install?'｜'+esc(x.install):''))).join('')+
+  hint('桌面偵測：python3 desktop/essencecut.py --tts-check');
+};
+$id('v23SubBtn').onclick=()=>{
+ snapshot();P.subAnim=$id('v23SubSel').value;
+ const r=C.subtitleAnimPlanV23(allCues(),P.subAnim,
+  {reduceMotion:document.body.classList.contains('rm')});
+ commit();drawFrame(playhead);
+ $id('v23SubOut').innerHTML=hint('✓ '+esc(r.label)+'｜'+r.items.length+' 句｜'+esc(r.note));
+};
+$id('v23SubAss').onclick=()=>{
+ const d=C.formatDims(P.format,P.quality);
+ const r=C.cuesToASSAnimV23(allCues(),$id('v23SubSel').value,
+  {w:d.w,h:d.h,reduceMotion:document.body.classList.contains('rm')});
+ downloadText('cantonreel-animated-subtitles.ass',r.text);
+ $id('v23SubOut').innerHTML=hint('✓ ASS｜'+esc(r.note));};
+$id('v23TitleBtn').onclick=()=>{
+ snapshot();
+ const item={preset:$id('v23TitleSel').value,title:$id('v23TitleText').value,
+  start:Math.round(playhead*10)/10,dur:3};
+ const r=C.titleAnimPlanV23([item],{brand:P.brandKit,
+  reduceMotion:document.body.classList.contains('rm')});
+ P.titleAnimsV23=(P.titleAnimsV23||[]).concat(r.items);commit();drawFrame(playhead);
+ $id('v23TitleOut').innerHTML=hint('✓ '+esc(r.items[0].label)+'｜'+esc(r.items[0].title)+
+  (r.items[0].warning?'｜⚠ '+esc(r.items[0].warning):'')+'｜'+esc(r.note));};
+$id('v23DataBtn').onclick=()=>{
+ snapshot();const kind=$id('v23DataKind').value,val=$id('v23DataValue').value;
+ let input={kind,title:$id('v23DataTitle').value,start:Math.round(playhead*10)/10,dur:4};
+ if(kind==='number')input.value=val;
+ if(kind==='qr')input.qrText=val;
+ if(kind==='list')input.items=val.split(/[,，]/).map(x=>x.trim()).filter(Boolean);
+ if(kind==='bar')input.rows=val.split(/[,，]/).map(x=>{const[a,b]=x.split(/[:：]/);
+  return{label:(a||'').trim(),value:parseFloat(b)||0};}).filter(x=>x.label);
+ const d=C.formatDims(P.format,P.quality);
+ const r=C.dataCardPlanV23(input,{w:d.w,h:d.h});
+ P.graphicsV23=(P.graphicsV23||[]).concat([r]);commit();drawFrame(playhead);
+ $id('v23DataOut').innerHTML=hint('✓ '+esc(r.title)+'｜'+(r.fit.fits?'文字 fit':'⚠ 文字太長，建議細字 '+r.fit.suggestedPx+'px')+
+  '｜'+esc(r.note));};
+$id('v23NewsBtn').onclick=()=>{
+ snapshot();
+ const items=$id('v23NewsText').value.split(/\n/).map(x=>x.trim()).filter(Boolean).map(line=>{
+  const[a,b]=line.split(/[|｜]/);return{title:(a||'').trim(),source:(b||'').trim()};});
+ const r=C.newsModePlanV23({headline:items[0]?items[0].title:'資訊提要',
+  source:items[0]?items[0].source:'',items});
+ P.newsV23=r;P.purpose='news';commit();drawFrame(0);
+ $id('v23NewsOut').innerHTML=hint(esc(r.note))+
+  hint('提要先行 '+r.segments.length+' 段，約 '+r.totalSec+' 秒；缺來源 '+r.missingSources+' 項'+
+   (r.missingSources?' ⚠ 補返來源先出':' ✓'));};
+$id('v23IntBtn').onclick=()=>{
+ snapshot();const d=C.formatDims(P.format,P.quality);
+ const r=C.interactiveCardPlanV23($id('v23IntKind').value,
+  {text:$id('v23IntText').value||undefined,start:Math.round(playhead*10)/10,w:d.w,h:d.h});
+ P.graphicsV23=(P.graphicsV23||[]).concat([Object.assign({kind:'interactive-'+r.kind},r)]);
+ commit();drawFrame(playhead);
+ $id('v23IntOut').innerHTML=hint('✓ '+esc(r.text)+'｜'+esc(r.note));};
+$id('v23SfxBtn').onclick=()=>{
+ const marks=((P.music&&P.music.sfxMarks)||[]).map(m=>({name:m.name,at:m.at,
+  licence:m.licence,source:m.source}));
+ const r=C.sfxPlanV23(marks);
+ $id('v23SfxOut').innerHTML=hint(esc(r.note))+
+  r.sources.map(s=>hint('🔊 <b>'+esc(s.name)+'</b>｜'+esc(s.licence)+
+   (s.url?'｜'+esc(s.url):''))).join('')+
+  hint('現有標記 '+r.marks.length+' 個，未記授權 '+r.unlicensed+' 個'+(r.unlicensed?' ⚠':' ✓'));};
+$id('v23TplBtn').onclick=()=>{
+ snapshot();const r=C.applyProjectTemplateV23(P,$id('v23TplSel').value);
+ P=r.project;commit();
+ $id('v23TplOut').innerHTML=hint('✓ '+esc(r.template.label)+'｜'+esc(r.note));};
+$id('v23TplExport').onclick=()=>{
+ const r=C.templateExportV23(P);
+ downloadText('cantonreel-template.json',r.text,'application/json');
+ $id('v23TplOut').innerHTML=hint('✓ '+esc(r.note));};
+$id('v23TplFile').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ const r=C.templateImportV23(await f.text(),P);
+ if(r.ok){snapshot();P=r.project;commit();}
+ $id('v23TplOut').innerHTML=hint((r.ok?'✓ ':'⚠ ')+esc(r.note));};
+paint();
+$id('langSel').addEventListener('change',()=>setTimeout(paint,280));
+new MutationObserver(()=>paint()).observe(document.documentElement,
+ {attributes:true,attributeFilter:['lang']});
+},2600);
 </script>

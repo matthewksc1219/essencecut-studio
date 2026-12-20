@@ -546,7 +546,9 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
         kw = parse_keywords(ess.get("must", "")) + parse_keywords(ess.get("priority", ""))
         ass_path = os.path.join(workdir, "burn.ass")
         with open(ass_path, "w", encoding="utf-8") as fh:
-            fh.write(cues_to_ass_multi(tracks, kw if project.get("highlightKw", True) else [], w, h))
+            fh.write(cues_to_ass_multi(tracks, kw if project.get("highlightKw", True) else [], w, h,
+                                       anim=project.get("subAnim"),
+                                       reduce_motion=bool((project.get("accessibility") or {}).get("reduceMotion"))))
         sub_files.append(ass_path)
         esc = _filter_path_escape(ass_path)
         vchain.append(f"subtitles='{esc}'")
@@ -649,6 +651,82 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
                 f":enable='between(t,{lstart:.2f},{lstart + ldur:.2f})'"
                 f":eof_action=pass[vl{li}]")
         vfinal = f"[vl{li}]"
+    # v2.3 graphics: animated titles / data & interactive cards / news bar + ticker
+    gfx_items = list(project.get("graphicsV23") or [])
+    for _t in project.get("titleAnimsV23") or []:
+        gfx_items.append(dict(_t, kind="title"))
+    _news = project.get("newsV23") or {}
+    if _news.get("headline"):
+        gfx_items.append({"kind": "news", "start": 0, "dur": min(8, _news.get("totalSec") or 8),
+                          "title": _news["headline"], "source": _news.get("source", ""),
+                          "ticker": _news.get("ticker", "")})
+    _brand_hex = (brand.get("color") or "#0b5d4e").lstrip("#")
+    _accent_hex = (brand.get("accent") or "#f59e0b").lstrip("#")
+    for gi, g in enumerate(gfx_items):
+        gstart = max(0.0, float(g.get("start") or 0))
+        gdur = max(0.8, min(30.0, float(g.get("dur") or 4)))
+        gend = gstart + gdur
+        en = f"enable='between(t,{gstart:.2f},{gend:.2f})'"
+        alpha = f"alpha='min(1,(t-{gstart:.2f})/0.45)'"
+        kind = g.get("kind") or "title"
+        title = _drawtext_escape(g.get("title") or g.get("text") or "")
+        if kind == "news":
+            chain = (f"drawbox=x=0:y=ih*0.06:w=iw:h=ih*0.075:color=0x{_brand_hex}@0.92:t=fill:{en},"
+                     f"drawtext=text='{title}':expansion=none{_fontfile_opt()}:fontcolor=white:"
+                     f"fontsize={max(26, min(w, h) // 20)}:x=w*0.05:y=h*0.075:{alpha}:{en}")
+            if g.get("source"):
+                chain += (f",drawtext=text='{_drawtext_escape(g['source'])}':expansion=none{_fontfile_opt()}:"
+                          f"fontcolor=white:fontsize={max(20, min(w, h) // 32)}:x=w*0.05:y=h*0.14:{en}")
+            if g.get("ticker"):
+                chain += (f",drawbox=x=0:y=ih*0.93:w=iw:h=ih*0.045:color=black@0.72:t=fill:{en},"
+                          f"drawtext=text='{_drawtext_escape(g['ticker'])}':expansion=none{_fontfile_opt()}:"
+                          f"fontcolor=white:fontsize={max(20, min(w, h) // 30)}:"
+                          f"x='w-mod(t*w*0.12,tw+w)':y=h*0.94:{en}")
+        elif kind == "title" or g.get("preset"):
+            band = g.get("band") or "lower"
+            by = "ih*0.07" if band == "top" else "ih*0.40" if band == "middle" else "ih*0.68"
+            ty = "h*0.07" if band == "top" else "h*0.40" if band == "middle" else "h*0.68"
+            chain = (f"drawbox=x=iw*0.06:y={by}:w=iw*0.88:h=ih*0.13:color=0x{_brand_hex}@0.92:t=fill:{en},"
+                     f"drawbox=x=iw*0.06:y={by}:w=iw*0.018:h=ih*0.13:color=0x{_accent_hex}:t=fill:{en},"
+                     f"drawtext=text='{title}':expansion=none{_fontfile_opt()}:fontcolor=white:"
+                     f"fontsize={max(28, min(w, h) // 18)}:x='w*0.11-(1-min(1,(t-{gstart:.2f})/0.45))*w*0.06':"
+                     f"y={ty}+h*0.035:{alpha}:{en}")
+            if g.get("subtitle"):
+                chain += (f",drawtext=text='{_drawtext_escape(g['subtitle'])}':expansion=none{_fontfile_opt()}:"
+                          f"fontcolor=white:fontsize={max(20, min(w, h) // 30)}:x=w*0.11:y={ty}+h*0.085:{en}")
+        else:
+            chain = (f"drawbox=x=iw*0.08:y=ih*0.30:w=iw*0.84:h=ih*0.34:color=black@0.78:t=fill:{en},"
+                     f"drawbox=x=iw*0.08:y=ih*0.30:w=iw*0.84:h=8:color=0x{_accent_hex}:t=fill:{en},"
+                     f"drawtext=text='{title}':expansion=none{_fontfile_opt()}:fontcolor=white:"
+                     f"fontsize={max(28, min(w, h) // 20)}:x=(w-text_w)/2:y=h*0.34:{alpha}:{en}")
+            if kind == "number":
+                val = _drawtext_escape(str(g.get("value", "")) + str(g.get("unit", "")))
+                chain += (f",drawtext=text='{val}':expansion=none{_fontfile_opt()}:fontcolor=white:"
+                          f"fontsize={max(48, min(w, h) // 7)}:x=(w-text_w)/2:y=h*0.44:{alpha}:{en}")
+            elif kind == "bar":
+                for ri, row in enumerate((g.get("rows") or [])[:5]):
+                    ry = 0.42 + ri * 0.045
+                    pct = max(0, min(100, float(row.get("barPct") or 0))) / 100
+                    chain += (f",drawtext=text='{_drawtext_escape(row.get('label', ''))}':expansion=none"
+                              f"{_fontfile_opt()}:fontcolor=white:fontsize={max(20, min(w, h) // 30)}:"
+                              f"x=w*0.14:y=h*{ry:.3f}:{en}"
+                              f",drawbox=x=iw*0.42:y=ih*{ry:.3f}:w=iw*{0.36 * pct:.3f}:h=18:"
+                              f"color=0x{_accent_hex}:t=fill:{en}"
+                              f",drawtext=text='{_drawtext_escape(row.get('display', ''))}':expansion=none"
+                              f"{_fontfile_opt()}:fontcolor=white:fontsize={max(20, min(w, h) // 30)}:"
+                              f"x=w*0.82:y=h*{ry:.3f}:{en}")
+            elif kind == "list":
+                for ii, it in enumerate((g.get("items") or [])[:6]):
+                    chain += (f",drawtext=text='{_drawtext_escape(chr(8226) + ' ' + str(it))}':expansion=none"
+                              f"{_fontfile_opt()}:fontcolor=white:fontsize={max(22, min(w, h) // 26)}:"
+                              f"x=(w-text_w)/2:y=h*{0.42 + ii * 0.04:.3f}:{en}")
+            else:
+                body = _drawtext_escape(g.get("text") or ("QR" if kind == "qr" else ""))
+                if body and body != title:
+                    chain += (f",drawtext=text='{body}':expansion=none{_fontfile_opt()}:fontcolor=white:"
+                              f"fontsize={max(26, min(w, h) // 18)}:x=(w-text_w)/2:y=h*0.47:{alpha}:{en}")
+        filters.append(f"{vfinal}{chain}[vgfx{gi}]")
+        vfinal = f"[vgfx{gi}]"
     # v1.8 sign-language reserved area (honest placeholder, not translation)
     if (project.get("accessibility") or {}).get("signLanguageReserved"):
         filters.append(
@@ -724,6 +802,18 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
         filters.append(f"[{input_index}:a]aresample=48000,adelay={delay_ms}|{delay_ms},volume=0.7[sfx{si}]")
         filters.append(f"{afinal}[sfx{si}]amix=inputs=2:duration=first:dropout_transition=0[asfx{si}]")
         afinal = f"[asfx{si}]"
+        input_index += 1
+    for ni, seg in enumerate(project.get("narration") or []):
+        narr_src = find_media({"name": seg.get("assetName")}, media_dir) if seg.get("assetName") else None
+        if not narr_src:
+            continue
+        delay_ms = int(max(0.0, float(seg.get("start") or 0)) * 1000)
+        gain = max(-12.0, min(12.0, float(seg.get("gainDb") or 0)))
+        inputs += ["-i", narr_src]
+        filters.append(f"[{input_index}:a]aresample=48000,adelay={delay_ms}|{delay_ms},"
+                       f"volume={gain:.1f}dB[narr{ni}]")
+        filters.append(f"{afinal}[narr{ni}]amix=inputs=2:duration=first:dropout_transition=0[anarr{ni}]")
+        afinal = f"[anarr{ni}]"
         input_index += 1
     if (loudnorm or repair.get("loudnorm")) and not repair_preset:
         filters.append(f"{afinal}loudnorm=I=-16:TP=-1.5:LRA=11[aout]"); afinal = "[aout]"
@@ -1228,7 +1318,22 @@ def cues_to_ass_highlight(cues, keywords, w=1080, h=1920):
         lines.append(f"Dialogue: 0,{at(c['start'])},{at(c['end'])},Default,,0,0,0,,{text}")
     return head + "\n".join(lines) + "\n"
 
-def cues_to_ass_multi(tracks, keywords, w=1080, h=1920):
+SUB_ANIM_ASS_V23 = {
+    "none": "", "pop-word": r"\fad(60,40)\fscx112\fscy112\t(0,140,\fscx100\fscy100)",
+    "typewriter": r"\fad(40,40)",
+    "slide-up": r"\move(960,1760,960,1680,0,220)\fad(120,60)",
+    "keyword-zoom": r"\fad(80,50)\fscx104\fscy104\t(0,180,\fscx100\fscy100)"}
+SPEAKER_COLORS_V23 = ["&H00FFFFFF", "&H0000E6FF", "&H009AFC7C", "&H00FCD37D", "&H00A4F9FD", "&H0074BAFD"]
+
+def speaker_ass_color(speaker):
+    if not speaker:
+        return SPEAKER_COLORS_V23[0]
+    h = 0
+    for ch in str(speaker):
+        h = (h * 31 + ord(ch)) & 0xFFFFFFFF
+    return SPEAKER_COLORS_V23[1 + h % (len(SPEAKER_COLORS_V23) - 1)]
+
+def cues_to_ass_multi(tracks, keywords, w=1080, h=1920, anim=None, reduce_motion=False):
     """Merge visible tracks into one ASS; positions split top/middle/bottom."""
     kws = sorted(parse_keywords(keywords), key=len, reverse=True)
     def at(sec):
@@ -1251,7 +1356,11 @@ def cues_to_ass_multi(tracks, keywords, w=1080, h=1920):
             text = str(c["text"]).replace("\n", "\\N")
             for k in kws:
                 text = text.replace(k, "{\\c&H00E6FF&\\b1}" + k + "{\\c&H00FFFFFF&}")
-            lines.append(f"Dialogue: {j},{at(c['start'])},{at(c['end'])},T{j},,0,0,0,,{text}")
+            tag = r"\fad(80,80)" if reduce_motion else SUB_ANIM_ASS_V23.get(anim or "none", "")
+            colour = speaker_ass_color(c.get("speaker"))
+            prefix = "{" + tag + r"\c" + colour + "}" if (tag or c.get("speaker")) else ""
+            lines.append(f"Dialogue: {j},{at(c['start'])},{at(c['end'])},T{j},"
+                         f"{str(c.get('speaker') or '').replace(',', ' ')},0,0,0,,{prefix}{text}")
     return head + "\n".join(lines) + "\n"
 
 def estimate_mbps(ratio, quality, fps=30, tier="standard"):
@@ -1966,6 +2075,20 @@ def silence_detect(path, noise_db=-35, min_sec=1.2):
     return {"silences": parse_silence_log(r.stderr),
             "note": "靜音只係建議，逐項接受先剪；唔自動刪。"}
 
+def tts_check():
+    import importlib.util
+    tools = [
+        ("edge-tts", "Edge TTS（免費，要網絡）", bool(shutil.which("edge-tts")) or importlib.util.find_spec("edge_tts") is not None,
+         "pip install edge-tts（文字會送去微軟服務）"),
+        ("piper", "Piper（本機開源）", bool(shutil.which("piper")) or importlib.util.find_spec("piper") is not None,
+         "pip install piper-tts（模型自選下載，廣東話供應有限）"),
+        ("espeak-ng", "eSpeak NG（本機）", bool(shutil.which("espeak-ng") or shutil.which("espeak")),
+         "系統套件管理員安裝 espeak-ng（機械聲，草稿用）"),
+        ("say", "macOS say（系統）", bool(shutil.which("say")), "macOS 內置；其他系統用系統語音")]
+    return {"tools": [{"id": i, "name": n, "available": a, "install": inst} for i, n, a, inst in tools],
+            "ready": any(a for _, _, a, _ in tools),
+            "note": "唔自動下載工具/模型；TTS 廣東話質素未驗，逐句試聽先用，唔扮真人。"}
+
 def diarize_check():
     import importlib.util
     tools = [("pyannote", "pyannote.audio", "MIT（模型條款另睇）",
@@ -2063,7 +2186,7 @@ def _force_utf8_stdio():
 def main(argv=None):
     _force_utf8_stdio()
     ap = argparse.ArgumentParser(description="CantonReel Studio desktop renderer / 精剪工坊桌面渲染")
-    ap.add_argument("--version", action="version", version="CantonReel Studio v2.2.1")
+    ap.add_argument("--version", action="version", version="CantonReel Studio v2.3.0")
     ap.add_argument("--project", help="project JSON exported from WebApp")
     ap.add_argument("--media-dir", default=".", help="folder containing source media files")
     ap.add_argument("--out", help="output .mp4/.mkv/.webm (or .srt/.json for --transcribe/--beats)")
@@ -2159,6 +2282,7 @@ def main(argv=None):
                     help="--scene-detect threshold 0-1")
     ap.add_argument("--silence-detect", metavar="MEDIA",
                     help="v2.1 FFmpeg silence ranges to JSON (suggestions only)")
+    ap.add_argument("--tts-check", action="store_true", help="v2.3 detect free/local TTS tools (no auto-download)")
     ap.add_argument("--diarize-check", action="store_true",
                     help="v2.1 check speaker diarization tools (never downloads models)")
     ap.add_argument("--subtitle-convert", metavar="FILE",
@@ -2214,6 +2338,8 @@ def main(argv=None):
                              ensure_ascii=False, indent=2)); return 0
         except Exception as e:
             print(str(e), file=sys.stderr); return 2
+    if args.tts_check:
+        print(json.dumps(tts_check(), ensure_ascii=False, indent=2)); return 0
     if args.diarize_check:
         print(json.dumps(diarize_check(), ensure_ascii=False, indent=2)); return 0
     if args.subtitle_convert:

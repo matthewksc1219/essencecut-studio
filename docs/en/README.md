@@ -1,4 +1,6 @@
-# CantonReel Studio v2.2.1
+# CantonReel Studio v2.3.0
+
+> v2.3.0: narration booth (per-segment record/re-record/playback, waveform, level alignment, narration track; mic permission honest, never uploads) + TTS guidance (system voice preview, desktop `--tts-check` for Edge TTS/Piper/eSpeak, no auto-downloads, Cantonese quality not claimed, per-line timing estimates); original subtitle animation presets (word pop/typewriter/slide/keyword zoom, reduced-motion fade, speaker colours, preview + desktop ASS); title animation (lower-third/chapter/scripture/top bar, safe area, brand colours); data cards (big number/bar/list/QR generated locally, text-fit check); news mode (headline bar, source labels, ticker, key cards, summary-first; pattern borrowed, no brand copied, sources recorded per item); interactive cards (poll/question/comment/subscribe prompts, not real platform features); sound-effect library guide (free sources + licence records, no bundled unlicensed audio); project templates (sermon/teaching/interview/news/live, export/import without keys). Ad-free, MIT, GitHub only.
 
 > **v2.2.1 rename**: English name changed from EssenceCut Studio to **CantonReel Studio** (chosen by Kenny on 2026-12-20, due to confusion risk with the overseas "Essence Cut AI"). The Chinese name, GitHub repo name `essencecut-studio` and Pages URL stay unchanged so links keep working; internal filenames and local storage keys are kept for compatibility. Official trademark search is not completed — this is not a clearance claim; no trademark/domain/social filing was made.
 

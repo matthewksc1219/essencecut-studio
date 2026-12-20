@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.3.0 — 2026-12-20
+旁白動畫圖卡批：旁白錄製台（逐段錄音/重錄/試聽、即時波形、RMS 音量對齊 gain、錄音入旁白軌桌面 adelay+volume 混音，咪權限拒絕誠實降級、唔上傳）+TTS 引導（系統語音 zh-HK 預覽、桌面 `--tts-check` 偵測 Edge TTS/Piper/eSpeak/say 安裝引導，唔自動下載、廣東話質素未驗明示、旁白稿逐句時間估算）；字幕動畫原創 preset（逐字彈出/打字機/滑入/重點放大，減少動畫只淡入，講者字幕顏色，預覽近似+桌面 ASS 真標籤+動畫 ASS 匯出）；標題動畫（下三分一/章節/經文/頂部標題條，滑入淡入、安全區字數檢查、品牌套件顏色，預覽+桌面 drawbox/drawtext 真渲染）；數據圖卡（數字大字/比較條形/清單/QR 本機生成入 Timeline、文字 fit 檢查）；新聞資訊模式（標題條/來源標籤/跑馬燈/重點卡/提要先行結構，借鑑模式唔抄品牌，來源逐項記錄、缺來源標示）；互動圖卡（投票/問題/留言引導/訂閱提醒，唔扮平台互動功能、唔自動上載）；音效庫引導（Pixabay/Freesound/Openverse/自錄來源+授權紀錄+未記授權警告，唔內置未授權音效）；項目範本（講道/教學/訪談/新聞/直播精華一鍵套設定+字幕動畫+標題+品牌，範本 JSON 匯出入剔 Key、唔郁片段字幕內容）。三語 702 keys。冇廣告、MIT、只上 GitHub。
+未驗：真咪錄音質素/權限真機、TTS 廣東話質素、真長片、真 AI Key、iPhone/iPad 真機、Safari、4K、商標、CI。
+
 ## v2.2.1 — 2026-12-20
 改名批：英文名由 EssenceCut Studio 改為 CantonReel Studio（Kenny 揀定首選候選；海外近似產品 Essence Cut AI 混淆風險，見 docs/名稱查冊.md、docs/英文名候選研究.md 一併上載）。中文名「精剪工坊」不變；GitHub 倉庫名 essencecut-studio 同 Pages 連結保留唔改免失效；介面三語/title/og/manifest/README/docs/桌面 --version/水印預設改新名，舊名只喺改名說明標原名；內部檔名 desktop/essencecut.py、本機儲存 key、備份格式等相容識別保留。官方商標檢索要驗證碼未完成，唔扮清權，冇申請商標/域名/社交。冇廣告、MIT、只上 GitHub。
 未驗：官方商標查冊、域名註冊狀態、社交帳號可用性、真長片、真機、Safari、4K、CI。

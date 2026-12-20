@@ -1153,7 +1153,7 @@ ok('v2.1 security audit + dependencies + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v21Title', 'v21Cleanup', 'v21Scene', 'v21Speaker', 'v21Help', 'v21Security']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.2.1');
+  assert.strictEqual(C.VERSION, '2.3.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 ok('v2.2 security audit CSP + headers example', () => {
@@ -1199,7 +1199,72 @@ ok('v2.2 perf audit + seo meta + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v22Title', 'v22Name', 'v22Jyut', 'v22Live', 'v22Cover', 'v22Perf']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.2.1');
+  assert.strictEqual(C.VERSION, '2.3.0');
   console.log('   i18n keys per language:', counts[0]); });
 
-console.log('\nV2.2 total core tests: ' + n);
+
+
+ok('v2.3 narration timing waveform gain + tts guide', () => {
+  const plan = C.narrationPlanV23(['記住呢句金句。', { text: 'Hello world', rmsDb: -28 }], {});
+  assert.strictEqual(plan.segments.length, 2);
+  assert.ok(plan.segments[1].start > plan.segments[0].end);
+  assert.strictEqual(plan.segments[1].gainDb, 12);
+  assert.ok(C.narrationEstimateSec('記住呢句金句。') > 1);
+  const wave = C.waveformPeaksV23([0, 0.5, -1, 0.25], 4);
+  assert.strictEqual(wave.peaks.length, 4); assert.ok(wave.rmsDb < 0);
+  const guide = C.ttsGuideV23({ system: true });
+  assert.ok(guide.ready && guide.note.includes('唔自動下載')); });
+ok('v2.3 subtitle animation ASS + speaker colours + reduced motion', () => {
+  const cues = [{ start: 0, end: 2, text: '金句', speaker: 'A' },
+                { start: 2, end: 4, text: '回應', speaker: 'B' }];
+  const r = C.cuesToASSAnimV23(cues, 'pop-word', {});
+  assert.ok(r.text.includes('\\fscx112') && r.text.includes('Dialogue:'));
+  assert.notStrictEqual(C.speakerColorV23('A'), C.speakerColorV23('B'));
+  const reduced = C.subtitleAnimPlanV23(cues, 'pop-word', { reduceMotion: true });
+  assert.ok(reduced.items.every(x => x.preview === 'fade'));
+  const tw = C.subtitleAnimPlanV23(cues, 'typewriter', {});
+  assert.ok(tw.items[0].charMs >= 30); });
+ok('v2.3 title animation safe area + brand', () => {
+  const r = C.titleAnimPlanV23([{ preset: 'scripture', title: '本週金句', subtitle: '詩篇' },
+    { preset: 'lower-third', title: '呢個標題好長'.repeat(8) }], { brand: { color: '#123456' } });
+  assert.strictEqual(r.items[0].band, 'middle'); assert.strictEqual(r.items[0].color, '#123456');
+  assert.ok(!r.items[1].safe && r.items[1].warning); });
+ok('v2.3 data cards fit bar qr list', () => {
+  const bar = C.dataCardPlanV23({ kind: 'bar', title: '比較',
+    rows: [{ label: '今年', value: 30 }, { label: '舊年', value: 10 }] }, {});
+  assert.strictEqual(bar.rows[0].barPct, 100); assert.strictEqual(bar.rows[1].barPct, 33);
+  assert.ok(C.dataCardPlanV23({ kind: 'qr', title: '掃碼', qrText: 'https://example.com' }, {}).qrOk);
+  assert.ok(!C.textFitV23('長'.repeat(80), 400, 60).fits); });
+ok('v2.3 news mode sources ticker structure', () => {
+  const r = C.newsModePlanV23({ headline: '今日重點', source: '官方',
+    items: [{ title: '第一項', source: '官方公佈' }, { title: '第二項' }] });
+  assert.strictEqual(r.missingSources, 1);
+  assert.ok(r.ticker.includes('第一項') && r.segments[0].kind === 'headline');
+  assert.ok(r.note.includes('唔抄')); });
+ok('v2.3 interactive + sfx licence plan', () => {
+  const card = C.interactiveCardPlanV23('poll', { options: ['A', 'B'] });
+  assert.ok(card.note.includes('唔係平台真投票'));
+  const sfx = C.sfxPlanV23([{ name: 'ding.mp3', at: 2 }, { name: 'pop.mp3', at: 4, licence: 'CC0' }]);
+  assert.strictEqual(sfx.unlicensed, 1); assert.ok(sfx.sources.length >= 4); });
+ok('v2.3 templates apply export import round trip + graphics', () => {
+  const applied = C.applyProjectTemplateV23({ clips: [{ id: 'a' }], apiKey: '<redacted>' }, 'sermon');
+  assert.strictEqual(applied.project.subAnim, 'keyword-zoom');
+  assert.strictEqual(applied.project.clips.length, 1);
+  const ex = C.templateExportV23(applied.project);
+  assert.ok(!ex.text.includes('sk-secret'));
+  const back = C.templateImportV23(ex.text, { clips: [{ id: 'b' }] });
+  assert.ok(back.ok && back.project.templateV23 === 'sermon' && back.project.clips[0].id === 'b');
+  assert.ok(!C.templateImportV23('{}', {}).ok);
+  const gfx = C.graphicsAtV23({ graphicsV23: [{ kind: 'number', title: '增長', value: '30%', start: 1, dur: 4 }],
+    newsV23: { headline: '重點', source: '官方', ticker: '重點', totalSec: 9 } }, 2, 720, 1280);
+  assert.strictEqual(gfx.length, 2); });
+ok('v2.3 i18n/version', () => {
+  const I = require('../i18n.js').T;
+  const counts = Object.values(I).map(x => Object.keys(x).length);
+  assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
+  ['v23Title', 'v23Narr', 'v23SubAnim', 'v23News', 'v23Tpl']
+    .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
+  assert.strictEqual(C.VERSION, '2.3.0');
+  console.log('   i18n keys per language:', counts[0]); });
+
+console.log('\nV2.3 total core tests: ' + n);

@@ -953,3 +953,41 @@ class TestCliHelp(unittest.TestCase):
         with contextlib.redirect_stdout(buf):
             self.assertEqual(ec.main([]), 0)
         self.assertIn("usage:", buf.getvalue())
+
+
+class TestV23(unittest.TestCase):
+    def test_tts_check_honest(self):
+        r = ec.tts_check()
+        self.assertEqual(len(r["tools"]), 4)
+        self.assertIn("唔自動下載", r["note"])
+
+    def test_ass_anim_speaker_colours(self):
+        tracks = [{"visible": True, "style": {"position": "bottom"}, "cues": [
+            {"start": 0, "end": 2, "text": "金句", "speaker": "A"},
+            {"start": 2, "end": 4, "text": "回應", "speaker": "B"}]}]
+        ass = ec.cues_to_ass_multi(tracks, [], 720, 1280, anim="pop-word")
+        self.assertIn(r"\fscx112", ass)
+        self.assertNotEqual(ec.speaker_ass_color("A"), ec.speaker_ass_color("B"))
+        reduced = ec.cues_to_ass_multi(tracks, [], 720, 1280, anim="pop-word", reduce_motion=True)
+        self.assertIn(r"\fad(80,80)", reduced)
+        self.assertNotIn(r"\fscx112", reduced)
+
+    def test_graphics_and_narration_in_command(self):
+        proj = json.loads(json.dumps(PROJECT))
+        proj["subAnim"] = "keyword-zoom"
+        proj["graphicsV23"] = [{"kind": "number", "title": "增長", "value": "30%", "start": 0, "dur": 3},
+                               {"kind": "bar", "title": "比較", "start": 3, "dur": 2,
+                                "rows": [{"label": "今年", "value": 30, "display": "30", "barPct": 100}]}]
+        proj["titleAnimsV23"] = [{"preset": "lower-third", "band": "lower", "title": "本週金句",
+                                  "subtitle": "詩篇", "start": 0, "dur": 3}]
+        proj["newsV23"] = {"headline": "今日重點", "source": "官方", "ticker": "今日重點", "totalSec": 9}
+        proj["narration"] = [{"assetName": "narr.wav", "start": 1, "gainDb": 3}]
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            open(os.path.join(td, "narr.wav"), "wb").write(b"fake")
+            argv, subs = ec.build_command(proj, td, os.path.join(td, "o.mp4"), workdir=td)
+            joined = " ".join(argv)
+            self.assertIn("drawbox", joined)
+            self.assertIn("adelay=1000|1000", joined)
+            self.assertIn("volume=3.0dB", joined)
+            ass = open(subs[0], encoding="utf-8").read()
+            self.assertIn(r"\fscx104", ass)
