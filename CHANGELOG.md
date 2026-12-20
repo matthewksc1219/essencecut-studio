@@ -1,5 +1,9 @@
 # Changelog
 
+## v2.2.0 — 2026-12-20
+名稱查冊/安全無障礙/拼音直播封面批：名稱初步查冊 docs/名稱查冊.md（海外近似產品 Essence Cut AI 同類 AI 剪片，EssenceCut 英文名混淆風險中高；「精剪工坊」未見同類香港產品同名；香港商標註冊處官方檢索要驗證碼未完成，唔扮清權；域名未能可靠核實、社交未見明確同名但唔等於可用；只查唔申請唔買域名，唔係法律意見）；CSP meta 加固（object-src none/base-uri self/form-action self/worker/manifest 限制）＋docs/SECURITY_HEADERS.md 自架標頭範例（GitHub Pages 設唔到標頭、內嵌 script 仍要 unsafe-inline、connect-src 容許用戶 AI 端點同 localhost，誠實標示）；無障礙 WCAG 審核 docs/WCAG_AUDIT.md（橙掣白字 2.57:1 改深字 6.34:1、chip/summary 觸控 44px、prefers-reduced-motion、skip link、救援掣 aria-label；唔係認證，真螢幕閱讀器未驗）；粵語拼音搜尋逐字稿（唔分聲調、字典 958 字覆蓋率誠實）＋拼音字幕匯出 SRT/VTT/ASS/TTML/SBV；直播精華模式（章節/彈幕 CSV/JSON 標記匯入唔顯示用戶名、密度高潮建議、三預設）；封面變體批量（多標題×四構圖、安全區字數檢查、A/B 清單 CSV）；效能審核（大小預算、零第三方請求、header logo 改 64px 圖示）；分享 SEO（description/og/twitter/canonical/JSON-LD SoftwareApplication，分享圖用程式圖示）。三語 674 keys。冇廣告、MIT、只上 GitHub。
+未驗：真長片、真 AI/素材 Key、真機、Safari、4K、官方商標查冊、域名註冊狀態、社交帳號可用性、真螢幕閱讀器、CI。
+
 ## v2.1.1 — 2026-12-20
 跨平台打包修復（CI run 50614486150 Windows/macOS Tests 失敗）：drawtext 改 expansion=none，% 字面顯示唔再 \% 跳脫（新 FFmpeg「Stray %」）；drawtext 自動揀系統字型 fontfile（Windows 微軟正黑/雅黑、macOS PingFang、Linux Noto CJK，ffmpeg-full 無 fontconfig 預設字型都出到字）；字幕/LUT 路徑 Windows 磁碟機冒號單反斜線跳脫（雙反斜線會令冒號變選項分隔符、路徑尾段被當 original_size 解析，CI run 50617072766 Windows 9 項失敗根源；本地以冒號+~+空格路徑真 FFmpeg 重現同驗證）；subprocess 統一 UTF-8 解碼（Windows cp1252 唔再爆中文輸出）；測試暫存目錄 ignore_cleanup_errors（Windows 檔案鎖）。新增跨平台回歸測試 4 個（RUNNER~1 暫存路徑模擬+真渲染）。冇廣告、MIT。
 CLI `--help`／無參數顯示用法 exit 0（CI Smoke test CLI 回歸測試 3 個）；Windows cp1252 console 中文 help UnicodeEncodeError 修復（CI run 50620742136 smoke 真因，PyInstaller exe 唔理 PYTHONUTF8）：啟動強制 stdout/stderr UTF-8+replace 容錯，補 `--version`（smoke 第二指令，原本未支援 exit 2），cp1252 模擬回歸測試。

@@ -1,5 +1,6 @@
-# 精剪工坊 EssenceCut Studio v2.1.0
+# 精剪工坊 EssenceCut Studio v2.2.0
 
+> v2.2.0：名称初步查册（海外已有近似产品 Essence Cut AI，英文名有混淆风险；香港官方检索要验证码未完成，不扮清权、不申请不买域名）、CSP meta 加固＋自架安全标头范例、无障碍 WCAG 审核（橙按钮对比 2.57→6.34:1、触控 44px、减少动画、skip link）、粤语拼音搜索逐字稿＋拼音字幕导出、直播精华（章节/弹幕 CSV/JSON 标记、高潮密度建议、三个预设）、封面变体批量（多标题×四构图、安全区检查、A/B 清单）、效能审核、分享 SEO（og/twitter 卡、canonical、JSON-LD）。没广告、MIT、只上 GitHub。
 > v2.1.0：静音与赘词剪走建议（逐项接受，不自动删）、场景侦测（桌面 FFmpeg）、讲者分离引导（不自动下载模型）、功能搜索/最近使用、三语帮助中心、错误复原诊断（剔隐私）、ASS/TTML/SBV 字幕格式、翻译记忆、安全隐私自查。没广告、MIT、只上 GitHub。
 打开 index.html 即可用（首次需网络，之后离线）。导入长片→没 Idea 救援站→AI 找精华→
 多轨字幕→自定时长段数→输出 WebM；桌面版 `python3 desktop/essencecut.py` 出 MP4/MKV。

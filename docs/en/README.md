@@ -1,5 +1,6 @@
-# EssenceCut Studio v2.1.0
+# EssenceCut Studio v2.2.0
 
+> v2.2.0: preliminary name check (docs/名稱查冊.md; a similar overseas product "Essence Cut AI" exists, so the English name carries confusion risk; HK official search needs a captcha and was not completed — no clearance claim, no filing, no domain purchase), CSP meta hardening + self-host security header examples, WCAG accessibility audit (orange button contrast 2.57→6.34:1, 44px touch targets, reduced motion, skip link), Jyutping transcript search (tone-insensitive) + Jyutping subtitle export with coverage notes, live-stream highlights (chapter/danmaku CSV/JSON markers, density-based suggestions, three presets), cover variant batches (titles × four layouts, safe-area checks, A/B CSV), performance audit, sharing/SEO (og/twitter cards, canonical, JSON-LD). No ads, MIT, GitHub only.
 > v2.1.0: silence/filler cut suggestions (item-by-item, never auto-delete), scene detection (desktop FFmpeg), speaker diarization guide (no auto model downloads), feature search/recent, trilingual help centre, error-recovery diagnostics (redacted), ASS/TTML/SBV subtitle formats, translation memory, security/privacy self-check. No ads, MIT, GitHub only.
 Open index.html (first open needs network, then offline PWA). Import a long video →
 No-Idea Rescue Station → AI highlights → multi-track subtitles → custom duration/segments →

@@ -6,7 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SECRET_RE = re.compile(r"(sk-ant-[A-Za-z0-9]|sk-[A-Za-z0-9]{20}|AIza[A-Za-z0-9]{20}|gsk_[A-Za-z0-9]{20}|-----BEGIN [A-Z ]*PRIVATE KEY)")
 INCLUDE = ["index.html", "core.js", "i18n.js", "manifest.webmanifest", "sw.js", "README.md",
            "desktop/essencecut.py", "docs/PRODUCT_COMPARISON.md", "docs/FAST_EXPORT_RESEARCH.md", "docs/ROADMAP.md",
-           "docs/NAMING.md", "docs/SELF_TRIAL.md", "docs/DESKTOP.md", "docs/zh-CN/README.md", "docs/en/README.md",
+           "docs/NAMING.md", "docs/SELF_TRIAL.md", "docs/DESKTOP.md", "docs/名稱查冊.md", "docs/SECURITY_HEADERS.md", "docs/WCAG_AUDIT.md", "docs/zh-CN/README.md", "docs/en/README.md",
            "tests/test_core.js", "tests/test_cli.py", "scripts/automate.py", "scripts/package_desktop.py", "CHANGELOG.md", "LICENSE",
            "icons/icon-64.png", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png",
            ".github/workflows/ci.yml", ".github/workflows/build.yml"]
@@ -42,7 +42,7 @@ def main():
             z.writestr("EssenceCutStudio/" + rel, data)
     zip_hash = hashlib.sha256(open(zip_path, "rb").read()).hexdigest()
     with open(os.path.join(ROOT, "manifest.json"), "w", encoding="utf-8") as fh:
-        json.dump({"version": "2.1.0", "files": manifest, "zip_sha256": zip_hash}, fh, indent=2)
+        json.dump({"version": "2.2.0", "files": manifest, "zip_sha256": zip_hash}, fh, indent=2)
     print(f"zip: {zip_path} sha256={zip_hash}")
     failed = [n for n, rc in steps if rc]
     print("PIPELINE:", "FAILED " + ",".join(failed) if failed else "ALL GREEN")

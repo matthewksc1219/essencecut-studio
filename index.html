@@ -3,6 +3,21 @@
 <title>精剪工坊 EssenceCut Studio</title>
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png">
 <meta name="theme-color" content="#0b5d4e">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="description" content="精剪工坊 EssenceCut Studio：免費開源、冇廣告嘅長片精華剪接台。長影片自動剪多段精華、必有重點字、多語字幕、Timeline 微調、一片多版同發布包，原片只喺裝置處理。">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="canonical" href="https://matthewksc1219.github.io/essencecut-studio/">
+<meta property="og:type" content="website"><meta property="og:site_name" content="精剪工坊 EssenceCut Studio">
+<meta property="og:title" content="精剪工坊 EssenceCut Studio — 長片變精華剪接台">
+<meta property="og:description" content="免費開源、冇廣告：長影片自動剪多段精華、必有重點字、多語字幕、Timeline 微調、一片多版同發布包。原片只喺裝置處理。">
+<meta property="og:url" content="https://matthewksc1219.github.io/essencecut-studio/">
+<meta property="og:image" content="https://matthewksc1219.github.io/essencecut-studio/icons/icon-512.png">
+<meta property="og:locale" content="zh_HK">
+<meta name="twitter:card" content="summary"><meta name="twitter:title" content="精剪工坊 EssenceCut Studio — 長片變精華剪接台">
+<meta name="twitter:description" content="免費開源、冇廣告：長影片自動剪多段精華、多語字幕、Timeline 微調、一片多版。原片只喺裝置處理。">
+<meta name="twitter:image" content="https://matthewksc1219.github.io/essencecut-studio/icons/icon-512.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"精剪工坊 EssenceCut Studio","applicationCategory":"MultimediaApplication","operatingSystem":"Web, Windows, macOS, Linux","url":"https://matthewksc1219.github.io/essencecut-studio/","offers":{"@type":"Offer","price":"0","priceCurrency":"HKD"},"license":"https://opensource.org/licenses/MIT","inLanguage":["zh-Hant","zh-Hans","en"]}</script>
+
 <style>
 :root{--bg:#f4f7f5;--card:#fff;--ink:#14231f;--mut:#5a6d66;--acc:#0b7a5f;--acc2:#ff7a59;--line:#dbe6e0;--rad:18px;--fs:16px}
 *{box-sizing:border-box}body{margin:0;font-family:"Noto Sans TC","PingFang HK","Microsoft JhengHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:var(--fs);line-height:1.55}
@@ -13,7 +28,7 @@ header{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px
 .logo{width:44px;height:44px;border-radius:12px}.brand{font-weight:800;font-size:1.25em}.tag{color:var(--mut);font-size:.85em}
 .sp{flex:1}button,select,input,textarea{font:inherit;max-width:100%;border-radius:12px;border:1px solid var(--line);padding:10px 14px;background:var(--card);color:var(--ink)}
 button{cursor:pointer;min-height:44px}button:hover{border-color:var(--acc)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
-.btn{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}.btn2{background:var(--acc2);color:#fff;border-color:var(--acc2);font-weight:700}
+.btn{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}.btn2{background:var(--acc2);color:#14231f;border-color:var(--acc2);font-weight:700}
 .seg{display:flex;gap:6px}.seg button.on{background:var(--acc);color:#fff}
 main{max-width:1280px;margin:0 auto;padding:18px 16px 60px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:20px;min-width:0}
@@ -21,7 +36,7 @@ main{max-width:1280px;margin:0 auto;padding:18px 16px 60px;display:grid;grid-tem
 .grid{display:grid;gap:14px}.grid>*{min-width:0}label{min-width:0}.g2{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 label{display:grid;gap:6px;font-weight:600}textarea{width:100%;min-height:76px}input[type=range]{padding:0}
 .big{font-size:1.1em;padding:16px 22px;border-radius:16px;width:100%}
-.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{border-radius:999px;padding:8px 14px}.chip.on{background:var(--acc);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{border-radius:999px;padding:8px 14px;min-height:44px}.chip.on{background:var(--acc);color:#fff}
 #stageWrap{display:grid;gap:12px;justify-items:center}
 canvas#stage{max-width:100%;max-height:62vh;background:#000;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.18)}
 .transport{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
@@ -31,16 +46,18 @@ canvas#stage{max-width:100%;max-height:62vh;background:#000;border-radius:14px;b
 .clip.sel{outline:3px solid var(--acc2)}.clip small{display:block;opacity:.9}.clip.cardclip{background:linear-gradient(135deg,#8b5cf6,#e63946)}
 .clip.subclip{background:linear-gradient(135deg,#1d6fd1,#0b5d4e)}.clip.musicclip{background:linear-gradient(135deg,#c99a2e,#ff7a59)}
 .hl{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:14px;padding:12px;margin:8px 0}
-.badge{background:var(--acc2);color:#fff;border-radius:999px;padding:2px 10px;font-weight:800;white-space:nowrap}
+.badge{background:var(--acc2);color:#14231f;border-radius:999px;padding:2px 10px;font-weight:800;white-space:nowrap}
 table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 .cueRow input[type=number]{width:86px}.cueRow input[type=text]{width:100%}
 body.general .advOnly{display:none!important}body.child .hideChild{display:none!important}
-details{border:1px solid var(--line);border-radius:14px;padding:12px 16px}summary{cursor:pointer;font-weight:700;min-height:32px}
+details{border:1px solid var(--line);border-radius:14px;padding:12px 16px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .progress{height:12px;background:var(--line);border-radius:99px;overflow:hidden}.progress i{display:block;height:100%;background:var(--acc);width:0}
 input:not([type=checkbox]):not([type=range]):not([type=color]),select,textarea{width:100%}
 header select,header input{width:auto}
 @media(max-width:640px){main{padding:12px 10px 50px}.card{padding:16px}canvas#stage{max-height:52vh}}
 .essStep{border-top:1px solid var(--line);padding:14px 0 4px;margin-top:14px;scroll-margin-top:84px}.card{scroll-margin-top:84px}@media(max-width:640px){.g2,.g3{grid-template-columns:1fr!important}.tag{display:none}header{gap:6px;padding:8px 10px}header button,header select{padding:8px 10px}}.essStep h3{margin:0 0 10px}mark{background:#ffe600;color:#111;border-radius:4px;padding:0 3px}header{padding:8px 14px}.logo{width:38px;height:38px}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.skipLink{position:absolute;left:-9999px;top:0;background:var(--card);color:var(--ink);padding:12px 18px;z-index:99;border-radius:0 0 12px 0}.skipLink:focus{left:0}
 </style><style id="overflow-guard">
 /* 移動端溢出防護（2026-12-19 統一標準）：唔畀任何元素撐闊頁面 */
 html,body{overflow-x:clip;max-width:100%}
@@ -60,18 +77,18 @@ label{max-width:100%}
   .table-wrap,.table-responsive{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
 }
 </style>
-</head><body class="general">
+</head><body class="general"><a class="skipLink" href="#main">跳去主要內容 Skip to content</a>
 <header>
- <img class="logo" src="icons/icon-192.png" alt="">
+ <img class="logo" src="icons/icon-64.png" alt="" width="38" height="38">
  <div><div class="brand" data-i="appName">精剪工坊</div><div class="tag" data-i="tagline"></div></div>
  <div class="sp"></div>
  <div class="seg" role="group" aria-label="mode"><button id="mGeneral" class="on"></button><button id="mAdvanced"></button></div>
  <select id="langSel" aria-label="Language"><option value="zh-Hant">繁體中文</option><option value="zh-Hans">简体中文</option><option value="en">English</option></select>
- <button id="rescueFab" class="btn2">💡</button><button id="readBtn" aria-label="read aloud">🔊</button>
+ <button id="rescueFab" class="btn2" aria-label="冇 Idea 救援站 No-Idea Rescue">💡</button><button id="readBtn" aria-label="read aloud">🔊</button>
 </header>
 <main id="main">
  <section class="card" id="essenceCard" style="border:2px solid var(--acc)">
-  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.1.0</span></h2>
+  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.2.0</span></h2>
   <p class="hint" data-ess="v15Hint"></p>
   <div class="chips" role="navigation" aria-label="essence steps">
    <button class="chip" data-essgo="essS1" data-ess="essStep1"></button>
@@ -632,7 +649,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'2.1.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'2.2.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true,trimStart:0,offset:0,licence:''},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -3999,4 +4016,111 @@ $id('langSel').addEventListener('change',()=>setTimeout(()=>{paint();renderSearc
 new MutationObserver(()=>paint()).observe(document.documentElement,
  {attributes:true,attributeFilter:['lang']});
 },2200);
+</script>
+<script>
+/* v2.2 name-check / CSP / WCAG / Jyutping search / live highlights / cover variants / perf / SEO */
+setTimeout(function(){
+'use strict';
+const $id=id=>document.getElementById(id);
+if(!$id('essenceCard')||$id('v22Card'))return;
+const card=document.createElement('section');card.className='card';card.id='v22Card';
+card.style.border='2px solid var(--acc)';
+card.innerHTML='<h2>🔎 <span data-v22="v22Title"></span> <span class="badge">v2.2.0</span></h2>'+
+ '<p class="hint" data-v22="v22Hint"></p>'+
+ '<details><summary data-v22="v22Name"></summary><div class="chips"><button id="v22NameBtn"></button></div>'+
+ '<div id="v22NameOut" role="status"></div></details>'+
+ '<details><summary data-v22="v22Security"></summary><div class="chips"><button id="v22SecurityBtn"></button></div>'+
+ '<div id="v22SecurityOut" role="status"></div></details>'+
+ '<details><summary data-v22="v22A11y"></summary><div class="chips"><button id="v22A11yBtn"></button></div>'+
+ '<div id="v22A11yOut" role="status"></div></details>'+
+ '<details open><summary data-v22="v22Jyut"></summary>'+
+ '<input id="v22JyutQ" type="search" style="width:100%">'+
+ '<div class="chips"><button id="v22JyutSearch"></button><button id="v22JyutExport"></button></div>'+
+ '<div id="v22JyutOut" role="status"></div></details>'+
+ '<details><summary data-v22="v22Live"></summary>'+
+ '<label><span data-v22="v22LivePreset"></span><select id="v22LivePreset">'+
+ C.LIVE_PRESETS_V22.map(p=>'<option value="'+p.id+'">'+esc(p.label)+'</option>').join('')+'</select></label>'+
+ '<textarea id="v22LiveText"></textarea>'+
+ '<div class="chips"><button id="v22LiveBtn"></button></div>'+
+ '<div id="v22LiveOut" role="status"></div></details>'+
+ '<details><summary data-v22="v22Cover"></summary>'+
+ '<label><span data-v22="v22CoverTitles"></span><textarea id="v22CoverTitles"></textarea></label>'+
+ '<div class="chips"><button id="v22CoverBtn"></button><button id="v22CoverAb"></button></div>'+
+ '<div id="v22CoverOut" role="status"></div></details>'+
+ '<details><summary data-v22="v22Perf"></summary><div class="chips"><button id="v22PerfBtn"></button></div>'+
+ '<div id="v22PerfOut" role="status"></div></details>'+
+ '<details><summary data-v22="v22Seo"></summary><div class="chips"><button id="v22SeoBtn"></button></div>'+
+ '<div id="v22SeoOut" role="status"></div></details>';
+const anchor=$id('v21Card')||$id('v20Card')||$id('essenceCard');anchor.after(card);
+function paint(){
+ card.querySelectorAll('[data-v22]').forEach(el=>el.textContent=t(el.dataset.v22));
+ ['v22NameBtn','v22SecurityBtn','v22A11yBtn','v22JyutSearch','v22JyutExport','v22LiveBtn',
+  'v22CoverBtn','v22CoverAb','v22PerfBtn','v22SeoBtn']
+  .forEach(id=>{const el=$id(id);if(el)el.textContent=t(id);});
+ $id('v22JyutQ').placeholder=t('v22JyutPh');$id('v22LiveText').placeholder=t('v22LivePh');
+ if(!$id('v22CoverTitles').value)$id('v22CoverTitles').value=(P.title||'精華短片');
+}
+function hint(html){return '<p class="hint">'+html+'</p>';}
+function allCues(){return (P.subTracks||[]).flatMap(x=>x.cues||[]);}
+let lastCover=null;
+$id('v22NameBtn').onclick=()=>{
+ $id('v22NameOut').innerHTML=
+  hint('⚠ 海外已有近似產品 <b>Essence Cut AI</b>（essencecutai.com，同類 AI 剪片），EssenceCut 英文名有混淆風險；「精剪工坊」公開搜尋未見同類香港產品（有台灣髮廊同名，唔同行業）。')+
+  hint('香港商標註冊處官方檢索要驗證碼，今次未能完成官方查冊，唔可以講已清權。完整記錄、域名同社交檢查、建議下一步見倉庫 <code>docs/名稱查冊.md</code>。只查唔申請，唔係法律意見。');
+};
+$id('v22SecurityBtn').onclick=()=>{
+ const meta=document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+ const r=C.securityAuditV22({hasCsp:!!meta,csp:meta?meta.content:'',project:P});
+ $id('v22SecurityOut').innerHTML=r.rows.map(x=>hint((x.level==='green'?'🟢':'🟡')+' <b>'+esc(x.label)+'</b> — '+esc(x.detail))).join('')+hint(esc(r.note));
+};
+$id('v22A11yBtn').onclick=()=>{
+ const unlabelled=[...document.querySelectorAll('button')].filter(b=>!b.textContent.trim()&&!b.getAttribute('aria-label')).length;
+ const r=C.accessibilityAuditV22({unlabelledButtons:unlabelled,minTouchPx:44});
+ $id('v22A11yOut').innerHTML=r.rows.map(x=>hint((x.level==='green'?'🟢':'🟡')+' <b>'+esc(x.label)+'</b> — '+esc(x.detail))).join('')+hint(esc(r.note));
+};
+$id('v22JyutSearch').onclick=()=>{
+ const r=C.jyutpingSearchV22(allCues(),$id('v22JyutQ').value);
+ $id('v22JyutOut').innerHTML=hint(esc(r.note)+'｜'+r.hits.length)+
+  r.hits.slice(0,40).map(x=>hint('['+esc(C.fmtTime(x.start))+'] '+esc(x.text)+'<br>'+esc(x.jyutping))).join('');
+};
+$id('v22JyutExport').onclick=()=>{
+ const r=C.jyutpingSubtitleExportV22(allCues(),'srt',{});
+ downloadText('essencecut-jyutping.srt',r.text);
+ $id('v22JyutOut').innerHTML=hint('✓ SRT｜'+esc(r.note));
+};
+$id('v22LiveBtn').onclick=()=>{
+ const parsed=C.parseLiveMarkersV22($id('v22LiveText').value);
+ const r=C.liveHighlightPlanV22(parsed.markers,{preset:$id('v22LivePreset').value});
+ $id('v22LiveOut').innerHTML=hint(esc(parsed.note)+'｜'+parsed.markers.length+'｜'+esc(r.note))+
+  r.suggestions.map(s=>hint('🎬 '+esc(C.fmtTime(s.start))+'–'+esc(C.fmtTime(s.end))+' <b>'+esc(s.label)+'</b>｜'+esc(s.reason))).join('');
+};
+$id('v22CoverBtn').onclick=()=>{
+ const titles=$id('v22CoverTitles').value.split(/\n/).map(x=>x.trim()).filter(Boolean);
+ lastCover=C.coverVariantsV22(P,titles,{});
+ $id('v22CoverOut').innerHTML=hint(esc(lastCover.note)+'｜'+lastCover.variants.length)+
+  lastCover.variants.map(v=>hint((v.safe?'🟢':'🟡')+' <b>'+esc(v.title)+'</b>｜'+esc(v.layoutLabel)+'｜'+esc(v.fileName)+(v.warning?'｜'+esc(v.warning):''))).join('');
+};
+$id('v22CoverAb').onclick=()=>{
+ if(!lastCover)$id('v22CoverBtn').click();
+ downloadText('essencecut-cover-ab.csv',lastCover.abCsv,'text/csv;charset=utf-8');
+};
+$id('v22PerfBtn').onclick=async()=>{
+ const sizes={};
+ try{ for(const [k,u] of [['html','index.html'],['core','core.js'],['i18n','i18n.js']]){
+   const res=await fetch(u,{method:'HEAD'});sizes[k]=+res.headers.get('content-length')||0; } }catch(e){}
+ sizes.icons=972+2177+2278+5953;
+ const r=C.perfAuditV22(sizes);
+ $id('v22PerfOut').innerHTML=r.rows.map(x=>hint((x.level==='green'?'🟢':'🟡')+' <b>'+esc(x.label)+'</b> '+x.kb+'KB / 預算 '+x.budgetKb+'KB — '+esc(x.detail))).join('')+
+  hint('總量約 '+r.totalKb+'KB（未計 gzip）。'+esc(r.note));
+};
+$id('v22SeoBtn').onclick=()=>{
+ const s=C.seoMetaV22();
+ $id('v22SeoOut').innerHTML=hint('<b>'+esc(s.title)+'</b><br>'+esc(s.description))+
+  hint('og/twitter 卡、canonical、JSON-LD SoftwareApplication 已入頁首；分享圖用程式圖示，唔用真人相。');
+};
+paint();
+$id('langSel').addEventListener('change',()=>setTimeout(paint,280));
+new MutationObserver(()=>paint()).observe(document.documentElement,
+ {attributes:true,attributeFilter:['lang']});
+},2400);
 </script>

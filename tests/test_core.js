@@ -1153,7 +1153,53 @@ ok('v2.1 security audit + dependencies + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v21Title', 'v21Cleanup', 'v21Scene', 'v21Speaker', 'v21Help', 'v21Security']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.1.0');
+  assert.strictEqual(C.VERSION, '2.2.0');
   console.log('   i18n keys per language:', counts[0]); });
 
-console.log('\nV2.1 total core tests: ' + n);
+ok('v2.2 security audit CSP + headers example', () => {
+  const a = C.securityAuditV22({ hasCsp: true, csp: C.CSP_POLICY_V22, project: { title: 'x' } });
+  assert.ok(a.rows.find(r => r.id === 'csp').level === 'green');
+  assert.ok(C.CSP_POLICY_V22.includes("object-src 'none'"));
+  assert.ok(C.selfHostHeadersV22().some(x => x.startsWith('X-Content-Type-Options')));
+  assert.ok(a.note.includes('唔係正式')); });
+ok('v2.2 accessibility contrast + audit', () => {
+  assert.ok(C.contrastRatioV22('#14231f', '#ff7a59') >= 4.5);
+  assert.ok(C.contrastRatioV22('#ffffff', '#ff7a59') < 4.5);
+  const a = C.accessibilityAuditV22({ unlabelledButtons: 0 });
+  assert.ok(a.rows.filter(r => r.id.startsWith('contrast')).every(r => r.level === 'green'));
+  assert.ok(a.note.includes('唔係 WCAG 認證')); });
+ok('v2.2 jyutping search tone-insensitive + subtitle export', () => {
+  const cues = [{ start: 0, end: 2, text: '記住金句' }, { start: 3, end: 5, text: '多謝大家' }];
+  assert.strictEqual(C.jyutpingSearchV22(cues, 'gam geoi').hits.length, 1);
+  assert.strictEqual(C.jyutpingSearchV22(cues, '金句').hits[0].matched, 'text');
+  const ex = C.jyutpingSubtitleExportV22(cues, 'srt', {});
+  assert.ok(ex.text.includes('gam1 geoi3') && ex.coverage > 0);
+  assert.ok(ex.note.includes('覆核')); });
+ok('v2.2 live markers CSV/JSON + highlight plan', () => {
+  const csv = C.parseLiveMarkersV22('time,label,kind,weight\n00:10,開場,chapter,1\n90,高潮,danmaku,20\n95,好正,danmaku,15\n600,尾聲,chapter,1');
+  assert.strictEqual(csv.markers.length, 4);
+  const json = C.parseLiveMarkersV22(JSON.stringify([{ time: 30, text: '彈幕', count: 5 }]));
+  assert.strictEqual(json.markers[0].kind, 'danmaku');
+  const plan = C.liveHighlightPlanV22(csv.markers, { preset: 'live-short' });
+  assert.ok(plan.suggestions.length >= 1 && plan.suggestions[0].start <= 90);
+  assert.ok(plan.note.includes('唔保證')); });
+ok('v2.2 cover variants safe-area + A/B csv', () => {
+  const r = C.coverVariantsV22({ title: '講道精華' }, ['金句先行', '呢句說話好長好長好長好長好長好長好長好長好長好長好長好長'], {});
+  assert.strictEqual(r.variants.length, 8);
+  assert.ok(r.variants.some(v => !v.safe && v.warning));
+  assert.ok(r.abCsv.startsWith('variant,title,layout'));
+  assert.ok(r.variants[0].fileName.endsWith('.png')); });
+ok('v2.2 perf audit + seo meta + i18n/version', () => {
+  const p = C.perfAuditV22({ html: 300 * 1024, core: 300 * 1024, i18n: 90 * 1024, icons: 11 * 1024 });
+  assert.ok(p.rows.every(r => r.level === 'green') && p.totalKb > 600);
+  const s = C.seoMetaV22();
+  assert.ok(s.url.startsWith('https://') && s.price === '0');
+  const I = require('../i18n.js').T;
+  const counts = Object.values(I).map(x => Object.keys(x).length);
+  assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
+  ['v22Title', 'v22Name', 'v22Jyut', 'v22Live', 'v22Cover', 'v22Perf']
+    .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
+  assert.strictEqual(C.VERSION, '2.2.0');
+  console.log('   i18n keys per language:', counts[0]); });
+
+console.log('\nV2.2 total core tests: ' + n);
