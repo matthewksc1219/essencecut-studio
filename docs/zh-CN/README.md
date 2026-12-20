@@ -1,4 +1,4 @@
-# 精剪工坊 EssenceCut Studio v1.9.0
+# 精剪工坊 EssenceCut Studio v2.0.0
 打开 index.html 即可用（首次需网络，之后离线）。导入长片→没 Idea 救援站→AI 找精华→
 多轨字幕→自定时长段数→输出 WebM；桌面版 `python3 desktop/essencecut.py` 出 MP4/MKV。
 文件只在本机处理；AI Key 自带、本地/免费优先。无广告版、免费、任何人都可用：不卖广告、无广告位、无付费墙。
@@ -9,3 +9,4 @@ v1.5 长片精华剪接台（一般模式首要入口，五步）：放一段或
 
 v1.8：B-roll/配图建议与授权记录、配乐节拍、系列分集排程、表现反馈 A/B 开头、协作批注版本比较、无障碍口述稿、品牌套件、真样本评估；不自动上传。
 v1.9：标志真嵌入（位置/大小/透明度/安全区）、音乐真 loop 交叉淡化、B-roll 同步核对、字幕复核工作台、音频修复 preset、自动构图推近（投影片保护）、金句图卡批量 ZIP、平台规格核查（2026-12-20 标记，不上传）、自动快照还原前备份、大档 proxy。无广告、MIT、只上 GitHub。
+v2.0：桌面伴随打包（PyInstaller 脚本＋CI artifact 附 SHA-256、--doctor 依赖侦测与安装引导、队列状态档；不出 Release，未真打包不扮有安装档）、专业交接（EDL 导出入往返、FCPXML/Premiere XML 子集、OTIO JSON，限制明示）、原创转场（桌面 xfade＋acrossfade 真做，zoom/blur 近似明示）与逐段色彩（preset、曝光/对比/饱和/白平衡、.cube LUT 验格式＋桌面 lut3d）、绿幕色键与最多 6 层混合模式、速度曲线定格与音高保持、位置/大小/透明度关键帧、五步教学＋合成范例＋快捷键表、离线 PWA 引导、质素检查总表红黄绿＋修复跳转。无广告、MIT、只上 GitHub。

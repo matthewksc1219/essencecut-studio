@@ -1,4 +1,4 @@
-# EssenceCut Studio v1.9.0
+# EssenceCut Studio v2.0.0
 Open index.html (first open needs network, then offline PWA). Import a long video →
 No-Idea Rescue Station → AI highlights → multi-track subtitles → custom duration/segments →
 export WebM; desktop CLI renders MP4/MKV. Files stay on-device; bring-your-own AI keys,
@@ -10,3 +10,4 @@ v1.5 Essence Desk (general-mode first entry, 5 steps): add one/many long videos 
 
 v1.8: B-roll suggestions with licence records, music beats, series schedule, feedback A/B hooks, comment handover/version compare, accessibility audio description, brand kits, real-sample evaluation; never auto-uploads.
 v1.9: real logo embed (position/size/opacity/safe area), true music loop crossfade at low-energy beat-aligned points, B-roll video sync check, caption review desk (confidence/proper-noun/scripture/number flags, locked find-replace, trilingual compare), audio repair presets (loudness targets, desktop FFmpeg chain), auto reframe push-in with slides protection, quote-card batch ZIP, platform spec check (dated 2026-12-20, no upload), auto snapshots with restore backup, large-file proxy/virtualised timeline. Ad-free, MIT, GitHub only.
+v2.0: desktop companion packaging (PyInstaller scripts + CI artifacts with SHA-256, --doctor dependency detection and install guide, queue status file; no Release, no installer claimed until really built), pro handover (EDL export/import round trip, FCPXML/Premiere XML subsets, OTIO JSON, limits stated), original transitions (desktop xfade+acrossfade; zoom/blur approximated and labelled) and per-clip colour (presets, exposure/contrast/saturation/white balance, .cube LUT validation + desktop lut3d), chroma key and up to 6 layers with blend modes, speed curves with freeze and pitch-keep, position/size/opacity keyframes, 5-step tutorial with synthetic sample project and shortcut table, offline PWA guidance, and a red/amber/green quality dashboard with fix jumps. Ad-free, MIT, GitHub only.

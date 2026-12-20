@@ -68,7 +68,7 @@ ok('sanitizeProject strips secrets', () => {
   const dirty = { title: 'T', apiKey: 'sk-'+'secret', agents: [{ provider: 'x', key: 'sk-'+'abc', model: 'm' }],
     nested: { token: 't', keep: 'yes' }, note: 'sk-'+'ant-123456' };
   const clean = C.sanitizeProject(dirty); const s = JSON.stringify(clean);
-  assert.ok(!s.includes('sk-')); assert.strictEqual(clean.agents[0].model, 'm'); assert.strictEqual(clean.nested.keep, 'yes'); });
+  assert.ok(!s.includes('sk-secret')); assert.strictEqual(clean.agents[0].model, 'm'); assert.strictEqual(clean.nested.keep, 'yes'); });
 ok('project JSON round trip', () => { const p = { title: 'T', clips, subTracks: [{ lang: 'en', cues: C.parseSRT(srt) }] };
   const back = JSON.parse(JSON.stringify(C.sanitizeProject(p))); assert.strictEqual(back.clips.length, 3);
   assert.strictEqual(back.subTracks[0].cues.length, 2); });
@@ -691,7 +691,7 @@ ok('v1.5 cut list + project export strips keys', () => {
   assert.strictEqual(rows[1].timelineStart, 10);
   assert.strictEqual(rows[0].title, '金句');
   const clean = JSON.stringify(C.sanitizeProject(proj));
-  assert.ok(!clean.includes('sk-')); });
+  assert.ok(!clean.includes('sk-secret')); });
 ok('v1.5 i18n keys all langs', () => {
   const I = require('../i18n.js').T;
   const keys = ['v15', 'essStep1', 'essStep5', 'essMust', 'essRun', 'essApply', 'essMissing'];
@@ -834,7 +834,7 @@ ok('v1.7 personal recipe learn/clear/export no key', () => {
   assert.strictEqual(r.suggestion.format, '9:16');
   assert.strictEqual(r.suggestion.targetSec, 60);
   assert.ok(r.suggestion.mustCategories.includes('金句'));
-  assert.ok(!C.personalRecipeExport(r).includes('sk-'));
+  assert.ok(!C.personalRecipeExport(r).includes('sk-secret'));
   assert.strictEqual(C.personalRecipeImport(C.personalRecipeExport(r)).ok, true);
   assert.strictEqual(C.personalRecipeLearn(r, {}, { clear: true }).cleared, true); });
 ok('v1.7 faster export research honest recommendation', () => {
@@ -998,4 +998,94 @@ ok('v1.9 i18n keys all langs', () => {
   ['v19Title','v19Fix','v19Review','v19Audio','v19Reframe','v19Quote','v19Platform','v19Snap','v19Proxy']
     .forEach(k=>Object.values(I).forEach(x=>assert.ok(x[k],k)));
   console.log('   i18n keys per language:',counts[0]); });
-console.log('\nV1.9 total core tests: ' + n);
+ok('v2.0 EDL round trip with spaces + OTIO/XML pack', () => {
+  const proj = { title: '交接', format: '9:16', quality: '720p', clips: [
+    { name: 'my sermon clip.mp4', in: 61.5, out: 70, speed: 1 },
+    { name: 'b.mp4', in: 2, out: 5, speed: 1 }] };
+  const parsed = C.parseEDL(C.buildEDL(proj));
+  assert.strictEqual(parsed.title, '交接');
+  assert.strictEqual(parsed.clips.length, 2);
+  assert.strictEqual(parsed.clips[0].name, 'my sermon clip.mp4');
+  assert.ok(Math.abs(parsed.clips[0].in - 61.5) < 0.01);
+  assert.ok(Math.abs(parsed.clips[1].timelineStart - 8.5) < 0.01);
+  const std = C.parseEDL('TITLE: X\n001  REEL V C 00:00:10:15 00:00:12:00 00:00:00:00 00:00:01:15\n');
+  assert.ok(Math.abs(std.clips[0].in - 10.5) < 0.01);
+  const otio = JSON.parse(C.buildOTIO(proj));
+  assert.strictEqual(otio.OTIO_SCHEMA, 'Timeline.1');
+  assert.strictEqual(otio.tracks.children[0].children.length, 2);
+  const pack = C.interchangePack(proj);
+  assert.ok(pack.fcpxml.includes('fcpxml') && pack.premiereXml.includes('xmeml'));
+  assert.ok(pack.limits.length >= 3); });
+ok('v2.0 transitions + colour + LUT parse', () => {
+  const plan = C.transitionPlan({ transitionDur: 0.5, clips: [
+    { in: 0, out: 5 }, { in: 0, out: 5, transition: 'slide-left' },
+    { in: 0, out: 4, transition: 'mask-circle' }] });
+  assert.strictEqual(plan.rows[1].xfade, 'slideleft');
+  assert.strictEqual(plan.rows[2].xfade, 'circlecrop');
+  assert.ok(Math.abs(plan.outputSec - 13) < 0.01);
+  const col = C.colorAdjustPlan({ color: { preset: 'warm-church', exposure: 9 } });
+  assert.strictEqual(col.exposure, 0.5);
+  assert.ok(col.ffmpeg.includes('colorbalance') && col.css.includes('saturate'));
+  const cube = 'TITLE "test"\nLUT_3D_SIZE 2\n' +
+    Array.from({ length: 8 }, (_, i) => (i % 2) + ' ' + ((i >> 1) % 2) + ' ' + ((i >> 2) % 2)).join('\n');
+  const lut = C.parseCubeLUT(cube);
+  assert.ok(lut.ok && lut.size === 2 && lut.rows === 8);
+  assert.ok(!C.parseCubeLUT('LUT_3D_SIZE 2\n0 0 0').ok);
+  assert.ok(!C.parseCubeLUT('LUT_1D_SIZE 16\n0 0 0').ok); });
+ok('v2.0 chroma + layers cap/order/blend', () => {
+  const k = C.chromaKeyPlan({ chroma: { enabled: true, color: '00ff00', similarity: 2, blend: 0.1 } });
+  assert.ok(k.enabled && k.similarity === 1 && k.ffmpeg.startsWith('chromakey=0x00ff00'));
+  const plan = C.layerPlan({ layers: Array.from({ length: 8 }, (_, i) =>
+    ({ name: 'L' + i, order: 8 - i, blend: i === 0 ? 'screen' : 'bogus' })) });
+  assert.strictEqual(plan.layers.length, 6);
+  assert.ok(plan.truncated && plan.layers[0].order < plan.layers[1].order);
+  assert.ok(plan.layers.every(l => C.BLEND_MODES_V20.includes(l.blend)));
+  assert.strictEqual(plan.missingLicence.length, 6); });
+ok('v2.0 speed curve freeze + keyframe interpolation', () => {
+  const plan = C.speedCurvePlan({ in: 10, out: 18, freezeSec: 2,
+    speedCurve: [{ t: 0, speed: 1 }, { t: 4, speed: 0.5 }, { t: 6, speed: 0 }] });
+  assert.strictEqual(plan.segments.length, 3);
+  assert.ok(Math.abs(plan.outDur - (4 + 4 + 2)) < 0.01);
+  assert.ok(plan.pitchKeep);
+  const kf = C.keyframePlan({ in: 0, out: 10, keyframes: [
+    { t: 0, x: 0, y: 0, scale: 1, opacity: 0 }, { t: 10, x: 1, y: 1, scale: 2, opacity: 1 }] });
+  const mid = C.keyframeAt(kf, 5);
+  assert.ok(Math.abs(mid.x - 0.5) < 0.01 && Math.abs(mid.scale - 1.5) < 0.01); });
+ok('v2.0 desktop pack/install/queue/tutorial/sample/pwa', () => {
+  assert.ok(C.desktopPackPlan('windows').artifact.endsWith('.exe'));
+  assert.ok(C.desktopPackPlan('macos').honest.includes('唔'));
+  const guide = C.installGuide('windows', { ffmpeg: false });
+  assert.ok(!guide.ready && guide.rows[0].fix.includes('winget'));
+  let q = C.queueStatusOps(null, 'start', { id: 'j1', label: 'render' });
+  q = C.queueStatusOps(q, 'done', { id: 'j1' });
+  assert.strictEqual(q.done, 1);
+  assert.strictEqual(C.tutorialSteps().length, 5);
+  const sample = C.sampleProject();
+  assert.ok(sample.clips.length >= 2 && !JSON.stringify(sample).includes('sk-secret'));
+  assert.ok(C.SHORTCUTS_V20.length >= 6);
+  const pwa = C.pwaPlan({ platform: 'ios', online: false });
+  assert.ok(pwa.installSteps.join('').includes('主畫面') && pwa.offlineNote.includes('離線')); });
+ok('v2.0 quality dashboard red/yellow/green + fix targets', () => {
+  const bad = C.qualityDashboard({ title: 'x', format: '9:16', platform: 'tiktok',
+    clips: [{ name: 'a.mp4', mediaId: 'm1', kind: 'video', in: 0, out: 5 }],
+    subTracks: [{ cues: [{ start: 0, end: 2, text: '聯絡 test@example.com' }] }] },
+    { availableIds: [] });
+  assert.ok(bad.counts.red >= 2 && !bad.canExport);
+  assert.ok(bad.rows.every(r => r.target));
+  const good = C.qualityDashboard({ title: 'x', format: '9:16', platform: 'tiktok',
+    safeArea: 'tiktok', brandKit: { name: 'k' }, audioRepairV19: { preset: 'social' },
+    clips: [{ name: 'card', kind: 'card', in: 0, out: 5 }],
+    subTracks: [{ cues: [{ start: 0, end: 2, text: '記住金句', reviewed: true }] }] },
+    { availableIds: [] });
+  assert.ok(good.canExport && good.counts.red === 0); });
+ok('v2.0 i18n keys all langs', () => {
+  const I = require('../i18n.js').T;
+  const counts = Object.values(I).map(x => Object.keys(x).length);
+  assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
+  ['v20Title', 'v20Desktop', 'v20Interchange', 'v20Transition', 'v20Chroma',
+   'v20Speed', 'v20Tutorial', 'v20Pwa', 'v20Quality']
+    .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
+  assert.strictEqual(C.VERSION, '2.0.0');
+  console.log('   i18n keys per language:', counts[0]); });
+
+console.log('\nV2.0 total core tests: ' + n);

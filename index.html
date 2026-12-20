@@ -71,7 +71,7 @@ label{max-width:100%}
 </header>
 <main id="main">
  <section class="card" id="essenceCard" style="border:2px solid var(--acc)">
-  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v1.9.0</span></h2>
+  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.0.0</span></h2>
   <p class="hint" data-ess="v15Hint"></p>
   <div class="chips" role="navigation" aria-label="essence steps">
    <button class="chip" data-essgo="essS1" data-ess="essStep1"></button>
@@ -632,7 +632,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'1.9.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'2.0.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true,trimStart:0,offset:0,licence:''},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -3661,4 +3661,193 @@ $id('langSel').addEventListener('change',()=>setTimeout(paint,240));
 new MutationObserver(()=>paint()).observe(document.documentElement,
  {attributes:true,attributeFilter:['lang']});
 },1800);
+</script>
+<script>
+/* v2.0 desktop pack / interchange / transitions+colour / chroma+layers /
+   speed+keyframes / tutorial / PWA / quality dashboard */
+setTimeout(function(){
+'use strict';
+const $id=id=>document.getElementById(id);
+if(!$id('essenceCard')||$id('v20Card'))return;
+P.layers=P.layers||[];P.broll=P.broll||[];
+let deferredInstall=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredInstall=e;});
+const card=document.createElement('section');card.className='card';card.id='v20Card';
+card.style.border='2px solid var(--acc)';
+const transOpts=C.TRANSITIONS_V20.map(x=>'<option value="'+x.id+'">'+esc(x.label)+' ('+x.id+')</option>').join('');
+const colorOpts=C.COLOR_PRESETS_V20.map(x=>'<option value="'+x.id+'">'+esc(x.label)+'</option>').join('');
+const blendOpts=C.BLEND_MODES_V20.map(x=>'<option value="'+x+'">'+x+'</option>').join('');
+card.innerHTML='<h2>🎬 <span data-v20="v20Title"></span> <span class="badge">v2.0.0</span></h2>'+
+ '<p class="hint" data-v20="v20Hint"></p>'+
+ '<details open><summary data-v20="v20Desktop"></summary>'+
+ '<div class="grid g2"><label><span data-v20="v20Platform"></span><select id="v20PlatformSel">'+
+ '<option value="macos">macOS</option><option value="windows">Windows</option><option value="linux">Linux</option></select></label></div>'+
+ '<div class="chips"><button id="v20DesktopBtn"></button></div><div id="v20DesktopOut" role="status"></div></details>'+
+ '<details><summary data-v20="v20Interchange"></summary>'+
+ '<div class="chips"><button id="v20ExportEdl"></button><button id="v20ExportFcpxml"></button>'+
+ '<button id="v20ExportPremiere"></button><button id="v20ExportOtio"></button></div>'+
+ '<label><span data-v20="v20ImportEdl"></span><input id="v20EdlFile" type="file" accept=".edl,.txt"></label>'+
+ '<div id="v20InterOut" role="status"></div></details>'+
+ '<details><summary data-v20="v20Transition"></summary>'+
+ '<div class="grid g3"><label><span data-v20="v20TransSel"></span><select id="v20TransSel">'+transOpts+'</select></label>'+
+ '<label><span data-v20="v20TransDur"></span><input id="v20TransDur" type="number" min="0.1" max="2" step="0.1" value="0.5"></label>'+
+ '<label><span data-v20="v20ColorPreset"></span><select id="v20ColorPreset">'+colorOpts+'</select></label></div>'+
+ '<div class="grid g3"><label><span data-v20="v20Exposure"></span><input id="v20Exposure" type="number" min="-0.5" max="0.5" step="0.01" value="0"></label>'+
+ '<label><span data-v20="v20Contrast"></span><input id="v20Contrast" type="number" min="0.5" max="1.8" step="0.01" value="1"></label>'+
+ '<label><span data-v20="v20Saturation"></span><input id="v20Saturation" type="number" min="0" max="2.5" step="0.01" value="1"></label></div>'+
+ '<div class="grid g2"><label><span data-v20="v20Temperature"></span><input id="v20Temperature" type="number" min="-1" max="1" step="0.05" value="0"></label>'+
+ '<label><span data-v20="v20Lut"></span><input id="v20LutFile" type="file" accept=".cube"></label></div>'+
+ '<div class="chips"><button id="v20ApplyLook"></button></div><div id="v20LookOut" role="status"></div></details>'+
+ '<details><summary data-v20="v20Chroma"></summary>'+
+ '<label><input id="v20ChromaOn" type="checkbox"> <span data-v20="v20ChromaOn"></span></label>'+
+ '<div class="grid g3"><label><span data-v20="v20ChromaColor"></span><input id="v20ChromaColor" type="color" value="#00b140"></label>'+
+ '<label><span data-v20="v20Similarity"></span><input id="v20Similarity" type="number" min="0.01" max="1" step="0.01" value="0.18"></label>'+
+ '<label><span data-v20="v20BlendEdge"></span><input id="v20BlendEdge" type="number" min="0" max="1" step="0.01" value="0.08"></label></div>'+
+ '<div class="grid g2"><label><span data-v20="v20LayerName"></span><input id="v20LayerName" value="Logo / 字卡"></label>'+
+ '<label><span data-v20="v20LayerBlend"></span><select id="v20LayerBlend">'+blendOpts+'</select></label></div>'+
+ '<div class="chips"><button id="v20AddLayer"></button></div><div id="v20ChromaOut" role="status"></div></details>'+
+ '<details><summary data-v20="v20Speed"></summary>'+
+ '<label><span data-v20="v20SpeedCurve"></span><input id="v20SpeedCurve" value="0:1,3:0.5"></label>'+
+ '<div class="chips"><button id="v20ApplySpeed"></button><button id="v20KfBtn"></button></div>'+
+ '<div id="v20SpeedOut" role="status"></div></details>'+
+ '<details><summary data-v20="v20Tutorial"></summary>'+
+ '<div class="chips"><button id="v20TutorialBtn"></button><button id="v20SampleBtn"></button>'+
+ '<button id="v20ShortcutsBtn"></button></div><div id="v20TutorialOut" role="status"></div></details>'+
+ '<details><summary data-v20="v20Pwa"></summary>'+
+ '<div class="chips"><button id="v20PwaBtn"></button></div><div id="v20PwaOut" role="status"></div></details>'+
+ '<details open><summary data-v20="v20Quality"></summary>'+
+ '<div class="chips"><button id="v20QualityBtn"></button></div><div id="v20QualityOut" role="status"></div></details>';
+const anchor=$id('v19Card')||$id('v18Card')||$id('essenceCard');anchor.after(card);
+function paint(){
+ card.querySelectorAll('[data-v20]').forEach(el=>el.textContent=t(el.dataset.v20));
+ ['v20DesktopBtn','v20ExportEdl','v20ExportFcpxml','v20ExportPremiere','v20ExportOtio',
+  'v20ApplyLook','v20AddLayer','v20ApplySpeed','v20KfBtn','v20TutorialBtn','v20SampleBtn',
+  'v20ShortcutsBtn','v20PwaBtn','v20QualityBtn'].forEach(id=>{const el=$id(id);if(el)el.textContent=t(id);});
+}
+function hint(html){return '<p class="hint">'+html+'</p>';}
+$id('v20DesktopBtn').onclick=()=>{
+ const plat=$id('v20PlatformSel').value;
+ const guide=C.installGuide(plat,{ffmpeg:false,whisper:false,node:false});
+ const pack=C.desktopPackPlan(plat);
+ $id('v20DesktopOut').innerHTML=guide.rows.map(r=>hint((r.ok?'✓':'⚠')+' '+esc(r.item)+
+  ' — '+esc(r.why)+'<br><code>'+esc(r.fix)+'</code>')).join('')+
+  hint('🩺 <code>'+esc(guide.doctorCommand)+'</code><br>📦 <code>'+esc(pack.command)+'</code>'+
+  '<br>'+esc(pack.workflow)+'<br>'+esc(pack.licenceNote)+'<br>⚠ '+esc(pack.honest));
+};
+function stem(){return C.safeFileStem(P.title||'essencecut');}
+$id('v20ExportEdl').onclick=()=>{downloadText(stem()+'.edl',C.buildEDL(P));
+ $id('v20InterOut').innerHTML=hint(esc(C.interchangePack(P).limits.join('；')));};
+$id('v20ExportFcpxml').onclick=()=>downloadText(stem()+'.fcpxml',C.buildFCPXML(P),'application/xml');
+$id('v20ExportPremiere').onclick=()=>downloadText(stem()+'-premiere.xml',C.buildPremiereXML(P),'application/xml');
+$id('v20ExportOtio').onclick=()=>downloadText(stem()+'.otio',C.buildOTIO(P),'application/json');
+$id('v20EdlFile').onchange=async()=>{
+ const f=$id('v20EdlFile').files[0];if(!f)return;
+ const parsed=C.parseEDL(await f.text());
+ if(!parsed.clips.length){$id('v20InterOut').innerHTML=hint('⚠ EDL');return;}
+ P.clips=parsed.clips;if(parsed.title)P.title=parsed.title;commit();
+ $id('v20InterOut').innerHTML=hint('✓ '+parsed.clips.length+' clips<br>'+esc(parsed.note));
+};
+$id('v20ApplyLook').onclick=async()=>{
+ const trans=$id('v20TransSel').value,tdur=+$id('v20TransDur').value||0.5;
+ (P.clips||[]).forEach((c,i)=>{if(i>0){c.transition=trans;c.transitionDur=tdur;}});
+ P.transition=trans;P.transitionDur=tdur;
+ let lutName='';
+ const lf=$id('v20LutFile').files[0];
+ if(lf){const r=C.parseCubeLUT(await lf.text());
+  if(!r.ok){$id('v20LookOut').innerHTML=hint('⚠ LUT: '+esc(r.error));return;}
+  lutName=lf.name;}
+ (P.clips||[]).forEach(c=>{c.color={preset:$id('v20ColorPreset').value,
+  exposure:+$id('v20Exposure').value,contrast:+$id('v20Contrast').value,
+  saturation:+$id('v20Saturation').value,temperature:+$id('v20Temperature').value,
+  lutName:lutName||((c.color||{}).lutName||'')} ;});
+ commit();
+ const plan=C.transitionPlan(P);
+ $id('v20LookOut').innerHTML=hint('✓ '+esc(trans)+' · '+plan.outputSec+'s'+
+  (lutName?' · LUT '+esc(lutName)+'（桌面 media-dir 放同名檔）':'')+
+  '<br>'+esc(plan.note)+'<br>'+esc(C.colorAdjustPlan((P.clips||[])[0]||{}).note));
+};
+$id('v20AddLayer').onclick=()=>{
+ const chromaOn=$id('v20ChromaOn').checked;
+ (P.clips||[]).forEach(c=>{c.chroma={enabled:chromaOn,color:$id('v20ChromaColor').value,
+  similarity:+$id('v20Similarity').value,blend:+$id('v20BlendEdge').value,bg:'#0b5d4e'};});
+ P.layers=P.layers||[];
+ if(P.layers.length<6)P.layers.push({id:'layer-'+Date.now(),name:$id('v20LayerName').value||'圖層',
+  assetName:'',start:0,dur:3,x:0.62,y:0.06,scale:0.34,opacity:0.92,
+  blend:$id('v20LayerBlend').value,order:P.layers.length,licence:''});
+ commit();
+ const plan=C.layerPlan(P);
+ $id('v20ChromaOut').innerHTML=hint((chromaOn?'✓ chroma ':'')+'layers '+plan.layers.length+'/6'+
+  (plan.missingLicence.length?' · ⚠ '+esc(plan.missingLicence.join('、')):'')+
+  '<br>'+esc(plan.note)+'<br>'+esc(C.chromaKeyPlan((P.clips||[])[0]||{}).note));
+};
+$id('v20ApplySpeed').onclick=()=>{
+ const pts=$id('v20SpeedCurve').value.split(',').map(s=>{const[a,b]=s.split(':');
+  return{t:+a,speed:+b};}).filter(p=>isFinite(p.t)&&isFinite(p.speed));
+ if(!(P.clips||[]).length||!pts.length){$id('v20SpeedOut').innerHTML=hint('⚠');return;}
+ P.clips[0].speedCurve=pts;P.clips[0].freezeSec=1;commit();
+ const plan=C.speedCurvePlan(P.clips[0]);
+ $id('v20SpeedOut').innerHTML=hint('✓ '+plan.srcDur+'s → '+plan.outDur+'s<br>'+esc(plan.note));
+};
+$id('v20KfBtn').onclick=()=>{
+ (P.clips||[]).forEach(c=>{const d=C.clipDur(c);
+  c.keyframes=[{t:0,x:0.5,y:0.5,scale:1,opacity:0.85},
+   {t:+(d/2).toFixed(2),x:0.52,y:0.48,scale:1.08,opacity:1},
+   {t:+d.toFixed(2),x:0.5,y:0.5,scale:1.12,opacity:1}];});
+ commit();
+ const plan=C.keyframePlan((P.clips||[])[0]||{in:0,out:1});
+ $id('v20SpeedOut').innerHTML=hint('✓ keyframes '+(P.clips||[]).length+
+  ' clips · mid '+JSON.stringify(C.keyframeAt(plan,plan.dur/2))+'<br>'+esc(plan.note));
+};
+$id('v20TutorialBtn').onclick=()=>{
+ $id('v20TutorialOut').innerHTML=C.tutorialSteps().map(s=>hint('<b>'+esc(s.title)+
+  '</b> '+esc(s.body)+' <button data-v20jump="'+esc(s.target)+'">'+esc(t('v20FixJump'))+
+  '</button>')).join('');
+ bindJumps($id('v20TutorialOut'));
+};
+$id('v20SampleBtn').onclick=()=>{
+ const sample=C.sampleProject();
+ P=Object.assign(P,sample);syncForm();commit();
+ $id('v20TutorialOut').innerHTML=hint('✓ '+esc(sample.title)+'<br>'+esc(sample.note));
+};
+$id('v20ShortcutsBtn').onclick=()=>{
+ $id('v20TutorialOut').innerHTML=C.SHORTCUTS_V20.map(s=>hint('<code>'+esc(s.keys)+
+  '</code> '+esc(s.action))).join('');
+};
+$id('v20PwaBtn').onclick=async()=>{
+ const ua=navigator.userAgent||'';
+ const plat=/iPhone|iPad|iPod/.test(ua)?'ios':/Android/.test(ua)?'android':'desktop';
+ const plan=C.pwaPlan({platform:plat,online:navigator.onLine,
+  installed:window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches});
+ let extra='';
+ if(deferredInstall){deferredInstall.prompt();
+  const choice=await deferredInstall.userChoice;extra=' · install: '+choice.outcome;
+  deferredInstall=null;}
+ $id('v20PwaOut').innerHTML=hint((plan.online?'✓ online':'⚠ offline')+' · cache '+
+  esc(plan.cacheVersion)+esc(extra)+'<br>'+plan.installSteps.map(esc).join(' → ')+
+  '<br>'+esc(plan.offlineNote)+'<br>'+esc(plan.updateNote));
+};
+function bindJumps(root){
+ root.querySelectorAll('[data-v20jump]').forEach(b=>b.onclick=()=>{
+  const el=$id(b.dataset.v20jump);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});});
+}
+$id('v20QualityBtn').onclick=()=>{
+ const dash=C.qualityDashboard(P,{availableIds:[...media.keys()],
+  platform:(P.platform==='shorts'?'shorts':P.platform)||'tiktok'});
+ const icon={red:'🔴',yellow:'🟡',green:'🟢'};
+ $id('v20QualityOut').innerHTML=hint('<b>'+esc(dash.note)+'</b> 🔴'+dash.counts.red+
+  ' 🟡'+dash.counts.yellow+' 🟢'+dash.counts.green)+
+  dash.rows.map(r=>hint(icon[r.level]+' <b>'+esc(r.label)+'</b> '+esc(r.detail)+
+   (r.level!=='green'?' <button data-v20jump="'+esc(r.target)+'">'+esc(t('v20FixJump'))+
+   '</button>':''))).join('');
+ bindJumps($id('v20QualityOut'));
+};
+window.addEventListener('offline',()=>{const el=$id('v20PwaOut');
+ if(el)el.innerHTML=hint('⚠ '+esc(C.pwaPlan({online:false}).offlineNote));});
+window.addEventListener('online',()=>{const el=$id('v20PwaOut');
+ if(el)el.innerHTML=hint('✓ '+esc(C.pwaPlan({online:true}).offlineNote));});
+paint();
+$id('langSel').addEventListener('change',()=>setTimeout(paint,260));
+new MutationObserver(()=>paint()).observe(document.documentElement,
+ {attributes:true,attributeFilter:['lang']});
+},2000);
 </script>

@@ -661,3 +661,126 @@ class TestV19(unittest.TestCase):
                     self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
                     self.assertEqual(int.from_bytes(data[16:20], "big"), card["w"])
                     self.assertEqual(int.from_bytes(data[20:24], "big"), card["h"])
+
+
+class TestV20Interchange(unittest.TestCase):
+    def test_edl_round_trip_spaces(self):
+        proj = {"title": "交接", "clips": [
+            {"name": "my sermon clip.mp4", "in": 61.5, "out": 70, "speed": 1},
+            {"name": "b.mp4", "in": 2, "out": 5, "speed": 1}]}
+        parsed = ec.parse_edl(ec.build_edl(proj))
+        self.assertEqual(parsed["title"], "交接")
+        self.assertEqual(len(parsed["clips"]), 2)
+        self.assertEqual(parsed["clips"][0]["name"], "my sermon clip.mp4")
+        self.assertAlmostEqual(parsed["clips"][0]["in"], 61.5, delta=0.01)
+        self.assertAlmostEqual(parsed["clips"][1]["timelineStart"], 8.5, delta=0.01)
+
+    def test_otio_and_lut(self):
+        proj = {"title": "T", "format": "9:16", "quality": "720p",
+                "clips": [{"name": "a.mp4", "in": 1, "out": 4}]}
+        otio = json.loads(ec.build_otio(proj))
+        self.assertEqual(otio["OTIO_SCHEMA"], "Timeline.1")
+        self.assertEqual(len(otio["tracks"]["children"][0]["children"]), 1)
+        cube = 'TITLE "t"\nLUT_3D_SIZE 2\n' + "\n".join(
+            f"{i % 2} {(i >> 1) % 2} {(i >> 2) % 2}" for i in range(8))
+        self.assertTrue(ec.parse_cube_lut(cube)["ok"])
+        self.assertFalse(ec.parse_cube_lut("LUT_3D_SIZE 2\n0 0 0")["ok"])
+
+    def test_doctor_package_queue(self):
+        doc = ec.doctor()
+        self.assertIn(doc["platform"], ("macos", "windows", "linux"))
+        self.assertTrue(any(r["item"] == "FFmpeg" for r in doc["rows"]))
+        self.assertTrue(ec.package_plan("windows")["artifact"].endswith(".exe"))
+        with tempfile.TemporaryDirectory() as td:
+            path = os.path.join(td, "q.json")
+            state = ec.queue_status_write(path, [
+                {"id": "1", "status": "done"}, {"id": "2", "status": "failed",
+                                                "error": "x"}])
+            self.assertEqual((state["done"], state["failed"]), (1, 1))
+            self.assertEqual(ec.queue_status_read(path)["done"], 1)
+
+    def test_speed_curve_expand_freeze(self):
+        clips = ec.expand_speed_curves([{
+            "name": "a.mp4", "in": 10, "out": 18, "freezeSec": 2,
+            "speedCurve": [{"t": 0, "speed": 1}, {"t": 4, "speed": 0.5},
+                           {"t": 6, "speed": 0}]}])
+        self.assertEqual(len(clips), 3)
+        durs = [(c["out"] - c["in"]) / c["speed"] for c in clips]
+        self.assertAlmostEqual(sum(durs), 10, delta=0.05)
+        self.assertTrue(clips[2]["muted"])
+
+    def test_cli_export_import_edl(self):
+        with tempfile.TemporaryDirectory() as td:
+            proj_path = os.path.join(td, "p.json")
+            edl_path = os.path.join(td, "e.edl")
+            back_path = os.path.join(td, "back.json")
+            json.dump({"title": "T", "clips": [
+                {"name": "a.mp4", "in": 0, "out": 3}]}, open(proj_path, "w"))
+            self.assertEqual(ec.main(["--project", proj_path,
+                                      "--export-format", "edl",
+                                      "--out", edl_path]), 0)
+            self.assertEqual(ec.main(["--import-edl", edl_path,
+                                      "--out", back_path]), 0)
+            self.assertEqual(len(json.load(open(back_path))["clips"]), 1)
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not available")
+class TestV20RealRender(unittest.TestCase):
+    def test_transition_colour_chroma_layer_speed(self):
+        with tempfile.TemporaryDirectory() as td:
+            green = os.path.join(td, "green.mp4")
+            plain = os.path.join(td, "plain.mp4")
+            layer = os.path.join(td, "layer.png")
+            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i",
+                            "color=c=0x00b140:s=640x360:r=30:d=6",
+                            "-f", "lavfi", "-i", "sine=frequency=440:d=6",
+                            "-shortest", "-c:v", "libx264", "-c:a", "aac", green],
+                           check=True, capture_output=True)
+            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i",
+                            "testsrc=size=640x360:rate=30:duration=6",
+                            "-f", "lavfi", "-i", "sine=frequency=660:d=6",
+                            "-shortest", "-c:v", "libx264", "-c:a", "aac", plain],
+                           check=True, capture_output=True)
+            subprocess.run(["ffmpeg", "-y", "-f", "lavfi", "-i",
+                            "color=c=0xffcc00:s=320x180", "-frames:v", "1", layer],
+                           check=True, capture_output=True)
+            proj = {"title": "v20", "format": "9:16", "quality": "720p",
+                    "transitionDur": 0.5,
+                    "clips": [
+                        {"id": "a", "name": "plain.mp4", "kind": "video",
+                         "in": 0, "out": 4, "speed": 1, "volume": 1,
+                         "color": {"preset": "warm-church"},
+                         "speedCurve": [{"t": 0, "speed": 1},
+                                        {"t": 2, "speed": 2}]},
+                        {"id": "b", "name": "green.mp4", "kind": "video",
+                         "in": 0, "out": 4, "speed": 1, "volume": 1,
+                         "transition": "slide-left",
+                         "chroma": {"enabled": True, "color": "#00b140",
+                                    "similarity": 0.25, "blend": 0.05,
+                                    "bg": "#123c33"}}],
+                    "layers": [{"name": "layer", "assetName": "layer.png",
+                                "start": 0.5, "dur": 3, "x": 0.6, "y": 0.05,
+                                "scale": 0.34, "opacity": 0.9,
+                                "blend": "normal", "licence": "synthetic"}],
+                    "subTracks": [{"lang": "zh-Hant", "visible": True, "cues": [
+                        {"start": 0, "end": 2, "text": "記住金句"}]}]}
+            out = os.path.join(td, "out.mp4")
+            argv, _ = ec.build_command(proj, td, out, workdir=td,
+                                       strict_missing=True)
+            joined = " ".join(argv)
+            for needle in ("xfade=transition=slideleft", "acrossfade",
+                           "chromakey=0x00b140", "colorbalance", "[layer0]"):
+                self.assertIn(needle, joined)
+            r = subprocess.run(argv, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            probe = json.loads(subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries",
+                 "stream=codec_type,width,height", "-show_entries",
+                 "format=duration", "-of", "json", out],
+                capture_output=True, text=True).stdout)
+            v = [s for s in probe["streams"] if s["codec_type"] == "video"][0]
+            self.assertEqual((v["width"], v["height"]), (720, 1280))
+            # speed curve 4s->3s, plus 4s clip, minus 0.5 transition overlap
+            self.assertAlmostEqual(float(probe["format"]["duration"]), 6.5,
+                                   delta=1.0)
+            self.assertIn("audio", {s["codec_type"] for s in probe["streams"]})

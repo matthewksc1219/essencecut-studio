@@ -318,7 +318,11 @@ def _drawtext_escape(text):
 def render_parity_warnings(project):
     warnings = []
     if (project.get("transition") or "") in ("slide", "zoom"):
-        warnings.append("slide/zoom 轉場桌面以 fade 近似")
+        warnings.append("舊 slide/zoom 轉場桌面以 fade 近似；v2.0 slide-left/zoom-in 用 xfade")
+    for c in project.get("clips") or []:
+        if c.get("transition") in ("zoom-in", "blur"):
+            warnings.append("zoom-in/blur 桌面 xfade 近似（circleopen/dissolve），唔係真 zoom/blur")
+            break
     return warnings
 
 def missing_media(project, media_dir):
@@ -336,7 +340,8 @@ def missing_media(project, media_dir):
 
 def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False, workdir=None, denoise=False, dereverb=False, strict_missing=False):
     """Return (argv, subtitle_files) — pure assembly, unit-testable without FFmpeg."""
-    clips = project.get("clips") or []
+    clips = expand_speed_curves(project.get("clips") or [],
+                                fps=max(12, min(60, int(project.get("fps") or 30))))
     if not clips:
         raise ValueError("project has no clips / 項目無片段")
     if strict_missing:
@@ -356,6 +361,10 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
     fit = project.get("fit", "cover")
     inputs, filters, vlabels, alabels = [], [], [], []
     input_index = 0
+    xfade_trigger = {"slide-left", "zoom-in", "blur", "mask-circle", "wipe-left"}
+    xfade_mode = len(clips) > 1 and any(
+        (c.get("transition") or project.get("transition")) in xfade_trigger
+        for c in clips[1:])
     for i, clip in enumerate(clips):
         dur = max(0.1, (clip.get("out", 0) - clip.get("in", 0)) / (clip.get("speed") or 1))
         src = find_media(clip, media_dir) if clip.get("kind") != "card" else None
@@ -392,11 +401,21 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
                                f":x='iw*{fx:.3f}-(iw/zoom)/2':y='ih*{fy:.3f}-(ih/zoom)/2'"
                                f":d=1:s={w}x{h}:fps={fps}")
                 filters.append(base_v + f"[v{i}]")
+            cur_v = f"[v{i}]"
+            cf = color_filter(clip, media_dir)
+            if cf:
+                filters.append(f"{cur_v}{cf}[vc{i}]"); cur_v = f"[vc{i}]"
+            chroma = chroma_plan(clip)
+            if chroma["enabled"]:
+                filters.append(f"color=c=0x{chroma['bg'][1:]}:s={w}x{h}:r={fps}:d={dur},setsar=1[bgc{i}]")
+                filters.append(f"{cur_v}format=yuva420p,{chroma['ffmpeg']}[vk{i}]")
+                filters.append(f"[bgc{i}][vk{i}]overlay=0:0:shortest=1[vch{i}]")
+                cur_v = f"[vch{i}]"
             vol = 0 if clip.get("muted") else (clip.get("volume") if clip.get("volume") is not None else 1)
             fade_in = float(clip.get("fadeIn") or 0)
             fade_out = float(clip.get("fadeOut") or 0)
             trans = clip.get("transition") or project.get("transition") or "none"
-            if trans in ("fade", "slide", "zoom") and i > 0:
+            if trans in ("fade", "slide", "zoom") and i > 0 and not xfade_mode:
                 fade_in = max(fade_in, 0.3)
             # visual fade (transition approximation, warned in parity report)
             if fade_in > 0 or fade_out > 0:
@@ -405,10 +424,10 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
                     vf.append(f"fade=t=in:st=0:d={fade_in}")
                 if fade_out > 0:
                     vf.append(f"fade=t=out:st={max(0, dur - fade_out)}:d={fade_out}")
-                filters.append(f"[v{i}]{','.join(vf)}[vf{i}]")
+                filters.append(f"{cur_v}{','.join(vf)}[vf{i}]")
                 vlabels_fix = f"[vf{i}]"
             else:
-                vlabels_fix = f"[v{i}]"
+                vlabels_fix = cur_v
             if info["has_audio"] and not is_image:
                 atempo = speed
                 chain = []
@@ -439,16 +458,43 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
             filters.append(f"[{input_index}:a]aresample=48000[a{i}]")
             input_index += 1
             vlabels_fix = f"[v{i}]"
+            cf = color_filter(clip, media_dir)
+            if cf:
+                filters.append(f"[v{i}]{cf}[vc{i}]"); vlabels_fix = f"[vc{i}]"
             card_text = clip.get("text") or clip.get("title") or ""
             if card_text:
-                filters.append(f"[v{i}]drawtext=text='{_drawtext_escape(card_text)}':"
+                filters.append(f"{vlabels_fix}drawtext=text='{_drawtext_escape(card_text)}':"
                                f"fontcolor=white:fontsize={max(28, w // 14)}:x=(w-text_w)/2:y=(h-text_h)/2:"
                                f"box=1:boxcolor=black@0.45:boxborderw=18[vf{i}]")
                 vlabels_fix = f"[vf{i}]"
         vlabels.append(vlabels_fix); alabels.append(f"[a{i}]")
     n = len(clips)
-    concat_in = "".join(v + a for v, a in zip(vlabels, alabels))
-    filters.append(f"{concat_in}concat=n={n}:v=1:a=1[vcat][acat]")
+    clip_durs = [max(0.1, (c.get("out", 0) - c.get("in", 0)) / (c.get("speed") or 1))
+                 for c in clips]
+    overlap_total = 0.0
+    if xfade_mode:
+        # v2.0 real transitions: xfade video + acrossfade audio (overlap shortens total)
+        for i in range(n):
+            filters.append(f"{vlabels[i]}format=yuv420p,fps={fps},setsar=1[vx{i}]")
+        cur_v, cur_a = "[vx0]", alabels[0]
+        elapsed = clip_durs[0]
+        for i in range(1, n):
+            trans = clips[i].get("transition") or project.get("transition") or "fade"
+            tdur = _clamp(float(clips[i].get("transitionDur")
+                                or project.get("transitionDur") or 0.5), 0.1, 2)
+            tdur = min(tdur, clip_durs[i] / 2, elapsed / 2)
+            offset = max(0.0, elapsed - tdur)
+            filters.append(f"{cur_v}[vx{i}]xfade=transition={XFADE_MAP.get(trans, 'fade')}"
+                           f":duration={tdur:.3f}:offset={offset:.3f}[vxf{i}]")
+            filters.append(f"{cur_a}{alabels[i]}acrossfade=d={tdur:.3f}:c1=tri:c2=tri[axf{i}]")
+            cur_v, cur_a = f"[vxf{i}]", f"[axf{i}]"
+            elapsed += clip_durs[i] - tdur
+            overlap_total += tdur
+        filters.append(f"{cur_v}null[vcat]")
+        filters.append(f"{cur_a}anull[acat]")
+    else:
+        concat_in = "".join(v + a for v, a in zip(vlabels, alabels))
+        filters.append(f"{concat_in}concat=n={n}:v=1:a=1[vcat][acat]")
     # colour filter
     f = project.get("filter") or {}
     eq = (f"eq=brightness={float(f.get('brightness',1))-1:.3f}:contrast={f.get('contrast',1)}:"
@@ -457,7 +503,7 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
     tracks = [t for t in (project.get("subTracks") or []) if t.get("visible", True) and t.get("cues")]
     sub_files = []
     vchain = [eq]
-    total_dur = sum(max(0.1, (c.get("out", 0) - c.get("in", 0)) / (c.get("speed") or 1)) for c in clips)
+    total_dur = max(0.1, sum(clip_durs) - overlap_total)
     if tracks and not soft_subs and workdir:
         ess = project.get("essence") or {}
         kw = parse_keywords(ess.get("must", "")) + parse_keywords(ess.get("priority", ""))
@@ -527,6 +573,45 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
             f"{vfinal}[broll{bi}]overlay={bx}:{by}:enable='between(t,{bstart:.2f},{bstart + bdur:.2f})'"
             f":eof_action=pass[vb{bi}]")
         vfinal = f"[vb{bi}]"
+    # v2.0 multi-layer PiP / blend modes (max 6, order respected)
+    for li, layer in enumerate(layer_plan(project)):
+        ldur, lstart = layer["dur"], layer["start"]
+        src = find_media({"name": layer["assetName"]}, media_dir) if layer["assetName"] else None
+        if layer["blend"] != "normal":
+            lw, lh = w, h
+        else:
+            lw = max(80, int(w * layer["scale"]) // 2 * 2)
+            lh = max(60, int(lw * 9 / 16) // 2 * 2)
+        lx = int(layer["x"] * w); ly = int(layer["y"] * h)
+        if src:
+            is_img = src.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
+            inputs += (["-loop", "1", "-t", str(ldur), "-i", src] if is_img else ["-i", src])
+            filters.append(
+                f"[{input_index}:v]trim=start=0:end={ldur},"
+                f"setpts=(PTS-STARTPTS)+{lstart}/TB,"
+                f"scale={lw}:{lh}:force_original_aspect_ratio=increase,crop={lw}:{lh},"
+                f"format=yuva420p,colorchannelmixer=aa={layer['opacity']}[layer{li}]")
+        else:
+            inputs += ["-f", "lavfi", "-t", str(ldur), "-i",
+                       f"color=c=0x123c33:s={lw}x{lh}:r={fps}"]
+            label = _drawtext_escape(layer["name"])
+            filters.append(
+                f"[{input_index}:v]setpts=PTS-STARTPTS+{lstart}/TB,"
+                f"drawtext=text='{label}':fontcolor=white:fontsize={max(22, lw // 14)}:"
+                f"x=(w-text_w)/2:y=(h-text_h)/2,format=yuva420p,"
+                f"colorchannelmixer=aa={layer['opacity']}[layer{li}]")
+        input_index += 1
+        if layer["blend"] != "normal":
+            filters.append(
+                f"{vfinal}[layer{li}]blend=all_mode={layer['blend']}"
+                f":all_opacity={layer['opacity']}"
+                f":enable='between(t,{lstart:.2f},{lstart + ldur:.2f})'[vl{li}]")
+        else:
+            filters.append(
+                f"{vfinal}[layer{li}]overlay={lx}:{ly}"
+                f":enable='between(t,{lstart:.2f},{lstart + ldur:.2f})'"
+                f":eof_action=pass[vl{li}]")
+        vfinal = f"[vl{li}]"
     # v1.8 sign-language reserved area (honest placeholder, not translation)
     if (project.get("accessibility") or {}).get("signLanguageReserved"):
         filters.append(
@@ -1270,6 +1355,10 @@ def render_variants(project, media_dir, out_dir, ratios=None, qualities=None,
         except Exception as e:  # one failure never stops the queue
             job["status"] = "failed"; job["error"] = str(e)
         results.append(job)
+        try:
+            queue_status_write(os.path.join(out_dir, "essencecut-queue.json"), results)
+        except Exception:
+            pass
     return results
 
 def privacy_scan_text(text, sensitive=()):
@@ -1488,6 +1577,287 @@ def quote_cards_zip(project, out_zip, media_dir="."):
     return {"zip": out_zip, "cards": files, "note": "local only; never auto-upload"}
 
 
+# ---------- v2.0 interchange / transitions+colour / chroma+layers / speed /
+# desktop packaging / doctor / queue status ----------
+XFADE_MAP = {"fade": "fade", "slide-left": "slideleft", "zoom-in": "circleopen",
+             "blur": "dissolve", "mask-circle": "circlecrop", "wipe-left": "wipeleft"}
+COLOR_PRESETS = {
+    "natural": dict(exposure=0, contrast=1, saturation=1, temperature=0, tint=0),
+    "warm-church": dict(exposure=0.03, contrast=1.04, saturation=1.08, temperature=0.25, tint=0.02),
+    "fresh-teach": dict(exposure=0.05, contrast=1.05, saturation=1.12, temperature=-0.08, tint=0),
+    "cinema-soft": dict(exposure=-0.02, contrast=1.16, saturation=0.86, temperature=0.08, tint=-0.03),
+    "elder-clear": dict(exposure=0.06, contrast=1.12, saturation=1.02, temperature=0, tint=0),
+    "mono": dict(exposure=0, contrast=1.1, saturation=0, temperature=0, tint=0)}
+
+def _clamp(v, lo, hi):
+    return max(lo, min(hi, v))
+
+def color_filter(clip, media_dir="."):
+    """Per-clip colour chain (eq + colorbalance white-balance approx + optional .cube LUT)."""
+    c = (clip or {}).get("color") or {}
+    if not c:
+        return ""
+    preset = COLOR_PRESETS.get(c.get("preset"), COLOR_PRESETS["natural"])
+    def pick(k):
+        return float(c[k]) if c.get(k) is not None else preset[k]
+    exposure = _clamp(pick("exposure"), -0.5, 0.5)
+    contrast = _clamp(pick("contrast"), 0.5, 1.8)
+    saturation = _clamp(pick("saturation"), 0, 2.5)
+    temperature = _clamp(pick("temperature"), -1, 1)
+    tint = _clamp(pick("tint"), -1, 1)
+    chain = (f"eq=brightness={exposure:.3f}:contrast={contrast:.3f}:saturation={saturation:.3f},"
+             f"colorbalance=rs={temperature * 0.18:.3f}:bs={-temperature * 0.18:.3f}:gs={tint * 0.1:.3f}")
+    lut = find_media({"name": c.get("lutName")}, media_dir) if c.get("lutName") else None
+    if lut:
+        esc = lut.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
+        chain += f",lut3d='{esc}'"
+    return chain
+
+def parse_cube_lut(text):
+    title, size, data = "", 0, []
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        up = line.upper()
+        if up.startswith("TITLE"):
+            m = re.search(r'"([^"]*)"', line)
+            title = m.group(1) if m else line[5:].strip()
+        elif up.startswith("LUT_3D_SIZE"):
+            try:
+                size = int(line.split()[1])
+            except Exception:
+                size = 0
+        elif up.startswith("LUT_1D_SIZE"):
+            return {"ok": False, "error": "只支援 3D .cube，1D LUT 未支援"}
+        elif up.startswith(("DOMAIN_MIN", "DOMAIN_MAX")):
+            continue
+        else:
+            parts = line.split()
+            if len(parts) == 3:
+                try:
+                    data.append([float(x) for x in parts])
+                except ValueError:
+                    pass
+    if not 2 <= size <= 64:
+        return {"ok": False, "error": "LUT_3D_SIZE 缺失或超出 2-64"}
+    if len(data) != size ** 3:
+        return {"ok": False, "error": f"LUT 資料行數唔啱：要 {size ** 3}，得 {len(data)}",
+                "size": size, "rows": len(data)}
+    return {"ok": True, "title": title, "size": size, "rows": len(data),
+            "note": "LUT 只驗格式；授權由用戶確認，桌面 lut3d 真套用。"}
+
+def chroma_plan(clip):
+    k = (clip or {}).get("chroma") or {}
+    color = k.get("color") or "#00b140"
+    if not re.fullmatch(r"#?[0-9a-fA-F]{6}", color):
+        color = "#00b140"
+    if not color.startswith("#"):
+        color = "#" + color
+    similarity = _clamp(float(k.get("similarity", 0.18)), 0.01, 1)
+    blend = _clamp(float(k.get("blend", 0.08)), 0, 1)
+    bg = k.get("bg") if re.fullmatch(r"#[0-9a-fA-F]{6}", k.get("bg") or "") else "#0b5d4e"
+    return {"enabled": bool(k.get("enabled")), "color": color.lower(),
+            "similarity": similarity, "blend": blend, "bg": bg,
+            "ffmpeg": f"chromakey=0x{color[1:]}:{similarity:.3f}:{blend:.3f}"}
+
+def speed_segments(clip):
+    src_dur = max(0.1, (clip.get("out", 0) - clip.get("in", 0)))
+    pts = sorted(({"t": _clamp(float(p.get("t", 0)), 0, src_dur),
+                   "speed": _clamp(float(p.get("speed", 1)), 0, 4)}
+                  for p in clip.get("speedCurve") or []), key=lambda p: p["t"])
+    if not pts or pts[0]["t"] > 0:
+        pts = [{"t": 0, "speed": _clamp(float(clip.get("speed") or 1), 0.1, 4)}] + pts
+    segs = []
+    for i, p in enumerate(pts):
+        start = p["t"]
+        end = pts[i + 1]["t"] if i + 1 < len(pts) else src_dur
+        if end - start < 0.01 and p["speed"] > 0:
+            continue
+        freeze = _clamp(float(clip.get("freezeSec") or 1), 0.2, 5) if p["speed"] == 0 else 0
+        segs.append({"start": round(start, 3), "end": round(max(start, end), 3),
+                     "speed": p["speed"], "freezeSec": freeze,
+                     "outDur": freeze if p["speed"] == 0 else round((end - start) / p["speed"], 3)})
+    return segs
+
+def expand_speed_curves(clips, fps=30):
+    """Expand speed-curve clips into constant-speed subclips (freeze = near-still)."""
+    out = []
+    for clip in clips:
+        if not clip.get("speedCurve"):
+            out.append(clip)
+            continue
+        base_in = clip.get("in", 0)
+        for j, seg in enumerate(speed_segments(clip)):
+            sub = dict(clip)
+            sub.pop("speedCurve", None)
+            if seg["speed"] == 0:
+                frame = 1.0 / max(12, fps)
+                sub["in"] = base_in + seg["start"]
+                sub["out"] = base_in + seg["start"] + frame
+                sub["speed"] = frame / seg["freezeSec"]
+                sub["muted"] = True
+            else:
+                sub["in"] = base_in + seg["start"]
+                sub["out"] = base_in + seg["end"]
+                sub["speed"] = seg["speed"]
+            if j > 0:
+                sub["transition"] = "none"
+                sub.pop("title", None)
+            out.append(sub)
+    return out
+
+def layer_plan(project):
+    raw = (project.get("layers") or [])[:6]
+    layers = []
+    for i, l in enumerate(raw):
+        layers.append({
+            "name": l.get("name") or l.get("assetName") or f"圖層 {i + 1}",
+            "assetName": l.get("assetName") or "",
+            "start": max(0.0, float(l.get("start") or 0)),
+            "dur": _clamp(float(l.get("dur") or 3), 0.2, 3600),
+            "x": _clamp(float(l.get("x", 0.62)), 0, 0.95),
+            "y": _clamp(float(l.get("y", 0.06)), 0, 0.95),
+            "scale": _clamp(float(l.get("scale") or 0.34), 0.08, 1),
+            "opacity": _clamp(float(l.get("opacity", 1)), 0.05, 1),
+            "blend": l.get("blend") if l.get("blend") in
+                     ("normal", "screen", "multiply", "overlay", "softlight") else "normal",
+            "order": float(l.get("order", i)), "licence": l.get("licence") or ""})
+    layers.sort(key=lambda l: l["order"])
+    return layers
+
+def _tc(sec):
+    return srt_time(sec).replace(",", ":")
+
+def build_edl(project):
+    lines = [f"TITLE: {project.get('title') or 'EssenceCut'}", "FCM: NON-DROP FRAME", ""]
+    t = 0.0
+    for i, c in enumerate(project.get("clips") or []):
+        d = max(0.1, (c.get("out", 0) - c.get("in", 0)) / (c.get("speed") or 1))
+        reel = re.sub(r"\s+", "_", str(c.get("name") or c.get("mediaId") or "CLIP"))[:24]
+        lines.append(f"{i + 1:03d}  {reel:<24} V     C        "
+                     f"{_tc(c.get('in', 0))} {_tc(c.get('out', 0))} {_tc(t)} {_tc(t + d)}")
+        lines.append(f"* FROM CLIP NAME: {c.get('name') or c.get('mediaId') or 'CLIP'}")
+        t += d
+    return "\n".join(lines) + "\n"
+
+def _parse_tc(tc, fps=30):
+    parts = [float(x) for x in tc.strip().split(":")]
+    if len(parts) == 4:
+        last = parts[3]
+        return parts[0] * 3600 + parts[1] * 60 + parts[2] + (last / 1000 if last >= 100 else last / fps)
+    total = 0.0
+    for x in parts:
+        total = total * 60 + x
+    return total
+
+def parse_edl(text, fps=30):
+    title, clips = "", []
+    lines = (text or "").splitlines()
+    pat = re.compile(r"^(\d{3,})\s+(\S+)\s+(\S+)\s+(\S+)\s+"
+                     r"(\d{2}:\d{2}:\d{2}:\d{2,3})\s+(\d{2}:\d{2}:\d{2}:\d{2,3})\s+"
+                     r"(\d{2}:\d{2}:\d{2}:\d{2,3})\s+(\d{2}:\d{2}:\d{2}:\d{2,3})")
+    for i, line in enumerate(lines):
+        if line.upper().startswith("TITLE:"):
+            title = line[6:].strip()
+            continue
+        m = pat.match(line.strip())
+        if not m:
+            continue
+        name = m.group(2)
+        for extra in lines[i + 1:i + 4]:
+            cm = re.match(r"^\*\s*FROM CLIP NAME:\s*(.+)$", extra.strip(), re.I)
+            if cm:
+                name = cm.group(1).strip()
+                break
+        src_in, src_out = _parse_tc(m.group(5), fps), _parse_tc(m.group(6), fps)
+        rec_in = _parse_tc(m.group(7), fps)
+        clips.append({"id": f"edl-{len(clips) + 1}", "name": name, "kind": "video",
+                      "in": round(src_in, 3), "out": round(src_out, 3),
+                      "srcDur": round(max(src_out, src_in + 0.1), 3), "speed": 1,
+                      "timelineStart": round(rec_in, 3),
+                      "transition": "fade" if "D" in m.group(4).upper() else "none"})
+    return {"title": title or "EDL 匯入", "format": "9:16", "quality": "1080p",
+            "clips": clips, "subTracks": [],
+            "note": "EDL 只帶片段入出點；特效/字幕/色彩唔跟 EDL，要另交 SRT/項目 JSON。"}
+
+def build_otio(project):
+    w, h = dims(project.get("format", "9:16"), project.get("quality", "1080p"))
+    t, children = 0.0, []
+    for i, c in enumerate(project.get("clips") or []):
+        d = max(0.1, (c.get("out", 0) - c.get("in", 0)) / (c.get("speed") or 1))
+        children.append({
+            "OTIO_SCHEMA": "Clip.2", "name": c.get("name") or f"clip-{i + 1}",
+            "source_range": {"OTIO_SCHEMA": "TimeRange.1",
+                "start_time": {"OTIO_SCHEMA": "RationalTime.1",
+                               "value": round(c.get("in", 0) * 30), "rate": 30},
+                "duration": {"OTIO_SCHEMA": "RationalTime.1",
+                             "value": round((c.get("out", 0) - c.get("in", 0)) * 30), "rate": 30}},
+            "media_reference": {"OTIO_SCHEMA": "ExternalReference.1",
+                                "target_url": c.get("name") or "", "available_range": None},
+            "metadata": {"essencecut": {"timelineStartSec": round(t, 3),
+                                        "outputDurSec": round(d, 3),
+                                        "speed": c.get("speed") or 1,
+                                        "transition": c.get("transition") or "none"}}})
+        t += d
+    return json.dumps({"OTIO_SCHEMA": "Timeline.1",
+                       "name": project.get("title") or "EssenceCut",
+                       "metadata": {"essencecut": {"width": w, "height": h,
+                           "note": "OTIO subset: clips/source ranges only"}},
+                       "tracks": {"OTIO_SCHEMA": "Stack.1", "children": [
+                           {"OTIO_SCHEMA": "Track.1", "kind": "Video",
+                            "children": children}]}}, ensure_ascii=False, indent=2)
+
+def doctor():
+    """Detect desktop dependencies; honest install guidance, never auto-installs."""
+    import platform as _platform
+    system = _platform.system().lower()
+    plat = "macos" if system == "darwin" else "windows" if system == "windows" else "linux"
+    ffmpeg_fix = {"macos": "brew install ffmpeg", "windows": "winget install Gyan.FFmpeg",
+                  "linux": "sudo apt install ffmpeg"}[plat]
+    backends = []
+    try:
+        backends = list(asr_backends())
+    except Exception:
+        backends = []
+    rows = [
+        {"item": "FFmpeg", "ok": bool(shutil.which("ffmpeg")), "fix": ffmpeg_fix},
+        {"item": "FFprobe", "ok": bool(shutil.which("ffprobe")), "fix": ffmpeg_fix},
+        {"item": "Python", "ok": True, "version": sys.version.split()[0]},
+        {"item": "Whisper 後端（可選）", "ok": bool(backends), "backends": backends,
+         "fix": "pip install faster-whisper（模型首次用先下載）"},
+        {"item": "Node（可選）", "ok": bool(shutil.which("node")), "fix": "https://nodejs.org LTS"}]
+    return {"platform": plat, "rows": rows, "ready": rows[0]["ok"] and rows[1]["ok"],
+            "note": "偵測唔到就照 fix 裝；唔會自動安裝或下載大模型。"}
+
+def package_plan(platform_name="linux"):
+    plat = platform_name if platform_name in ("macos", "windows", "linux") else "linux"
+    exe = "essencecut.exe" if plat == "windows" else "essencecut"
+    return {"platform": plat, "tool": "PyInstaller --onefile",
+            "command": "python -m pip install pyinstaller && "
+                       "pyinstaller --onefile --name essencecut desktop/essencecut.py",
+            "artifact": f"dist/{exe}",
+            "workflow": ".github/workflows/build.yml（workflow_dispatch/tag，artifact 唔係 Release）",
+            "licenceNote": "PyInstaller GPLv2 連分發例外；FFmpeg 授權視 build，唔捆綁，用戶自行安裝。",
+            "honest": "未真打包驗證前唔宣稱有安裝檔；今批唔出 Release。"}
+
+def queue_status_write(path, jobs):
+    state = {"jobs": [{k: j.get(k) for k in
+                       ("id", "fileName", "label", "status", "error") if j.get(k) is not None}
+                      for j in jobs][-50:],
+             "running": sum(1 for j in jobs if j.get("status") == "running"),
+             "done": sum(1 for j in jobs if j.get("status") == "done"),
+             "failed": sum(1 for j in jobs if j.get("status") == "failed"),
+             "note": "佇列狀態檔只記工作狀態，唔包 Key/原片內容。"}
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(state, fh, ensure_ascii=False, indent=2)
+    return state
+
+def queue_status_read(path):
+    with open(path, encoding="utf-8") as fh:
+        return json.load(fh)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="EssenceCut Studio desktop renderer / 精剪工坊桌面渲染")
     ap.add_argument("--project", help="project JSON exported from WebApp")
@@ -1566,12 +1936,51 @@ def main(argv=None):
                     help="v1.9 find low-energy music loop point (JSON)")
     ap.add_argument("--privacy-scan", action="store_true",
                     help="v1.7 scan project text for email/phone/HKID/sensitive words")
+    ap.add_argument("--doctor", action="store_true",
+                    help="v2.0 detect FFmpeg/Whisper/Node + install guidance (never auto-installs)")
+    ap.add_argument("--export-format", choices=["edl", "otio", "fcpxml", "premiere"],
+                    help="v2.0 export interchange format from --project to --out")
+    ap.add_argument("--import-edl", metavar="FILE",
+                    help="v2.0 import EDL basic clips to project JSON at --out")
+    ap.add_argument("--queue-status", metavar="FILE",
+                    help="v2.0 print render queue status JSON file")
+    ap.add_argument("--package-plan", nargs="?", const="linux",
+                    choices=["macos", "windows", "linux"],
+                    help="v2.0 desktop packaging plan (PyInstaller; no Release)")
+    ap.add_argument("--lut-check", metavar="FILE",
+                    help="v2.0 validate a 3D .cube LUT file")
     args = ap.parse_args(argv)
     if args.portable:
         print("精剪工坊桌面版：單檔便攜、免安裝、免管理員權限；WebApp 開網址即用。")
         print("一個設定檔（--config config.toml / settings.json）帶住走，唔包 API Key。")
         print("API Key 用自己嘅（免費優先），唔用共享 Key。冇廣告、免費、任何人可用。")
         return 0
+    if args.doctor:
+        print(json.dumps(doctor(), ensure_ascii=False, indent=2)); return 0
+    if args.package_plan:
+        print(json.dumps(package_plan(args.package_plan), ensure_ascii=False, indent=2)); return 0
+    if args.queue_status:
+        try:
+            print(json.dumps(queue_status_read(args.queue_status), ensure_ascii=False, indent=2))
+        except Exception as e:
+            print(f"佇列狀態讀取失敗：{e}", file=sys.stderr); return 2
+        return 0
+    if args.lut_check:
+        result = parse_cube_lut(open(args.lut_check, encoding="utf-8", errors="ignore").read())
+        print(json.dumps(result, ensure_ascii=False))
+        return 0 if result.get("ok") else 2
+    if args.import_edl:
+        if not args.out: ap.error("--import-edl needs --out project.json")
+        project = parse_edl(open(args.import_edl, encoding="utf-8", errors="ignore").read())
+        open(args.out, "w", encoding="utf-8").write(
+            json.dumps(project, ensure_ascii=False, indent=2))
+        print(args.out); return 0
+    if args.export_format:
+        if not args.project or not args.out: ap.error("--export-format needs --project and --out")
+        project = json.load(open(args.project, encoding="utf-8"))
+        text = {"edl": build_edl, "otio": build_otio,
+                "fcpxml": build_fcpxml, "premiere": build_premiere_xml}[args.export_format](project)
+        open(args.out, "w", encoding="utf-8").write(text); print(args.out); return 0
     if args.config:
         try:
             cfg = load_config(args.config)
