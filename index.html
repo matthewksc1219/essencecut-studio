@@ -88,7 +88,7 @@ label{max-width:100%}
 </header>
 <main id="main">
  <section class="card" id="essenceCard" style="border:2px solid var(--acc)">
-  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.6.0</span></h2>
+  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.7.0</span></h2>
   <p class="hint" data-ess="v15Hint"></p>
   <div class="chips" role="navigation" aria-label="essence steps">
    <button class="chip" data-essgo="essS1" data-ess="essStep1"></button>
@@ -649,7 +649,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'2.6.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'2.7.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true,trimStart:0,offset:0,licence:''},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -4734,7 +4734,7 @@ $id('v26EncFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
 $id('v26NamingBtn').onclick=()=>{
  const plats=['shorts','reels','youtube','bilibili'];
  const r=C.namingBatchV26($id('v26Tpl').value,plats.map(pl=>({project:P.title||'essencecut',
-  platform:pl,ratio:P.format||'9:16',quality:P.quality||'1080p',version:'2.6.0'})),[]);
+  platform:pl,ratio:P.format||'9:16',quality:P.quality||'1080p',version:'2.7.0'})),[]);
  P.namingTemplateV26=$id('v26Tpl').value;save();
  $id('v26NamingOut').innerHTML=hint(esc(r.note))+r.names.map(n=>hint('📄 '+esc(n))).join('')+
   hint('變量：{date} {project} {title} {version} {platform} {ratio} {quality} {index}');};
@@ -4800,3 +4800,191 @@ new MutationObserver(()=>paint()).observe(document.documentElement,
 },3200);
 </script>
 
+<script>
+/* v2.7 trial pack / perf modes / history / presets / search / proof / read-aloud / tutorial */
+setTimeout(function(){
+'use strict';
+const $id=id=>document.getElementById(id);
+if(!$id('essenceCard')||$id('v27Card'))return;
+const card=document.createElement('section');card.className='card';card.id='v27Card';
+card.style.border='2px solid var(--acc)';
+card.innerHTML='<h2>🧪 <span data-v27="v27Title"></span> <span class="badge">v2.7.0</span></h2>'+
+ '<p class="hint" data-v27="v27Hint"></p>'+
+ '<details><summary data-v27="v27Trial"></summary><div class="chips"><button id="v27SampleBtn"></button><button id="v27ReportBtn"></button></div><div id="v27TrialOut" role="status"></div></details>'+
+ '<details><summary data-v27="v27Perf"></summary><div class="chips"><button id="v27PerfBtn"></button></div><div id="v27PerfOut" role="status"></div></details>'+
+ '<details><summary data-v27="v27Hist"></summary><div class="chips"><button id="v27HistBtn"></button><button id="v27HistList"></button></div><div id="v27HistOut" role="status"></div></details>'+
+ '<details><summary data-v27="v27Preset"></summary><input id="v27PresetName" style="width:100%">'+
+ '<div class="chips"><button id="v27PresetSave"></button><button id="v27PresetExport"></button><button id="v27PresetImport"></button></div>'+
+ '<input id="v27PresetFile" type="file" accept=".json,application/json" hidden><div id="v27PresetOut" role="status"></div></details>'+
+ '<details><summary data-v27="v27Search"></summary><input id="v27SearchQ" style="width:100%">'+
+ '<div class="chips"><button id="v27SearchBtn"></button></div><div id="v27SearchOut" role="status"></div></details>'+
+ '<details><summary data-v27="v27Proof"></summary><div class="chips"><button id="v27ProofBtn"></button><button id="v27ProofApply"></button></div><div id="v27ProofOut" role="status"></div></details>'+
+ '<details><summary data-v27="v27Read"></summary>'+
+ '<label>語速 <input id="v27Rate" type="range" min="0.5" max="2" step="0.1" value="1" style="width:40%"></label> '+
+ '<label>音量 <input id="v27Vol" type="range" min="0" max="1" step="0.1" value="1" style="width:40%"></label>'+
+ '<div class="chips"><button id="v27ReadBtn"></button><button id="v27ReadStop"></button></div><div id="v27ReadOut" role="status"></div></details>'+
+ '<details><summary data-v27="v27Tut"></summary><div class="chips"><button id="v27TutReset"></button><button id="v27TutSkip"></button></div><div id="v27TutOut" role="status"></div></details>';
+const anchor=$id('v26Card')||$id('v25Card')||$id('essenceCard');anchor.after(card);
+function hint(h){return '<p class="hint">'+h+'</p>';}
+function load(k,d){try{return JSON.parse(localStorage.getItem(k)||'null')||d;}catch(e){return d;}}
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+let trial=load('ec-v27-trial',{}), hist=load('ec-v27-history',[]),
+ presets=load('ec-v27-presets',null), tut=load('ec-v27-tutorial',{});
+function paint(){
+ card.querySelectorAll('[data-v27]').forEach(el=>el.textContent=t(el.dataset.v27));
+ ['v27SampleBtn','v27ReportBtn','v27PerfBtn','v27HistBtn','v27HistList','v27PresetSave',
+  'v27PresetExport','v27PresetImport','v27SearchBtn','v27ProofBtn','v27ProofApply',
+  'v27ReadBtn','v27ReadStop','v27TutReset','v27TutSkip']
+  .forEach(id=>{const el=$id(id);if(el)el.textContent=t(id);});
+ $id('v27PresetName').placeholder=t('v27PresetNamePh');
+ $id('v27SearchQ').placeholder=t('v27SearchPh');
+ renderTrial();renderPresets();renderTut();
+}
+function renderTrial(){
+ const r=C.trialChecklistV27(trial);
+ $id('v27TrialOut').innerHTML=hint(esc(r.note)+'｜'+r.doneCount+'/'+r.total+'（'+r.percent+'%）'+
+  (r.complete?' ✅ 真片試用完成':'') )+
+  r.items.map(x=>'<label style="display:block;padding:6px 0"><input type="checkbox" class="v27trial" data-id="'+x.id+'"'+
+   (x.done?' checked':'')+'> '+esc(x.label)+'</label>').join('');
+ $id('v27TrialOut').querySelectorAll('.v27trial').forEach(cb=>cb.onchange=()=>{
+  trial=C.trialToggleV27(trial,cb.dataset.id).state;store('ec-v27-trial',trial);renderTrial();});
+}
+$id('v27SampleBtn').onclick=()=>{snapshot();const r=C.trialSampleV27();
+ P=Object.assign(defaultProject(),r.project);commit();paint();
+ $id('v27TrialOut').insertAdjacentHTML('afterbegin',hint('✓ '+esc(r.note)));};
+$id('v27ReportBtn').onclick=()=>{
+ const r=C.issueReportV27({trial,device:navigator.userAgent,
+  source:(P.clips||[]).length+' clips / '+(P.format||''),stage:'',expected:'',actual:''});
+ downloadText('cantonreel-issue-report.txt',r.text);
+ $id('v27TrialOut').insertAdjacentHTML('afterbegin',hint('✓ '+esc(r.note)));};
+$id('v27PerfBtn').onclick=()=>{
+ const caps={hardwareConcurrency:navigator.hardwareConcurrency||0,
+  deviceMemory:navigator.deviceMemory||0,
+  mobile:/iPhone|iPad|Android/i.test(navigator.userAgent),
+  reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches,
+  media:[...media.values()].map(m=>({size:m.size||0}))};
+ const chosen=localStorage.getItem('ec-v27-perf')||'';
+ const r=C.perfModeV27(caps,chosen||undefined);
+ $id('v27PerfOut').innerHTML=hint(esc(r.note))+
+  hint('建議：'+esc(r.recommended)+'（'+esc(r.reasons.join('；'))+'）｜記憶體：'+esc(r.memory.note))+
+  '<div class="chips">'+r.modes.map(m=>'<button class="chip v27perf'+(m.id===r.mode.id?' on':'')+
+   '" data-id="'+m.id+'">'+esc(m.label)+' 預覽×'+m.previewScale+' 縮圖'+m.thumbPx+'px</button>').join('')+'</div>'+
+  hint(esc(r.mode.note));
+ $id('v27PerfOut').querySelectorAll('.v27perf').forEach(b=>b.onclick=()=>{
+  localStorage.setItem('ec-v27-perf',b.dataset.id);
+  document.documentElement.dataset.perf=b.dataset.id;$id('v27PerfBtn').click();});};
+function renderHist(){
+ const r=C.historyOpsV27(hist,'list');
+ $id('v27HistOut').innerHTML=hint('復原堆疊 '+undoStack.length+'｜重做堆疊 '+redoStack.length+
+  '｜標籤歷史 '+r.entries.length+' 項')+
+  (r.entries.length?r.entries.map(e=>hint('🕘 '+esc(e.label)+'｜'+esc(e.summary.title)+
+   '｜片段 '+e.summary.clips+' 字幕 '+e.summary.cues+' '+esc(e.summary.format)+' '+esc(e.summary.quality)+
+   ' <button class="chip v27histPrev" data-i="'+e.index+'">預覽</button>'+
+   ' <button class="chip v27histJump" data-i="'+e.index+'">跳去呢度</button>')).join('')
+   :hint('未有標籤歷史；撳「記錄目前狀態」開始。'));
+ $id('v27HistOut').querySelectorAll('.v27histPrev').forEach(b=>b.onclick=()=>{
+  const p=C.historyOpsV27(hist,'preview',{index:+b.dataset.i,current:P});
+  $id('v27HistOut').insertAdjacentHTML('afterbegin',hint('👁 '+esc(p.note)+'｜片段變化 '+
+   p.preview.clipDelta+'｜字幕變化 '+p.preview.cueDelta));});
+ $id('v27HistOut').querySelectorAll('.v27histJump').forEach(b=>b.onclick=()=>{
+  hist=C.historyOpsV27(hist,'push',{label:'跳轉前自動備份',state:P}).entries;
+  const j=C.historyOpsV27(hist,'jump',{index:+b.dataset.i,current:P});
+  if(j.ok){snapshot();P=Object.assign(defaultProject(),j.state);commit();
+   store('ec-v27-history',hist);paint();renderHist();
+   $id('v27HistOut').insertAdjacentHTML('afterbegin',hint('✓ '+esc(j.note)));}});};
+$id('v27HistBtn').onclick=()=>{
+ hist=C.historyOpsV27(hist,'push',{label:'手動記錄 '+(P.title||'未命名'),state:P}).entries;
+ store('ec-v27-history',hist);renderHist();};
+$id('v27HistList').onclick=renderHist;
+function renderPresets(){
+ const r=C.presetOpsV27(presets,'list');presets=r.presets;
+ $id('v27PresetOut').innerHTML=r.presets.map(x=>hint((x.pinned?'📌 ':'')+esc(x.name)+
+  '｜'+esc(x.platform)+' '+esc(x.format)+' '+esc(x.quality)+' '+x.fps+'fps'+
+  ' <button class="chip v27presetApply" data-id="'+esc(x.id)+'">套用</button>'+
+  ' <button class="chip v27presetPin" data-id="'+esc(x.id)+'">'+(x.pinned?'取消置頂':'置頂')+'</button>'+
+  (x.builtin?'':' <button class="chip v27presetDel" data-id="'+esc(x.id)+'">刪除</button>'))).join('');
+ const bind=(cls,fn)=>$id('v27PresetOut').querySelectorAll(cls).forEach(b=>b.onclick=()=>fn(b.dataset.id));
+ bind('.v27presetApply',id=>{const a=C.presetOpsV27(presets,'apply',{id});
+  if(a.ok){snapshot();Object.assign(P,a.applied);commit();paint();
+   $id('v27PresetOut').insertAdjacentHTML('afterbegin',hint('✓ '+esc(a.note)));}});
+ bind('.v27presetPin',id=>{presets=C.presetOpsV27(presets,'pin',{id}).presets;
+  store('ec-v27-presets',presets);renderPresets();});
+ bind('.v27presetDel',id=>{presets=C.presetOpsV27(presets,'remove',{id}).presets;
+  store('ec-v27-presets',presets);renderPresets();});}
+$id('v27PresetSave').onclick=()=>{
+ const name=$id('v27PresetName').value.trim()||('自訂 '+(P.format||'9:16'));
+ presets=C.presetOpsV27(presets,'add',{preset:{name,platform:P.platform,format:P.format,
+  quality:P.quality,fps:P.fps,subMode:P.subMode}}).presets;
+ store('ec-v27-presets',presets);renderPresets();};
+$id('v27PresetExport').onclick=()=>{
+ const r=C.presetOpsV27(presets,'export');
+ downloadText('cantonreel-export-presets.json',r.json,'application/json');
+ $id('v27PresetOut').insertAdjacentHTML('afterbegin',hint('✓ '+esc(r.note)));};
+$id('v27PresetImport').onclick=()=>$id('v27PresetFile').click();
+$id('v27PresetFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ const r=C.presetOpsV27(presets,'import',{json:await f.text()});
+ presets=r.presets;store('ec-v27-presets',presets);renderPresets();
+ if(!r.ok)$id('v27PresetOut').insertAdjacentHTML('afterbegin',hint('⚠ '+esc(r.note)));
+ e.target.value='';};
+$id('v27SearchBtn').onclick=()=>{
+ const snaps=load('ec-snaps',[]).map((s,i)=>Object.assign({id:'snap-'+i},
+  s.project||s.state||s));
+ const r=C.projectSearchV27([Object.assign({id:'current'},P)].concat(snaps),
+  $id('v27SearchQ').value);
+ $id('v27SearchOut').innerHTML=hint(esc(r.note)+'｜命中 '+r.total)+
+  (r.hits.length?r.hits.map(h=>hint('🔎 '+esc(h.projectTitle)+'｜'+esc(h.field)+'｜'+
+   esc(h.time)+' <button class="chip v27seek" data-t="'+h.t+'">跳去</button> '+esc(h.snippet))).join('')
+   :hint('冇命中；試吓短啲關鍵字。'));
+ $id('v27SearchOut').querySelectorAll('.v27seek').forEach(b=>b.onclick=()=>{
+  playhead=+b.dataset.t;$id('essenceCard').scrollIntoView({behavior:'smooth'});});};
+let proofPlan=null;
+$id('v27ProofBtn').onclick=()=>{
+ proofPlan=C.batchProofV27(P.subTracks||[]);
+ $id('v27ProofOut').innerHTML=hint(esc(proofPlan.note)+'｜建議 '+proofPlan.suggestions.length+
+  ' 項｜經文/鎖定跳過 '+proofPlan.lockedSkipped+' 句')+
+  (proofPlan.suggestions.length?proofPlan.suggestions.map(s=>
+   '<label style="display:block;padding:6px 0"><input type="checkbox" class="v27proof" value="'+esc(s.id)+'" checked> '+
+   esc(s.label)+'｜'+C.fmtTime(s.start)+'｜'+esc(s.before)+' → '+esc(s.after)+'</label>').join('')
+   :hint('✅ 冇校對建議。'));};
+$id('v27ProofApply').onclick=()=>{
+ const ids=[...$id('v27ProofOut').querySelectorAll('.v27proof:checked')].map(x=>x.value);
+ if(!ids.length){$id('v27ProofOut').insertAdjacentHTML('afterbegin',hint('未剔選任何建議。'));return;}
+ snapshot();const r=C.applyProofV27(P.subTracks||[],ids);P.subTracks=r.tracks;commit();
+ $id('v27ProofOut').innerHTML=hint('✓ 已套用 '+r.applied+' 項，跳過 '+r.skipped+
+  ' 項，經文/鎖定保護 '+r.lockedSkipped+' 句。');};
+$id('v27ReadBtn').onclick=()=>{
+ const items=[];(P.subTracks||[]).forEach(tr=>(tr.cues||[]).forEach(c=>
+  items.push({text:c.text,t:c.start})));
+ (P.clips||[]).forEach(c=>{if(c.text)items.push({text:c.text,t:0});});
+ const r=C.readAloudQueueV27(items,{rate:+$id('v27Rate').value,
+  volume:+$id('v27Vol').value,
+  lang:lang==='en'?'en-US':lang==='zh-Hans'?'zh-CN':'yue-Hant-HK'});
+ if(!('speechSynthesis' in window)){
+  $id('v27ReadOut').innerHTML=hint('⚠ 呢部裝置瀏覽器唔支援系統朗讀；佇列已排 '+r.queue.length+' 句。');return;}
+ speechSynthesis.cancel();
+ r.queue.forEach(q=>{const u=new SpeechSynthesisUtterance(q.text);
+  u.lang=q.lang;u.rate=q.rate;u.volume=q.volume;speechSynthesis.speak(u);});
+ $id('v27ReadOut').innerHTML=hint('🔊 '+esc(r.note))+
+  hint('佇列 '+r.queue.length+' 句，估計約 '+r.totalEstSec+' 秒，語速 ×'+r.rate);};
+$id('v27ReadStop').onclick=()=>{if('speechSynthesis' in window)speechSynthesis.cancel();
+ $id('v27ReadOut').innerHTML=hint('⏹ 已停止朗讀。');};
+function renderTut(){
+ const r=C.tutorialProgressV27(tut,'list');tut=r.state;
+ $id('v27TutOut').innerHTML=hint(esc(r.note)+'｜'+r.doneCount+'/'+r.total+'（'+r.percent+'%）'+
+  (r.badge?' '+esc(r.badge):'')+(tut.skipped?'｜已跳過，可重看':''))+
+  r.steps.map(s=>'<label style="display:block;padding:6px 0"><input type="checkbox" class="v27tut" data-id="'+s.id+'"'+
+   (s.done?' checked':'')+'> '+esc(s.label)+'</label>').join('');
+ $id('v27TutOut').querySelectorAll('.v27tut').forEach(cb=>cb.onchange=()=>{
+  tut=C.tutorialProgressV27(tut,cb.checked?'done':'list',cb.dataset.id).state;
+  if(!cb.checked&&tut.done)delete tut.done[cb.dataset.id];
+  store('ec-v27-tutorial',tut);renderTut();});}
+$id('v27TutReset').onclick=()=>{tut=C.tutorialProgressV27(tut,'reset').state;
+ store('ec-v27-tutorial',tut);renderTut();};
+$id('v27TutSkip').onclick=()=>{tut=C.tutorialProgressV27(tut,'skip').state;
+ store('ec-v27-tutorial',tut);renderTut();};
+paint();
+$id('langSel').addEventListener('change',()=>setTimeout(paint,280));
+new MutationObserver(()=>paint()).observe(document.documentElement,
+ {attributes:true,attributeFilter:['lang']});
+},3400);
+</script>

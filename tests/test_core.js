@@ -1153,7 +1153,7 @@ ok('v2.1 security audit + dependencies + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v21Title', 'v21Cleanup', 'v21Scene', 'v21Speaker', 'v21Help', 'v21Security']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.6.0');
+  assert.strictEqual(C.VERSION, '2.7.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 ok('v2.2 security audit CSP + headers example', () => {
@@ -1199,7 +1199,7 @@ ok('v2.2 perf audit + seo meta + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v22Title', 'v22Name', 'v22Jyut', 'v22Live', 'v22Cover', 'v22Perf']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.6.0');
+  assert.strictEqual(C.VERSION, '2.7.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1264,7 +1264,7 @@ ok('v2.3 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v23Title', 'v23Narr', 'v23SubAnim', 'v23News', 'v23Tpl']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.6.0');
+  assert.strictEqual(C.VERSION, '2.7.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1340,7 +1340,7 @@ ok('v2.4 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v24Title', 'v24Qc', 'v24Lib', 'v24Batch', 'v24Import']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.6.0');
+  assert.strictEqual(C.VERSION, '2.7.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1410,7 +1410,7 @@ ok('v2.5 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v25Title', 'v25Text', 'v25Mixer', 'v25Gif', 'v25Cmd']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.6.0');
+  assert.strictEqual(C.VERSION, '2.7.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1462,7 +1462,7 @@ ok('v2.6 encrypted backup roundtrip wrong password no keys', async () => {
 ok('v2.6 naming template variables collision batch', () => {
   const one = C.namingTemplateV26('{date}_{project}_{platform}_{ratio}_{version}',
     { date: '2026-12-20', project: '講道 精華', platform: 'shorts', ratio: '9:16' }, []);
-  assert.strictEqual(one.name, '2026_12_20_講道_精華_shorts_9x16_v2.6.0.mp4');
+  assert.strictEqual(one.name, '2026_12_20_講道_精華_shorts_9x16_v2.7.0.mp4');
   const batch = C.namingBatchV26('{project}_{platform}',
     [{ project: '講道', platform: 'shorts' }, { project: '講道', platform: 'shorts' }],
     ['講道_shorts.mp4']);
@@ -1508,7 +1508,107 @@ ok('v2.6 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v26Title', 'v26Proxy', 'v26Health', 'v26Backup', 'v26Audit']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.6.0');
+  assert.strictEqual(C.VERSION, '2.7.0');
   console.log('   i18n keys per language:', counts[0]); });
 
-console.log('\nV2.6 total core tests: ' + n);
+
+ok('v2.7 trial checklist toggle sample', () => {
+  let r = C.trialToggleV27({}, 'import');
+  assert.strictEqual(r.checklist.doneCount, 1);
+  r = C.trialToggleV27(r.state, 'import');
+  assert.strictEqual(r.checklist.doneCount, 0);
+  assert.ok(!C.trialToggleV27({}, 'nope').ok);
+  const s = C.trialSampleV27();
+  assert.ok(s.project.clips.length >= 2 && s.checklist.total === 8); });
+ok('v2.7 issue report redacts privacy', () => {
+  const r = C.issueReportV27({ device: 'mail a@b.com 91234567 /home/kenny/x',
+    actual: 'key ' + 'sk-' + '1'.repeat(24) + ' failed', trial: { done: { import: true } } });
+  assert.ok(!r.text.includes('a@b.com') && !r.text.includes('91234567'));
+  assert.ok(!r.text.includes('/home/kenny') && !/sk-[A-Za-z0-9]{20}/.test(r.text));
+  assert.ok(r.text.includes('1/8')); });
+ok('v2.7 perf modes recommend', () => {
+  assert.strictEqual(C.perfModeV27({ mobile: true, hardwareConcurrency: 4 }).recommended, 'low');
+  assert.strictEqual(C.perfModeV27({ hardwareConcurrency: 8, deviceMemory: 16 }).recommended, 'high');
+  assert.strictEqual(C.perfModeV27({}).recommended, 'balanced');
+  const chosen = C.perfModeV27({ mobile: true }, 'high');
+  assert.strictEqual(chosen.mode.id, 'high');
+  assert.ok(C.perfModeV27({ media: [{ sizeMB: 3000 }] }).memory.level === 'high'); });
+ok('v2.7 history list preview jump', () => {
+  let h = C.historyOpsV27([], 'push', { label: '初版', state: { title: 'A', clips: [] } }).entries;
+  h = C.historyOpsV27(h, 'push', { label: '加片', state: { title: 'A',
+    clips: [{ in: 0, out: 5 }], subTracks: [{ cues: [{ text: 'x' }] }] } }).entries;
+  const list = C.historyOpsV27(h, 'list');
+  assert.strictEqual(list.entries.length, 2);
+  assert.strictEqual(list.entries[1].summary.clips, 1);
+  const prev = C.historyOpsV27(h, 'preview', { index: 0, current: h[1].state });
+  assert.strictEqual(prev.preview.clipDelta, -1);
+  assert.strictEqual(prev.state, undefined);
+  const jump = C.historyOpsV27(h, 'jump', { index: 0, current: h[1].state });
+  assert.ok(jump.ok && jump.state.title === 'A');
+  assert.ok(!C.historyOpsV27(h, 'jump', { index: 9 }).ok); });
+ok('v2.7 export presets pin apply export import', () => {
+  let r = C.presetOpsV27(null, 'list');
+  assert.ok(r.presets[0].pinned);
+  r = C.presetOpsV27(r.presets, 'add', { preset: { id: 'mine', name: '教會直片',
+    format: '9:16', quality: '720p', fps: 25, apiKey: 'should-drop' } });
+  const mine = r.presets.find(x => x.id === 'mine');
+  assert.ok(mine && !('apiKey' in mine));
+  const applied = C.presetOpsV27(r.presets, 'apply', { id: 'mine' });
+  assert.strictEqual(applied.applied.quality, '720p');
+  const exp = C.presetOpsV27(r.presets, 'export');
+  assert.ok(!exp.json.includes('preset-shorts'));
+  const imp = C.presetOpsV27(null, 'import', { json: exp.json });
+  assert.ok(imp.ok && imp.presets.some(x => x.id === 'mine'));
+  assert.ok(!C.presetOpsV27(null, 'import', { json: '{bad' }).ok);
+  const del = C.presetOpsV27(r.presets, 'remove', { id: 'preset-shorts' });
+  assert.ok(del.presets.some(x => x.id === 'preset-shorts')); });
+ok('v2.7 cross project search', () => {
+  const projects = [{ id: 'p1', title: '信心講道', tags: ['教會'],
+      transcript: '今日講信心同盼望', clips: [{ name: '開場', text: '金句信心', timelineStart: 12 }],
+      subTracks: [{ cues: [{ text: '信心唔係感覺', start: 83.5 }] }] },
+    { id: 'p2', title: '教學', subTracks: [{ cues: [{ text: '信心練習', start: 5 }] }] }];
+  const r = C.projectSearchV27(projects, '信心');
+  assert.ok(r.total >= 5);
+  assert.ok(r.hits.some(h => h.projectId === 'p2' && h.t === 5));
+  assert.ok(r.hits.some(h => h.field === 'subtitle' && h.time === '1:23'));
+  assert.strictEqual(C.projectSearchV27(projects, '').hits.length, 0); });
+ok('v2.7 batch proof skips scripture and locked', () => {
+  const tracks = [{ cues: [
+    { id: 'a', start: 0, text: '信心信心，，慢慢嚟  。' },
+    { id: 'b', start: 3, text: '約翰福音 3:16 信心信心，，' },
+    { id: 'c', start: 6, text: '感恩感恩，，', locked: true },
+    { id: 'd', start: 9, text: '等 ５ 秒，畀 100 %' }] }];
+  const plan = C.batchProofV27(tracks);
+  assert.strictEqual(plan.lockedSkipped, 2);
+  assert.ok(plan.suggestions.length >= 3);
+  assert.ok(plan.suggestions.every(s => s.cueIndex !== 1 && s.cueIndex !== 2));
+  const one = plan.suggestions[0];
+  const applied = C.applyProofV27(tracks, [one.id]);
+  assert.strictEqual(applied.applied, 1);
+  assert.strictEqual(applied.tracks[0].cues[1].text, tracks[0].cues[1].text); });
+ok('v2.7 read aloud queue', () => {
+  const r = C.readAloudQueueV27([{ text: '記住呢句金句', t: 0 }, '', { text: '慢慢嚟' }],
+    { rate: 3, volume: 2 });
+  assert.strictEqual(r.queue.length, 2);
+  assert.strictEqual(r.rate, 2); assert.strictEqual(r.volume, 1);
+  assert.ok(r.totalEstSec > 0 && r.note.includes('系統語音')); });
+ok('v2.7 tutorial progress badge skip reset', () => {
+  let s = {};
+  ['import', 'settings', 'keywords', 'essence', 'export'].forEach(id => {
+    s = C.tutorialProgressV27(s, 'done', id).state; });
+  const done = C.tutorialProgressV27(s, 'list');
+  assert.ok(done.complete && done.badge.includes('完成') && done.percent === 100);
+  const skipped = C.tutorialProgressV27({}, 'skip');
+  assert.ok(skipped.state.skipped && !skipped.complete);
+  const reset = C.tutorialProgressV27(s, 'reset');
+  assert.strictEqual(reset.doneCount, 0); });
+ok('v2.7 i18n/version', () => {
+  const I = require('../i18n.js').T;
+  const counts = Object.values(I).map(x => Object.keys(x).length);
+  assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
+  ['v27Title', 'v27Trial', 'v27Perf', 'v27Hist', 'v27Preset', 'v27Search', 'v27Proof',
+   'v27Read', 'v27Tut'].forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
+  assert.strictEqual(C.VERSION, '2.7.0');
+  console.log('   i18n keys per language:', counts[0]); });
+
+console.log('\nV2.7 total core tests: ' + n);
