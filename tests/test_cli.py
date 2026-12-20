@@ -1026,3 +1026,34 @@ class TestV24(unittest.TestCase):
     def test_qc_missing_file(self):
         r = ec.qc_media("/nonexistent/nope.mp4")
         self.assertFalse(r["ok"])
+
+
+class TestV25(unittest.TestCase):
+    def test_mixer_filters_solo_eq(self):
+        r = ec.mixer_filters({"voice": {"eq": "voice"}, "music": {},
+                              "narration": {"solo": True}, "sfx": {"mute": True}})
+        by = {x["id"]: x for x in r["tracks"]}
+        self.assertTrue(by["voice"]["muted"])
+        self.assertFalse(by["narration"]["muted"])
+        r2 = ec.mixer_filters({"voice": {"eq": "voice", "pan": -0.5}})
+        self.assertIn("equalizer", r2["tracks"][0]["ffmpeg"])
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg required")
+    def test_animated_image_and_audio_edition(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            src = os.path.join(td, "src.mp4")
+            subprocess.run(["ffmpeg", "-y", "-f", "lavfi",
+                            "-i", "testsrc=size=360x640:rate=12:duration=2",
+                            "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+                            "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                            "-c:a", "aac", src],
+                           capture_output=True, check=True)
+            gif = os.path.join(td, "clip.gif")
+            r = ec.animated_image(src, gif, "gif", 240, 10, 0, 1.5)
+            self.assertTrue(r["ok"] and r["size"] > 0 and r["width"] == 240)
+            mp3 = os.path.join(td, "podcast.mp3")
+            a = ec.audio_edition(src, mp3, "mp3", 96, "測試",
+                                 [{"start": 0, "title": "開場"}])
+            self.assertTrue(a["ok"] and a["size"] > 0)
+            self.assertTrue(a["cover"] and os.path.isfile(a["cover"]))
+            self.assertEqual(a["chapters"], 1)

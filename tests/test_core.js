@@ -1153,7 +1153,7 @@ ok('v2.1 security audit + dependencies + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v21Title', 'v21Cleanup', 'v21Scene', 'v21Speaker', 'v21Help', 'v21Security']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.4.0');
+  assert.strictEqual(C.VERSION, '2.5.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 ok('v2.2 security audit CSP + headers example', () => {
@@ -1199,7 +1199,7 @@ ok('v2.2 perf audit + seo meta + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v22Title', 'v22Name', 'v22Jyut', 'v22Live', 'v22Cover', 'v22Perf']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.4.0');
+  assert.strictEqual(C.VERSION, '2.5.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1264,7 +1264,7 @@ ok('v2.3 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v23Title', 'v23Narr', 'v23SubAnim', 'v23News', 'v23Tpl']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.4.0');
+  assert.strictEqual(C.VERSION, '2.5.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1340,7 +1340,77 @@ ok('v2.4 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v24Title', 'v24Qc', 'v24Lib', 'v24Batch', 'v24Import']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.4.0');
+  assert.strictEqual(C.VERSION, '2.5.0');
   console.log('   i18n keys per language:', counts[0]); });
 
-console.log('\nV2.4 total core tests: ' + n);
+
+
+ok('v2.5 text edit delete mark reorder undo', () => {
+  const cues = [{ start: 0, end: 2, text: '開場金句' }, { start: 2, end: 4, text: '贅詞嗯' },
+    { start: 4, end: 7, text: '信心重點' }];
+  const r = C.textEditV25(cues, { deleteIds: ['cue-2'], search: '金句', order: ['cue-3', 'cue-1'] });
+  assert.deepStrictEqual(r.marked, ['cue-1']);
+  assert.deepStrictEqual(r.segments.map(x => x.id), ['cue-3', 'cue-1']);
+  assert.strictEqual(r.totalSec, 5);
+  assert.strictEqual(r.original[1].text, '贅詞嗯');
+  const back = C.textEditV25(cues, r.undo);
+  assert.strictEqual(back.segments.length, 3); });
+ok('v2.5 mixer solo pan eq ducking', () => {
+  const r = C.mixerV25({ voice: { volumeDb: 0, pan: -0.5, eq: 'voice' },
+    music: { volumeDb: -12 }, narration: { solo: true }, sfx: { mute: true } },
+    { voiceRanges: [{ start: 5, end: 10 }] });
+  assert.ok(r.tracks.find(x => x.id === 'voice').muted);
+  assert.ok(!r.tracks.find(x => x.id === 'narration').muted);
+  assert.ok(r.tracks.find(x => x.id === 'sfx').muted);
+  assert.ok(r.duckCurve.some(x => x.musicDb === -22));
+  const r2 = C.mixerV25({ voice: { eq: 'voice' } });
+  assert.ok(r2.tracks[0].ffmpeg.includes('equalizer')); });
+ok('v2.5 animated image estimate warnings', () => {
+  const g = C.animatedImagePlanV25({ format: 'gif', width: 480, fps: 12, durSec: 3 });
+  assert.strictEqual(g.height, 854); assert.strictEqual(g.frames, 36);
+  const big = C.animatedImagePlanV25({ format: 'gif', width: 1080, fps: 30, durSec: 20 });
+  assert.ok(big.warnings.length >= 1);
+  const w = C.animatedImagePlanV25({ format: 'webp', width: 480, fps: 12, durSec: 3 });
+  assert.ok(w.estBytes < g.estBytes); });
+ok('v2.5 quote wall select brand zip', () => {
+  const r = C.quoteWallV25([{ id: 'a', text: '信心係所望之事嘅實底' },
+    { id: 'b', text: '感恩每一天' }], { color: '#123456' }, { selected: ['a'] });
+  assert.strictEqual(r.cards.length, 2); assert.strictEqual(r.chosen, 1);
+  assert.deepStrictEqual(r.zipEntries, ['quote-wall-01.png']);
+  assert.strictEqual(r.cards[0].color, '#123456'); });
+ok('v2.5 auto chapters titles timecodes', () => {
+  const cues = [];
+  for (let i = 0; i < 20; i++) cues.push({ start: i * 30, end: i * 30 + 25,
+    text: i < 10 ? '信心 盼望 信心' : '感恩 喜樂 感恩' });
+  const r = C.autoChapterTitlesV25(cues, { count: 2 });
+  assert.strictEqual(r.chapters.length, 2);
+  assert.ok(r.chapters[0].title.includes('信心'));
+  assert.ok(r.timecodes.startsWith('00:00 '));
+  assert.strictEqual(C.autoChapterTitlesV25([]).chapters.length, 0); });
+ok('v2.5 style wall contrast apply data', () => {
+  const r = C.subtitleStyleWallV25({});
+  assert.strictEqual(r.rows.length, C.SUB_STYLE_PRESETS.length);
+  assert.ok(r.rows.every(x => x.sample && x.contrast != null));
+  assert.ok(r.recommended); });
+ok('v2.5 audio edition metadata estimate', () => {
+  const r = C.audioEditionPlanV25({ format: 'm4a', durSec: 600, title: '講道',
+    chapters: [{ start: 0, title: '開場' }, { start: 300, title: '重點' }] });
+  assert.strictEqual(r.format, 'm4a'); assert.ok(r.estMB > 9);
+  assert.ok(r.metadata.includes('[CHAPTER]') && r.metadata.includes('title=重點'));
+  assert.strictEqual(r.cover.w, 1400); });
+ok('v2.5 command palette search recent conflicts', () => {
+  const r = C.commandPaletteV25('混音', { recentProjects: [{ title: '講道一' }],
+    customShortcuts: { a: 'Ctrl+K', b: 'ctrl+k' } });
+  assert.ok(r.hits.some(x => x.id === 'mixer'));
+  assert.strictEqual(r.recent[0].title, '講道一');
+  assert.strictEqual(r.conflicts.length, 1); });
+ok('v2.5 i18n/version', () => {
+  const I = require('../i18n.js').T;
+  const counts = Object.values(I).map(x => Object.keys(x).length);
+  assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
+  ['v25Title', 'v25Text', 'v25Mixer', 'v25Gif', 'v25Cmd']
+    .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
+  assert.strictEqual(C.VERSION, '2.5.0');
+  console.log('   i18n keys per language:', counts[0]); });
+
+console.log('\nV2.5 total core tests: ' + n);

@@ -88,7 +88,7 @@ label{max-width:100%}
 </header>
 <main id="main">
  <section class="card" id="essenceCard" style="border:2px solid var(--acc)">
-  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.4.0</span></h2>
+  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.5.0</span></h2>
   <p class="hint" data-ess="v15Hint"></p>
   <div class="chips" role="navigation" aria-label="essence steps">
    <button class="chip" data-essgo="essS1" data-ess="essStep1"></button>
@@ -649,7 +649,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'2.4.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'2.5.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true,trimStart:0,offset:0,licence:''},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -4514,4 +4514,134 @@ $id('langSel').addEventListener('change',()=>setTimeout(paint,280));
 new MutationObserver(()=>paint()).observe(document.documentElement,
  {attributes:true,attributeFilter:['lang']});
 },2800);
+</script>
+
+<script>
+/* v2.5 text edit / mixer / animated image / quote wall / chapters / style wall / audio edition / command palette */
+setTimeout(function(){
+'use strict';
+const $id=id=>document.getElementById(id);
+if(!$id('essenceCard')||$id('v25Card'))return;
+const card=document.createElement('section');card.className='card';card.id='v25Card';
+card.style.border='2px solid var(--acc)';
+card.innerHTML='<h2>✂️ <span data-v25="v25Title"></span> <span class="badge">v2.5.0</span></h2>'+
+ '<p class="hint" data-v25="v25Hint"></p>'+
+ '<details open><summary data-v25="v25Text"></summary><input id="v25TextQ" style="width:100%">'+
+ '<div class="chips"><button id="v25TextBtn"></button><button id="v25TextUndo"></button></div>'+
+ '<div id="v25TextList"></div><div id="v25TextOut" role="status"></div></details>'+
+ '<details><summary data-v25="v25Mixer"></summary><div id="v25MixerRows"></div>'+
+ '<div class="chips"><button id="v25MixerBtn"></button></div><div id="v25MixerOut" role="status"></div></details>'+
+ '<details><summary data-v25="v25Gif"></summary><div class="chips">'+
+ '<select id="v25GifFmt"><option value="gif">GIF</option><option value="webp">WebP</option></select>'+
+ '<select id="v25GifW"><option>320</option><option selected>480</option><option>720</option></select>'+
+ '<select id="v25GifFps"><option>8</option><option selected>12</option><option>20</option></select>'+
+ '<button id="v25GifBtn"></button></div><div id="v25GifOut" role="status"></div></details>'+
+ '<details><summary data-v25="v25Wall"></summary><div class="chips"><button id="v25WallBtn"></button></div>'+
+ '<div id="v25WallOut" role="status"></div></details>'+
+ '<details><summary data-v25="v25Chap"></summary><div class="chips"><button id="v25ChapBtn"></button></div>'+
+ '<div id="v25ChapOut" role="status"></div></details>'+
+ '<details><summary data-v25="v25Style"></summary><div class="chips"><button id="v25StyleBtn"></button></div>'+
+ '<div id="v25StyleOut" role="status"></div></details>'+
+ '<details><summary data-v25="v25Audio"></summary><div class="chips">'+
+ '<select id="v25AudioFmt"><option value="mp3">MP3</option><option value="m4a">M4A</option></select>'+
+ '<button id="v25AudioBtn"></button></div><div id="v25AudioOut" role="status"></div></details>'+
+ '<details><summary data-v25="v25Cmd"></summary><input id="v25CmdQ" style="width:100%">'+
+ '<div class="chips"><button id="v25CmdBtn"></button></div><div id="v25CmdOut" role="status"></div></details>';
+const anchor=$id('v24Card')||$id('essenceCard');anchor.after(card);
+function hint(h){return '<p class="hint">'+h+'</p>';}
+function cues(){return (P.subTracks||[]).flatMap(x=>x.cues||[]);}
+function paint(){
+ card.querySelectorAll('[data-v25]').forEach(el=>el.textContent=t(el.dataset.v25));
+ [['v25TextBtn','v25TextBtn'],['v25TextUndo','v25TextUndo'],['v25MixerBtn','v25MixerBtn'],
+  ['v25GifBtn','v25GifBtn'],['v25WallBtn','v25WallBtn'],['v25ChapBtn','v25ChapBtn'],
+  ['v25StyleBtn','v25StyleBtn'],['v25AudioBtn','v25AudioBtn'],['v25CmdBtn','v25CmdBtn']]
+  .forEach(([id,k])=>{const el=$id(id);if(el)el.textContent=t(k);});
+ $id('v25TextQ').placeholder=t('v25TextPh');$id('v25CmdQ').placeholder=t('v25CmdPh');
+ const list=cues().slice(0,30);
+ $id('v25TextList').innerHTML=list.length?list.map((c,i)=>
+  '<label class="hint" style="display:block"><input type="checkbox" class="v25del" value="cue-'+(i+1)+'"> 刪｜'+
+  C.fmtTime(c.start)+' '+esc(String(c.text||'').slice(0,60))+'</label>').join('')
+  :hint('未有逐字稿字幕，先匯入字幕或用桌面 --transcribe。');
+ const names={voice:'人聲',music:'音樂',narration:'旁白',sfx:'音效'};
+ $id('v25MixerRows').innerHTML=C.MIXER_TRACKS_V25.map(k=>
+  '<div class="hint"><b>'+names[k]+'</b> 音量 <input type="range" min="-40" max="6" value="'+(k==='music'?-12:0)+'" id="v25vol-'+k+'" style="width:34%">'+
+  ' 聲像 <input type="range" min="-100" max="100" value="0" id="v25pan-'+k+'" style="width:22%">'+
+  ' <label><input type="checkbox" id="v25mute-'+k+'">靜音</label>'+
+  ' <label><input type="checkbox" id="v25solo-'+k+'">獨奏</label>'+
+  ' <select id="v25eq-'+k+'">'+Object.keys(C.EQ_PRESETS_V25).map(e=>'<option value="'+e+'">'+C.EQ_PRESETS_V25[e].label+'</option>').join('')+'</select></div>').join('');
+}
+$id('v25TextBtn').onclick=()=>{
+ const del=[...card.querySelectorAll('.v25del:checked')].map(x=>x.value);
+ const r=C.textEditV25(cues(),{deleteIds:del,search:$id('v25TextQ').value,markAction:'mark'});
+ P.textEditV25={segments:r.segments,deleted:r.deleted};save();
+ $id('v25TextOut').innerHTML=hint(esc(r.note))+
+  hint('標記命中 '+r.marked.length+' 句｜保留 '+r.segments.length+' 段｜刪除 '+r.deleted.length+' 段｜預覽總長 '+r.totalSec+' 秒')+
+  r.segments.slice(0,10).map(x=>hint('✂️ '+C.fmtTime(x.previewStart)+' ← 原片 '+C.fmtTime(x.sourceStart)+' '+esc(x.text.slice(0,50)))).join('');};
+$id('v25TextUndo').onclick=()=>{P.textEditV25=null;save();
+ card.querySelectorAll('.v25del').forEach(x=>x.checked=false);
+ $id('v25TextOut').innerHTML=hint('✓ 已還原全部句子，剪切清單清除。');};
+$id('v25MixerBtn').onclick=()=>{
+ const tracks={};C.MIXER_TRACKS_V25.forEach(k=>tracks[k]={
+  volumeDb:+$id('v25vol-'+k).value,pan:+$id('v25pan-'+k).value/100,
+  mute:$id('v25mute-'+k).checked,solo:$id('v25solo-'+k).checked,eq:$id('v25eq-'+k).value});
+ const r=C.mixerV25(tracks,{voiceRanges:cues().slice(0,5).map(c=>({start:c.start,end:c.end}))});
+ P.mixerV25=tracks;save();
+ $id('v25MixerOut').innerHTML=hint(esc(r.note))+
+  r.tracks.map(x=>hint('🎚️ '+x.id+'｜'+x.volumeDb+'dB｜pan '+x.pan+(x.muted?'｜靜音':'')+'｜EQ '+x.eq)).join('')+
+  hint('音樂 ducking '+r.duckDb+'dB，曲線點 '+r.duckCurve.length+' 個；桌面同一 filter 真混音。');};
+$id('v25GifBtn').onclick=()=>{
+ const r=C.animatedImagePlanV25({format:$id('v25GifFmt').value,width:+$id('v25GifW').value,
+  fps:+$id('v25GifFps').value,durSec:Math.min(10,C.timelineDur(P.clips)||3),ratio:P.format||'9:16'});
+ $id('v25GifOut').innerHTML=hint(esc(r.note))+
+  hint('🖼️ '+r.format.toUpperCase()+' '+r.width+'×'+r.height+'｜'+r.fps+'fps｜'+r.frames+' 幀｜預計 '+r.estMB+'MB')+
+  r.warnings.map(w=>hint('⚠ '+esc(w))).join('')+hint(esc(r.desktop));};
+$id('v25WallBtn').onclick=()=>{
+ const items=cues().filter(c=>String(c.text||'').length>=6).slice(0,12);
+ const r=C.quoteWallV25(items,P.brandKit||{});
+ P.quoteWallV25=r.zipEntries;save();
+ $id('v25WallOut').innerHTML=hint(esc(r.note))+
+  hint('金句 '+r.cards.length+' 張，已揀 '+r.chosen+' 張入 '+esc(r.zipName))+
+  '<div style="display:flex;flex-wrap:wrap;gap:8px">'+r.cards.map(c=>
+   '<div style="flex:1 1 140px;max-width:220px;padding:12px;border-radius:12px;background:'+esc(c.color||'#22303a')+';color:#fff">'+
+   esc(c.text.slice(0,60))+(c.ref?'<br><small>'+esc(c.ref)+'</small>':'')+'</div>').join('')+'</div>';};
+$id('v25ChapBtn').onclick=()=>{
+ const r=C.autoChapterTitlesV25(cues(),{});
+ if(r.chapters.length){P.chaptersV25=r.chapters;save();}
+ $id('v25ChapOut').innerHTML=hint(esc(r.note))+
+  (r.chapters.length?r.chapters.map(c=>hint('📌 '+C.fmtTime(c.start)+' '+esc(c.title))).join('')+
+   hint('時間碼可複製：'+esc(r.timecodes.split('\n')[0])+' …'):hint('⚠ 未有逐字稿。'));};
+$id('v25StyleBtn').onclick=()=>{
+ const r=C.subtitleStyleWallV25({});
+ $id('v25StyleOut').innerHTML=hint(esc(r.note))+
+  '<div class="chips">'+r.rows.map(x=>'<button class="chip v25style" data-id="'+x.id+'" style="background:'+esc(x.bg)+';color:'+esc(x.color)+';padding:10px 14px">'+
+   esc(x.label)+'｜'+esc(x.sample)+(x.contrastOk?' ✓AA':' ⚠')+'</button>').join('')+'</div>'+
+  hint('推薦：'+esc(r.recommended));
+ $id('v25StyleOut').querySelectorAll('.v25style').forEach(b=>b.onclick=()=>{
+  snapshot();const a=C.applySubStyle(P,b.dataset.id);if(a.ok){P=a.project;commit();
+   $id('v25StyleOut').innerHTML+=hint('✓ 已套用 '+esc(a.preset.label));}});};
+$id('v25AudioBtn').onclick=()=>{
+ const r=C.audioEditionPlanV25({format:$id('v25AudioFmt').value,title:P.title,
+  durSec:C.timelineDur(P.clips),chapters:P.chaptersV25||P.chaptersV24||[]});
+ $id('v25AudioOut').innerHTML=hint(esc(r.note))+
+  hint('🎧 '+r.format.toUpperCase()+' '+r.bitrateKbps+'kbps｜預計 '+r.estMB+'MB｜封面 '+r.cover.w+'×'+r.cover.h+' 波形圖｜章節 '+r.chapters.length)+
+  hint(esc(r.desktop));};
+function cmd(){
+ const r=C.commandPaletteV25($id('v25CmdQ').value,
+  {recentProjects:[{title:P.title||'目前項目'}],customShortcuts:P.customShortcutsV25||{}});
+ $id('v25CmdOut').innerHTML=hint(esc(r.note))+
+  r.hits.slice(0,12).map(x=>'<div class="chips"><button class="chip v25cmd" data-card="'+esc(x.card)+'">'+esc(x.label)+'</button></div>').join('')+
+  hint('最近項目：'+r.recent.map(x=>esc(x.title)).join('｜'))+
+  hint('快捷鍵：'+r.shortcuts.map(x=>esc(x.keys)+' '+esc(x.action)).join('｜'))+
+  (r.conflicts.length?hint('⚠ 快捷鍵衝突 '+r.conflicts.length+' 組'):'');
+ $id('v25CmdOut').querySelectorAll('.v25cmd').forEach(b=>b.onclick=()=>{
+  const el=$id(b.dataset.card);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});});}
+$id('v25CmdBtn').onclick=cmd;
+document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();
+  card.scrollIntoView({behavior:'smooth'});$id('v25CmdQ').focus();}});
+paint();
+$id('langSel').addEventListener('change',()=>setTimeout(paint,280));
+new MutationObserver(()=>paint()).observe(document.documentElement,
+ {attributes:true,attributeFilter:['lang']});
+},3000);
 </script>

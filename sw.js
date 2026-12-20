@@ -1,5 +1,5 @@
-/* CantonReel Studio service worker v2.4.0 — app shell only, never media/keys */
-const CACHE = 'essencecut-v2.4.0';
+/* CantonReel Studio service worker v2.5.0 — app shell only, never media/keys */
+const CACHE = 'essencecut-v2.5.0';
 const SHELL = ['./', './index.html', './core.js', './i18n.js', './manifest.webmanifest'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

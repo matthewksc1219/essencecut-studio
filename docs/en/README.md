@@ -1,4 +1,6 @@
-# CantonReel Studio v2.4.0
+# CantonReel Studio v2.5.0
+
+> v2.5.0: text editing (transcript sentence delete/keep, search marking, reorder preview, restore; original wording untouched); multitrack mixer (voice/music/narration/SFX volume, pan, mute/solo, EQ presets, ducking curve; same FFmpeg filters on desktop); animated image export (GIF/WebP size estimate, real desktop output); quote wall (batch cards, selection ZIP list, brand kit); auto chapter titles (editable, timecode export); subtitle style wall (side-by-side preview, one-tap apply, contrast check); audio cover (podcast MP3/M4A, waveform cover, chapter markers); shortcuts (command palette, recent projects, custom shortcut conflict check). Ad-free, MIT, GitHub only.
 
 > v2.4.0: export QC (black/freeze frames, subtitle safe area, sync estimate, loudness/peak, integrity + fixes; desktop `--qc` measures for real); local media library (index/search/tags/favourites, duplicate detection, unused hints, index only); batch projects (queued, failure-isolated, publish-pack checklists); render scheduling (desktop queue times, pause/resume, done-notification file; WebApp never fakes background rendering); multilingual sync (zh-Hant/zh-CN/en alignment, drift, missing translations, narration versions); chapter covers (three frame candidates, title safe area); score learning (local accept/reject weights, reasons, reset); import plus (pasted YouTube chapters without downloading, local podcast RSS list, batch SRT shifting). Ad-free, MIT, GitHub only.
 >

@@ -2133,6 +2133,85 @@ def qc_media(path):
             "grade": "pass" if score >= 90 else "review" if score >= 70 else "fail",
             "note": "QC 係偵測+量度，音畫同步同字幕安全區要人手/項目資料核對，唔代替逐幀檢查。"}
 
+
+def mixer_filters(tracks):
+    """v2.5 multitrack mixer -> per-track FFmpeg filter strings (voice/music/narration/sfx)."""
+    import math
+    eq_presets = {"flat": (0, 0, 0), "voice": (-2, 3, 2), "warm": (3, 0, -2),
+                  "bright": (-1, 1, 4), "podcast": (1, 2, 1)}
+    keys = ["voice", "music", "narration", "sfx"]
+    any_solo = any((tracks or {}).get(k, {}).get("solo") for k in keys)
+    rows = []
+    for k in keys:
+        t = (tracks or {}).get(k, {}) or {}
+        vol = max(-60, min(12, float(t.get("volumeDb", -12 if k == "music" else 0))))
+        pan = max(-1, min(1, float(t.get("pan", 0))))
+        muted = bool(t.get("mute")) or (any_solo and not t.get("solo"))
+        gain = 0 if muted else 10 ** (vol / 20)
+        left = round(gain * math.cos((pan + 1) * math.pi / 4), 3)
+        right = round(gain * math.sin((pan + 1) * math.pi / 4), 3)
+        bass, mid, treble = eq_presets.get(t.get("eq", "flat"), (0, 0, 0))
+        parts = [f"volume={vol:.1f}dB", f"pan=stereo|c0={left}*c0|c1={right}*c1"]
+        if bass: parts.append(f"bass=g={bass}")
+        if treble: parts.append(f"treble=g={treble}")
+        if mid: parts.append(f"equalizer=f=1200:width_type=o:width=1:g={mid}")
+        rows.append({"id": k, "volumeDb": vol, "pan": pan, "muted": muted,
+                     "ffmpeg": "anullsrc" if muted else ",".join(parts)})
+    return {"tracks": rows,
+            "ffmpegMix": f"amix=inputs={sum(1 for r in rows if not r['muted'])}:duration=longest:normalize=0",
+            "note": "獨奏時其他軌靜音；桌面同一 filter 真混音。"}
+
+def animated_image(src, out, fmt="gif", width=480, fps=12, start=0, dur=3):
+    """v2.5 real GIF/WebP export via FFmpeg palette (gif) / libwebp_anim (webp)."""
+    if not shutil.which("ffmpeg"):
+        raise RuntimeError("未找到 FFmpeg，請先安裝（--doctor 睇指引）")
+    width = max(120, min(1080, int(width))); fps = max(4, min(30, int(fps)))
+    vf = f"fps={fps},scale={width}:-2:flags=lanczos"
+    if fmt == "webp":
+        cmd = ["ffmpeg", "-y", "-ss", str(start), "-t", str(dur), "-i", src,
+               "-vf", vf, "-c:v", "libwebp_anim", "-loop", "0", "-an", out]
+    else:
+        cmd = ["ffmpeg", "-y", "-ss", str(start), "-t", str(dur), "-i", src,
+               "-filter_complex", f"[0:v]{vf},split[a][b];[a]palettegen[p];[b][p]paletteuse",
+               "-an", out]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0 or not os.path.isfile(out):
+        raise RuntimeError("動圖輸出失敗：" + (r.stderr or "")[-400:])
+    info = probe_media(out) or {}
+    return {"ok": True, "out": out, "format": fmt, "size": os.path.getsize(out),
+            "width": info.get("width"), "height": info.get("height"),
+            "note": "GIF 256 色；WebP 細啲但舊平台支援較弱。"}
+
+def audio_edition(src, out, fmt="mp3", bitrate=128, title="CantonReel 播客版", chapters=None):
+    """v2.5 podcast audio edition: MP3/M4A + waveform cover PNG + chapter metadata."""
+    if not shutil.which("ffmpeg"):
+        raise RuntimeError("未找到 FFmpeg，請先安裝（--doctor 睇指引）")
+    dur = probe_duration(src) or 0
+    meta_path = out + ".ffmeta.txt"
+    lines = [";FFMETADATA1", f"title={title}"]
+    chs = chapters or []
+    for i, c in enumerate(chs):
+        end = chs[i + 1]["start"] if i + 1 < len(chs) else (dur or c["start"] + 60)
+        lines += ["[CHAPTER]", "TIMEBASE=1/1000", f"START={int(c['start']*1000)}",
+                  f"END={int(end*1000)}", f"title={c.get('title','章節 '+str(i+1))}"]
+    open(meta_path, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+    codec = "libmp3lame" if fmt == "mp3" else "aac"
+    cmd = ["ffmpeg", "-y", "-i", src, "-i", meta_path, "-map", "0:a", "-map_metadata", "1",
+           "-c:a", codec, "-b:a", f"{int(bitrate)}k", out]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0 or not os.path.isfile(out):
+        raise RuntimeError("音訊版輸出失敗：" + (r.stderr or "")[-400:])
+    cover = os.path.splitext(out)[0] + "-cover.png"
+    subprocess.run(["ffmpeg", "-y", "-i", src, "-filter_complex",
+                    "[0:a]showwavespic=s=1400x1400:colors=0x2a9d8f[wave];"
+                    "color=c=0x22303a:s=1400x1400[bg];[bg][wave]overlay=0:500",
+                    "-frames:v", "1", cover],
+                   capture_output=True, text=True, encoding="utf-8", errors="replace")
+    return {"ok": True, "out": out, "format": fmt, "size": os.path.getsize(out),
+            "duration": probe_duration(out), "cover": cover if os.path.isfile(cover) else None,
+            "chapters": len(chs), "metadata": meta_path,
+            "note": "MP3/M4A＋波形封面＋章節標記；上載平台前自己確認。"}
+
 def media_library(folder):
     exts = {".mp4", ".mov", ".mkv", ".webm", ".mp3", ".wav", ".m4a", ".png", ".jpg", ".jpeg", ".srt", ".vtt"}
     items = []
@@ -2308,7 +2387,7 @@ def _force_utf8_stdio():
 def main(argv=None):
     _force_utf8_stdio()
     ap = argparse.ArgumentParser(description="CantonReel Studio desktop renderer / 精剪工坊桌面渲染")
-    ap.add_argument("--version", action="version", version="CantonReel Studio v2.4.0")
+    ap.add_argument("--version", action="version", version="CantonReel Studio v2.5.0")
     ap.add_argument("--project", help="project JSON exported from WebApp")
     ap.add_argument("--media-dir", default=".", help="folder containing source media files")
     ap.add_argument("--out", help="output .mp4/.mkv/.webm (or .srt/.json for --transcribe/--beats)")
@@ -2404,6 +2483,15 @@ def main(argv=None):
                     help="--scene-detect threshold 0-1")
     ap.add_argument("--silence-detect", metavar="MEDIA",
                     help="v2.1 FFmpeg silence ranges to JSON (suggestions only)")
+    ap.add_argument("--animated-image", metavar="VIDEO", help="v2.5 export GIF/WebP animated image to --out")
+    ap.add_argument("--anim-format", choices=["gif", "webp"], default="gif", help="--animated-image format")
+    ap.add_argument("--anim-width", type=int, default=480, help="--animated-image width px")
+    ap.add_argument("--anim-fps", type=int, default=12, help="--animated-image fps")
+    ap.add_argument("--anim-start", type=float, default=0, help="--animated-image start sec")
+    ap.add_argument("--anim-dur", type=float, default=3, help="--animated-image duration sec")
+    ap.add_argument("--audio-edition", metavar="MEDIA", help="v2.5 podcast MP3/M4A + waveform cover to --out")
+    ap.add_argument("--audio-format", choices=["mp3", "m4a"], default="mp3", help="--audio-edition format")
+    ap.add_argument("--mixer", metavar="JSON", help="v2.5 multitrack mixer plan JSON file")
     ap.add_argument("--tts-check", action="store_true", help="v2.3 detect free/local TTS tools (no auto-download)")
     ap.add_argument("--qc", metavar="FILE", help="v2.4 export QC report (black/freeze/loudness/peak/integrity)")
     ap.add_argument("--media-library", metavar="DIR", help="v2.4 local media index + duplicate detection")
@@ -2469,6 +2557,21 @@ def main(argv=None):
                              ensure_ascii=False, indent=2)); return 0
         except Exception as e:
             print(str(e), file=sys.stderr); return 2
+    if args.animated_image:
+        if not args.out: ap.error("--animated-image needs --out")
+        try:
+            print(json.dumps(animated_image(args.animated_image, args.out, args.anim_format,
+                args.anim_width, args.anim_fps, args.anim_start, args.anim_dur), ensure_ascii=False, indent=2)); return 0
+        except Exception as e:
+            print(str(e), file=sys.stderr); return 2
+    if args.audio_edition:
+        if not args.out: ap.error("--audio-edition needs --out")
+        try:
+            print(json.dumps(audio_edition(args.audio_edition, args.out, args.audio_format), ensure_ascii=False, indent=2)); return 0
+        except Exception as e:
+            print(str(e), file=sys.stderr); return 2
+    if args.mixer:
+        print(json.dumps(mixer_filters(json.load(open(args.mixer, encoding="utf-8"))), ensure_ascii=False, indent=2)); return 0
     if args.tts_check:
         print(json.dumps(tts_check(), ensure_ascii=False, indent=2)); return 0
     if args.qc:
