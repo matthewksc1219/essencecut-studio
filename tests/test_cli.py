@@ -991,3 +991,38 @@ class TestV23(unittest.TestCase):
             self.assertIn("volume=3.0dB", joined)
             ass = open(subs[0], encoding="utf-8").read()
             self.assertIn(r"\fscx104", ass)
+
+
+class TestV24(unittest.TestCase):
+    def test_chapters_rss_shift(self):
+        ch = ec.parse_youtube_chapters("00:00 開場\n01:30 重點\n1:02:03 總結")
+        self.assertEqual(len(ch["chapters"]), 3)
+        self.assertEqual(ch["chapters"][1]["end"], 3723)
+        rss = ec.podcast_rss('<rss><channel><item><title>第一集</title>'
+                             '<enclosure url="https://example.com/a.mp3"/></item></channel></rss>')
+        self.assertEqual(rss["items"][0]["title"], "第一集")
+        out = ec.shift_srt("1\n00:00:01,000 --> 00:00:02,000\n金句\n", 500)
+        self.assertIn("00:00:01,500 --> 00:00:02,500", out)
+        back = ec.shift_srt(out, -5000)
+        self.assertIn("00:00:00,000", back)
+
+    def test_media_library_duplicates(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            open(os.path.join(td, "a.mp4"), "wb").write(b"same-content")
+            open(os.path.join(td, "b.mp4"), "wb").write(b"same-content")
+            open(os.path.join(td, "c.mp4"), "wb").write(b"different!")
+            r = ec.media_library(td)
+            self.assertEqual(r["total"], 3)
+            self.assertEqual(len(r["duplicates"]), 1)
+
+    def test_batch_and_schedule(self):
+        b = ec.batch_projects([{"title": "A"}, {"title": "B", "missingMedia": ["x"]},
+                               {"title": "C", "error": "boom"}])
+        self.assertEqual([x["status"] for x in b["items"]], ["queued", "blocked", "failed"])
+        s = ec.render_schedule([{"title": "直片", "estSec": 60}], paused=True)
+        self.assertEqual(s["items"][0]["status"], "paused")
+        self.assertIn("唔扮背景", s["note"])
+
+    def test_qc_missing_file(self):
+        r = ec.qc_media("/nonexistent/nope.mp4")
+        self.assertFalse(r["ok"])

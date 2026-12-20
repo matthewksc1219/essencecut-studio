@@ -1153,7 +1153,7 @@ ok('v2.1 security audit + dependencies + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v21Title', 'v21Cleanup', 'v21Scene', 'v21Speaker', 'v21Help', 'v21Security']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.3.0');
+  assert.strictEqual(C.VERSION, '2.4.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 ok('v2.2 security audit CSP + headers example', () => {
@@ -1199,7 +1199,7 @@ ok('v2.2 perf audit + seo meta + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v22Title', 'v22Name', 'v22Jyut', 'v22Live', 'v22Cover', 'v22Perf']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.3.0');
+  assert.strictEqual(C.VERSION, '2.4.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1264,7 +1264,83 @@ ok('v2.3 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v23Title', 'v23Narr', 'v23SubAnim', 'v23News', 'v23Tpl']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '2.3.0');
+  assert.strictEqual(C.VERSION, '2.4.0');
   console.log('   i18n keys per language:', counts[0]); });
 
-console.log('\nV2.3 total core tests: ' + n);
+
+
+ok('v2.4 QC black freeze safe sync loudness integrity', () => {
+  const good = C.qcReportV24({ frames: [{ t: 0, luma: 90, hash: 'a' }, { t: 2, luma: 80, hash: 'b' }],
+    cues: [{ text: '金句' }], audio: { lufs: -16, peakDb: -2, syncOffsetSec: 0.05 },
+    file: { size: 102400, duration: 60, expectedDuration: 60 } });
+  assert.strictEqual(good.grade, 'pass'); assert.strictEqual(good.score, 100);
+  const bad = C.qcReportV24({ frames: [{ t: 0, luma: 0, hash: 'x' }, { t: 2, luma: 0, hash: 'x' },
+      { t: 4, luma: 0, hash: 'x' }],
+    cues: [{ text: '長'.repeat(50), yRatio: 0.97 }],
+    audio: { lufs: -8, peakDb: 0.5, syncOffsetSec: 0.8 },
+    file: { size: 0, duration: 10, expectedDuration: 60 } });
+  assert.strictEqual(bad.grade, 'fail');
+  assert.ok(bad.checks.every(c => c.level !== 'green' || c.fix === ''));
+  assert.ok(bad.checks.find(c => c.id === 'black').fix); });
+ok('v2.4 media library duplicates unused search tags', () => {
+  const r = C.mediaLibraryV24([
+    { id: 'a', name: '講道.mp4', size: 100, dur: 60, hash: 'h1', tags: ['講道'], favourite: true },
+    { id: 'b', name: '講道 (1).mp4', size: 100, dur: 60, hash: 'h1' },
+    { id: 'c', name: '敬拜.mp4', size: 200, dur: 30, tags: ['敬拜'] }],
+    { usedIds: ['a'], query: '講道' });
+  assert.strictEqual(r.duplicates.length, 1);
+  assert.deepStrictEqual(r.unused, ['b', 'c']);
+  assert.strictEqual(r.items.length, 2);
+  assert.ok(r.note.includes('唔上傳')); });
+ok('v2.4 batch projects isolate + schedule pause notification', () => {
+  const b = C.batchProjectsV24([{ title: 'A' }, { title: 'B', missingMedia: ['x.mp4'] },
+    { title: 'C', error: 'boom' }]);
+  assert.deepStrictEqual(b.items.map(x => x.status), ['queued', 'blocked', 'failed']);
+  assert.ok(b.items[0].publishPack.every(x => x.ready));
+  const s = C.renderScheduleV24([{ title: '直片', estSec: 60 }, { title: '橫片', estSec: 30 }],
+    { startAt: '2026-12-20T00:00:00Z', paused: true });
+  assert.ok(s.items.every(x => x.status === 'paused'));
+  assert.ok(s.items[1].scheduledAt > s.items[0].scheduledAt);
+  assert.ok(s.notification.text.includes('直片') && s.note.includes('唔扮背景')); });
+ok('v2.4 multilang alignment missing narration', () => {
+  const r = C.multilangAlignV24([
+    { lang: 'zh-Hant', cues: [{ start: 0, text: '金句' }, { start: 2, text: '信心' }] },
+    { lang: 'en', cues: [{ start: 0.1, text: 'Verse' }, { start: 3.5, text: '' }] }],
+    { narrationLangs: ['zh-Hant'] });
+  assert.ok(r.rows[0].aligned); assert.ok(!r.rows[1].aligned);
+  assert.strictEqual(r.rows[1].missing, 1);
+  assert.ok(r.narration[0].ready && !r.narration[1].ready); });
+ok('v2.4 chapter covers candidates safe filenames', () => {
+  const r = C.chapterCoversV24([{ start: 0, end: 100, title: '開場' },
+    { start: 100, end: 200, title: '長'.repeat(40) }], {});
+  assert.strictEqual(r.items[0].candidates.length, 3);
+  assert.ok(r.items[0].titleSafe); assert.ok(!r.items[1].titleSafe);
+  assert.strictEqual(r.items[1].fileName, 'chapter-02-cover.png'); });
+ok('v2.4 learning weights bounded reasons', () => {
+  const r = C.learnWeightsV24([{ accepted: true, features: ['keyword'] },
+    { accepted: true, features: ['keyword'] }, { accepted: false, features: ['brevity'] }]);
+  assert.strictEqual(r.weights.keyword, 1.24);
+  assert.strictEqual(r.weights.brevity, 0.88);
+  assert.ok(r.reasons.find(x => x.feature === 'keyword').label.includes('加重'));
+  const many = C.learnWeightsV24(Array(30).fill({ accepted: true, features: ['emotion'] }));
+  assert.strictEqual(many.weights.emotion, 2); });
+ok('v2.4 chapters rss parse + shift cues', () => {
+  const ch = C.parseYouTubeChaptersV24('00:00 開場\n01:30 重點\n1:02:03 總結\n唔係章節');
+  assert.strictEqual(ch.chapters.length, 3);
+  assert.strictEqual(ch.chapters[1].end, 3723);
+  const rss = C.podcastRssV24('<rss><channel><item><title>第一集</title>' +
+    '<enclosure url="https://example.com/a.mp3"/></item></channel></rss>');
+  assert.strictEqual(rss.items[0].title, '第一集');
+  assert.ok(rss.note.includes('唔自動下載'));
+  const shifted = C.shiftCuesV24([{ start: 1, end: 2, text: 'a' }], -2000);
+  assert.strictEqual(shifted[0].start, 0); });
+ok('v2.4 i18n/version', () => {
+  const I = require('../i18n.js').T;
+  const counts = Object.values(I).map(x => Object.keys(x).length);
+  assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
+  ['v24Title', 'v24Qc', 'v24Lib', 'v24Batch', 'v24Import']
+    .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
+  assert.strictEqual(C.VERSION, '2.4.0');
+  console.log('   i18n keys per language:', counts[0]); });
+
+console.log('\nV2.4 total core tests: ' + n);

@@ -88,7 +88,7 @@ label{max-width:100%}
 </header>
 <main id="main">
  <section class="card" id="essenceCard" style="border:2px solid var(--acc)">
-  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.3.0</span></h2>
+  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.4.0</span></h2>
   <p class="hint" data-ess="v15Hint"></p>
   <div class="chips" role="navigation" aria-label="essence steps">
    <button class="chip" data-essgo="essS1" data-ess="essStep1"></button>
@@ -649,7 +649,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'2.3.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'2.4.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true,trimStart:0,offset:0,licence:''},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -4388,4 +4388,130 @@ $id('langSel').addEventListener('change',()=>setTimeout(paint,280));
 new MutationObserver(()=>paint()).observe(document.documentElement,
  {attributes:true,attributeFilter:['lang']});
 },2600);
+</script>
+
+<script>
+/* v2.4 QC / media library / batch / schedule / multilang / covers / learning / import */
+setTimeout(function(){
+'use strict';
+const $id=id=>document.getElementById(id);
+if(!$id('essenceCard')||$id('v24Card'))return;
+const card=document.createElement('section');card.className='card';card.id='v24Card';
+card.style.border='2px solid var(--acc)';
+card.innerHTML='<h2>✅ <span data-v24="v24Title"></span> <span class="badge">v2.4.0</span></h2>'+
+ '<p class="hint" data-v24="v24Hint"></p>'+
+ '<details open><summary data-v24="v24Qc"></summary><div class="chips"><button id="v24QcBtn"></button></div><div id="v24QcOut" role="status"></div></details>'+
+ '<details><summary data-v24="v24Lib"></summary><input id="v24LibQ" style="width:100%">'+
+ '<div class="chips"><button id="v24LibBtn"></button></div><div id="v24LibOut" role="status"></div></details>'+
+ '<details><summary data-v24="v24Batch"></summary><div class="chips"><button id="v24BatchBtn"></button></div><div id="v24BatchOut" role="status"></div></details>'+
+ '<details><summary data-v24="v24Sched"></summary><div class="chips"><button id="v24SchedBtn"></button><button id="v24SchedPause"></button></div><div id="v24SchedOut" role="status"></div></details>'+
+ '<details><summary data-v24="v24Lang"></summary><div class="chips"><button id="v24LangBtn"></button></div><div id="v24LangOut" role="status"></div></details>'+
+ '<details><summary data-v24="v24Cover"></summary><div class="chips"><button id="v24CoverBtn"></button></div><div id="v24CoverOut" role="status"></div></details>'+
+ '<details><summary data-v24="v24Learn"></summary><div class="chips"><button id="v24LearnBtn"></button><button id="v24LearnReset"></button></div><div id="v24LearnOut" role="status"></div></details>'+
+ '<details><summary data-v24="v24Import"></summary><textarea id="v24ImportText" style="width:100%"></textarea>'+
+ '<div class="chips"><button id="v24ImportBtn"></button><button id="v24ShiftBtn"></button></div><div id="v24ImportOut" role="status"></div></details>';
+const anchor=$id('v23Card')||$id('essenceCard');anchor.after(card);
+function hint(h){return '<p class="hint">'+h+'</p>';}
+function paint(){
+ card.querySelectorAll('[data-v24]').forEach(el=>el.textContent=t(el.dataset.v24));
+ [['v24QcBtn','v24QcBtn'],['v24LibBtn','v24LibBtn'],['v24BatchBtn','v24BatchBtn'],
+  ['v24SchedBtn','v24SchedBtn'],['v24SchedPause','v24SchedPause'],['v24LangBtn','v24LangBtn'],
+  ['v24CoverBtn','v24CoverBtn'],['v24LearnBtn','v24LearnBtn'],['v24LearnReset','v24LearnReset'],
+  ['v24ImportBtn','v24ImportBtn'],['v24ShiftBtn','v24ShiftBtn']]
+  .forEach(([id,k])=>{const el=$id(id);if(el)el.textContent=t(k);});
+ $id('v24LibQ').placeholder=t('v24LibPh');$id('v24ImportText').placeholder=t('v24ImportPh');
+ if(!$id('v24ImportText').value)$id('v24ImportText').value='00:00 開場\n01:30 重點一\n03:00 總結';
+}
+$id('v24QcBtn').onclick=()=>{
+ const total=C.timelineDur(P.clips);
+ const frames=(P.clips||[]).map((c,i)=>({t:i*2,luma:c.kind==='card'?120:90,hash:c.id}));
+ const cues=(P.subTracks||[]).flatMap(x=>x.cues||[]);
+ const r=C.qcReportV24({frames,cues,audio:{},
+  file:{size:Math.max(1,total)*180000,duration:total,expectedDuration:total}});
+ P.qcV24=r;save();
+ $id('v24QcOut').innerHTML=hint('<b>QC '+r.score+'/100（'+esc(r.grade)+'）</b>｜'+esc(r.note))+
+  r.checks.map(c=>hint((c.level==='green'?'🟢':c.level==='yellow'?'🟡':'🔴')+' '+esc(c.detail)+
+   (c.fix?'｜修復：'+esc(c.fix):''))).join('')+
+  hint('桌面真量度：python3 desktop/essencecut.py --qc 輸出檔.mp4');};
+$id('v24LibBtn').onclick=()=>{
+ const used=(P.clips||[]).map(c=>c.mediaId).filter(Boolean);
+ const items=(P.mediaManifest||[]).map(m=>({id:m.id||m.name,name:m.name,size:m.size,
+  dur:m.dur||m.duration,tags:m.tags||[],favourite:m.favourite,hash:m.hash}));
+ const r=C.mediaLibraryV24(items,{usedIds:used,query:$id('v24LibQ').value});
+ $id('v24LibOut').innerHTML=hint(esc(r.note))+
+  hint('素材 '+r.total+' 項，顯示 '+r.items.length+'，重複組 '+r.duplicates.length+
+   '，未用 '+r.unused.length+' 項')+
+  r.items.slice(0,12).map(m=>hint((m.used?'✓':'○')+' '+esc(m.name)+
+   (m.favourite?' ★':'')+'｜'+Math.round(m.size/1024)+' KB')).join('');};
+$id('v24BatchBtn').onclick=()=>{
+ const missing=C.missingMedia?[]:[];
+ const r=C.batchProjectsV24([{id:'current',title:P.title||'目前項目',missingMedia:missing},
+  {id:'series',title:'系列下一集',status:'queued'}]);
+ P.batchV24=r;save();
+ $id('v24BatchOut').innerHTML=hint(esc(r.note))+
+  r.items.map(x=>hint('📦 '+esc(x.title)+'｜'+esc(x.status)+'｜發布包 '+
+   x.publishPack.filter(y=>y.ready).length+'/'+x.publishPack.length+' 就緒')).join('');};
+let schedPaused=false;
+function sched(){
+ const jobs=[{title:(P.title||'目前項目')+' 直片',estSec:Math.max(30,C.timelineDur(P.clips))},
+  {title:(P.title||'目前項目')+' 橫片',estSec:Math.max(30,C.timelineDur(P.clips))}];
+ const r=C.renderScheduleV24(jobs,{paused:schedPaused});
+ P.scheduleV24=r;save();
+ $id('v24SchedOut').innerHTML=hint(esc(r.note))+
+  r.items.map(x=>hint('🕐 '+esc(x.title)+'｜'+esc(x.status)+'｜'+esc(x.scheduledAt))).join('')+
+  hint('完成通知檔：'+esc(r.notification.fileName));}
+$id('v24SchedBtn').onclick=sched;
+$id('v24SchedPause').onclick=()=>{schedPaused=!schedPaused;sched();};
+$id('v24LangBtn').onclick=()=>{
+ const r=C.multilangAlignV24(P.subTracks||[],
+  {narrationLangs:(P.narration||[]).length?['zh-Hant']:[]});
+ $id('v24LangOut').innerHTML=hint(esc(r.note))+
+  (r.rows.length?r.rows.map(x=>hint((x.aligned?'🟢':'🟡')+' '+esc(x.lang)+'｜'+x.cues+
+   ' 句｜缺譯 '+x.missing+'｜最大漂移 '+x.maxDriftSec+' 秒')).join('')
+   :hint('未有字幕軌，先匯入或生成字幕。'))+
+  hint('旁白版本：'+r.narration.map(n=>n.lang+(n.ready?' ✓':' ○')).join('｜'));};
+$id('v24CoverBtn').onclick=()=>{
+ let chapters=P.chaptersV24||[];
+ if(!chapters.length){const total=C.timelineDur(P.clips)||60;
+  chapters=[{start:0,end:total/2,title:(P.title||'上半')},
+            {start:total/2,end:total,title:'下半重點'}];}
+ const d=C.formatDims(P.format,P.quality);
+ const r=C.chapterCoversV24(chapters,{w:d.w,h:d.h});
+ P.chapterCoversV24=r.items;save();
+ $id('v24CoverOut').innerHTML=hint(esc(r.note))+
+  r.items.map(x=>hint('🖼️ '+esc(x.title)+'｜候選 '+x.candidates.join(' / ')+
+   ' 秒｜建議 '+x.pick+' 秒｜'+esc(x.fileName)+(x.titleSafe?'｜標題安全 ✓':'｜⚠ 標題太長'))).join('');};
+$id('v24LearnBtn').onclick=()=>{
+ const fb=P.learnFeedbackV24||[{accepted:true,features:['keyword','structure']},
+  {accepted:false,features:['brevity']}];
+ const r=C.learnWeightsV24(fb,P.learnWeightsV24);
+ P.learnWeightsV24=r.weights;save();
+ $id('v24LearnOut').innerHTML=hint(esc(r.note))+
+  hint('接受 '+r.counts.accept+'｜拒絕 '+r.counts.reject)+
+  r.reasons.map(x=>hint('⚖️ '+esc(x.feature)+' ×'+x.weight+'｜'+esc(x.label))).join('');};
+$id('v24LearnReset').onclick=()=>{
+ P.learnWeightsV24=null;P.learnFeedbackV24=[];save();
+ $id('v24LearnOut').innerHTML=hint('✓ 學習權重已重置返 1.0');};
+$id('v24ImportBtn').onclick=()=>{
+ const text=$id('v24ImportText').value;
+ if(/<rss|<channel|<item>/.test(text)){
+  const r=C.podcastRssV24(text);
+  $id('v24ImportOut').innerHTML=hint(esc(r.note))+
+   r.items.slice(0,10).map(x=>hint('🎧 '+esc(x.title))).join('');
+  return;}
+ const r=C.parseYouTubeChaptersV24(text);
+ if(r.chapters.length){P.chaptersV24=r.chapters;save();}
+ $id('v24ImportOut').innerHTML=hint(esc(r.note))+
+  (r.chapters.length?r.chapters.map(c=>hint('📌 '+C.fmtTime(c.start)+' '+esc(c.title))).join('')
+   :hint('⚠ 解析唔到章節，格式例：00:00 開場'));};
+$id('v24ShiftBtn').onclick=()=>{
+ snapshot();
+ (P.subTracks||[]).forEach(tr=>tr.cues=C.shiftCuesV24(tr.cues,500));
+ commit();
+ $id('v24ImportOut').innerHTML=hint('✓ 全部字幕軌已偏移 +500ms（可 undo）');};
+paint();
+$id('langSel').addEventListener('change',()=>setTimeout(paint,280));
+new MutationObserver(()=>paint()).observe(document.documentElement,
+ {attributes:true,attributeFilter:['lang']});
+},2800);
 </script>

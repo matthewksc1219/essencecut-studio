@@ -2089,6 +2089,128 @@ def tts_check():
             "ready": any(a for _, _, a, _ in tools),
             "note": "唔自動下載工具/模型；TTS 廣東話質素未驗，逐句試聽先用，唔扮真人。"}
 
+def qc_media(path):
+    """v2.4 export QC: probe + black/freeze detect + loudness/peak measure."""
+    if not os.path.isfile(path):
+        return {"ok": False, "error": "檔案唔存在：" + path}
+    info = probe_media(path) or {}
+    dur = probe_duration(path) or 0
+    checks = []
+    size = os.path.getsize(path)
+    checks.append({"id": "integrity", "level": "green" if size > 0 and dur > 0 else "red",
+                   "detail": f"{size//1024} KB，時長 {dur:.1f} 秒",
+                   "fix": "" if size > 0 and dur > 0 else "重新輸出"})
+    black = freeze = None; lufs = peak = None
+    if shutil.which("ffmpeg"):
+        r = subprocess.run(["ffmpeg", "-i", path, "-vf",
+                            "blackdetect=d=0.5:pix_th=0.10,freezedetect=n=-60dB:d=2",
+                            "-af", "loudnorm=print_format=json", "-f", "null", "-"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        black = len(re.findall(r"black_start", r.stderr))
+        freeze = len(re.findall(r"freeze_start", r.stderr))
+        m = re.search(r'"input_i"\s*:\s*"(-?[\d.]+)"', r.stderr)
+        if m: lufs = float(m.group(1))
+        m = re.search(r'"input_tp"\s*:\s*"(-?[\d.]+)"', r.stderr)
+        if m: peak = float(m.group(1))
+    checks.append({"id": "black", "level": "yellow" if black else "green",
+                   "detail": f"黑幀段 {black if black is not None else '未量度'}",
+                   "fix": "檢查黑幀時間素材/轉場" if black else ""})
+    checks.append({"id": "freeze", "level": "yellow" if freeze else "green",
+                   "detail": f"凍結段 {freeze if freeze is not None else '未量度'}（圖卡定格屬正常）",
+                   "fix": "確認係咪圖卡定格" if freeze else ""})
+    checks.append({"id": "loudness",
+                   "level": "green" if lufs is not None and -19 <= lufs <= -13 else "yellow",
+                   "detail": f"響度 {lufs} LUFS（目標約 -16）" if lufs is not None else "未量度響度",
+                   "fix": "用 --loudnorm 或音訊修復 preset" if lufs is not None and not -19 <= lufs <= -13 else ""})
+    checks.append({"id": "peak", "level": "green" if peak is not None and peak <= -1 else
+                   ("red" if peak is not None else "yellow"),
+                   "detail": f"真峰值 {peak} dBTP" if peak is not None else "未量度峰值",
+                   "fix": "加壓限降低峰值" if peak is not None and peak > -1 else ""})
+    score = max(0, 100 - sum(25 if c["level"] == "red" else 8 if c["level"] == "yellow" else 0
+                             for c in checks))
+    return {"ok": True, "file": os.path.basename(path), "duration": dur,
+            "hasVideo": info.get("has_video"), "hasAudio": info.get("has_audio"), "width": info.get("width"), "height": info.get("height"), "checks": checks, "score": score,
+            "grade": "pass" if score >= 90 else "review" if score >= 70 else "fail",
+            "note": "QC 係偵測+量度，音畫同步同字幕安全區要人手/項目資料核對，唔代替逐幀檢查。"}
+
+def media_library(folder):
+    exts = {".mp4", ".mov", ".mkv", ".webm", ".mp3", ".wav", ".m4a", ".png", ".jpg", ".jpeg", ".srt", ".vtt"}
+    items = []
+    for root, _dirs, files in os.walk(folder):
+        for name in sorted(files):
+            if os.path.splitext(name)[1].lower() not in exts: continue
+            path = os.path.join(root, name); size = os.path.getsize(path)
+            h = hashlib.sha256()
+            with open(path, "rb") as fh:
+                h.update(fh.read(1024 * 1024))
+            items.append({"name": name, "path": os.path.relpath(path, folder),
+                          "size": size, "hashHead": h.hexdigest()[:16]})
+    groups = {}
+    for it in items:
+        groups.setdefault((it["size"], it["hashHead"]), []).append(it["path"])
+    dups = [v for v in groups.values() if len(v) > 1]
+    return {"items": items, "total": len(items), "duplicates": dups,
+            "totalSize": sum(i["size"] for i in items),
+            "note": "只建索引唔上傳；重複用大小+頭部 hash，刪檔前人手確認。"}
+
+def parse_youtube_chapters(text):
+    chapters = []
+    for line in str(text or "").splitlines():
+        m = re.match(r"^(?:[-•]\s*)?(\d{1,2}:\d{2}(?::\d{2})?)\s*[-–—:：]?\s+(.+)$", line.strip())
+        if not m: continue
+        parts = [int(x) for x in m.group(1).split(":")]
+        start = parts[0] * 3600 + parts[1] * 60 + parts[2] if len(parts) == 3 else parts[0] * 60 + parts[1]
+        chapters.append({"start": start, "title": m.group(2).strip()})
+    chapters.sort(key=lambda c: c["start"])
+    for i, c in enumerate(chapters):
+        c["end"] = chapters[i + 1]["start"] if i + 1 < len(chapters) else None
+    return {"chapters": chapters, "note": "只解析貼上文字，唔下載影片。"}
+
+def podcast_rss(xml):
+    items = []
+    for m in re.finditer(r"<item>([\s\S]*?)</item>", str(xml or "")):
+        body = m.group(1)
+        def pick(tag):
+            r = re.search(r"<" + tag + r"[^>]*>([\s\S]*?)</" + tag + ">", body)
+            return re.sub(r"<!\[CDATA\[|\]\]>", "", r.group(1)).strip() if r else ""
+        enc = re.search(r'<enclosure[^>]*url="([^"]+)"', body)
+        items.append({"title": pick("title"), "pubDate": pick("pubDate"),
+                      "audioUrl": enc.group(1) if enc else ""})
+        if len(items) >= 100: break
+    return {"items": items, "note": "只解析本機 RSS 清單，唔自動下載；確認有權先用。"}
+
+def shift_srt(text, offset_ms):
+    off = offset_ms / 1000.0
+    def repl(m):
+        a = _clock(m.group(1)) + off; b = _clock(m.group(2)) + off
+        return f"{srt_time(max(0, a))} --> {srt_time(max(0.1, b))}"
+    return re.sub(r"(\d{2}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,.]\d{3})", repl, text)
+
+def batch_projects(data):
+    items = []
+    for i, p in enumerate(data if isinstance(data, list) else data.get("projects", [])):
+        missing = len(p.get("missingMedia") or [])
+        status = "failed" if p.get("error") else "blocked" if missing else p.get("status", "queued")
+        items.append({"id": p.get("id", f"project-{i+1}"), "title": p.get("title", ""),
+                      "status": status, "missingMedia": missing,
+                      "publishPack": ["影片", "封面", "標題簡介", "hashtag", "章節", "字幕", "剪接清單"]})
+    return {"items": items, "note": "逐項隔離，失敗唔停其他；唔自動上載。"}
+
+def render_schedule(data, paused=False):
+    import datetime
+    jobs = data if isinstance(data, list) else data.get("jobs", [])
+    at = datetime.datetime.now(datetime.timezone.utc)
+    items = []
+    for i, j in enumerate(jobs):
+        est = max(1, int(j.get("estSec", 60)))
+        items.append({"id": j.get("id", f"job-{i+1}"), "title": j.get("title", ""),
+                      "status": "paused" if paused else j.get("status", "scheduled"),
+                      "scheduledAt": at.isoformat(), "estSec": est})
+        at += datetime.timedelta(seconds=est)
+    return {"items": items, "paused": paused,
+            "notificationFile": "cantonreel-render-done.txt",
+            "note": "桌面佇列排程；WebApp 唔扮背景渲染。"}
+
 def diarize_check():
     import importlib.util
     tools = [("pyannote", "pyannote.audio", "MIT（模型條款另睇）",
@@ -2186,7 +2308,7 @@ def _force_utf8_stdio():
 def main(argv=None):
     _force_utf8_stdio()
     ap = argparse.ArgumentParser(description="CantonReel Studio desktop renderer / 精剪工坊桌面渲染")
-    ap.add_argument("--version", action="version", version="CantonReel Studio v2.3.0")
+    ap.add_argument("--version", action="version", version="CantonReel Studio v2.4.0")
     ap.add_argument("--project", help="project JSON exported from WebApp")
     ap.add_argument("--media-dir", default=".", help="folder containing source media files")
     ap.add_argument("--out", help="output .mp4/.mkv/.webm (or .srt/.json for --transcribe/--beats)")
@@ -2283,6 +2405,15 @@ def main(argv=None):
     ap.add_argument("--silence-detect", metavar="MEDIA",
                     help="v2.1 FFmpeg silence ranges to JSON (suggestions only)")
     ap.add_argument("--tts-check", action="store_true", help="v2.3 detect free/local TTS tools (no auto-download)")
+    ap.add_argument("--qc", metavar="FILE", help="v2.4 export QC report (black/freeze/loudness/peak/integrity)")
+    ap.add_argument("--media-library", metavar="DIR", help="v2.4 local media index + duplicate detection")
+    ap.add_argument("--parse-chapters", metavar="FILE", help="v2.4 parse pasted YouTube chapters text")
+    ap.add_argument("--podcast-rss", metavar="FILE", help="v2.4 parse local podcast RSS list (no download)")
+    ap.add_argument("--shift-srt", metavar="FILE", help="v2.4 shift SRT timings by --offset-ms to --out")
+    ap.add_argument("--offset-ms", type=int, default=0, help="--shift-srt offset milliseconds")
+    ap.add_argument("--batch-projects", metavar="FILE", help="v2.4 batch project queue status JSON")
+    ap.add_argument("--render-schedule", metavar="FILE", help="v2.4 render schedule plan JSON")
+    ap.add_argument("--paused", action="store_true", help="--render-schedule paused state")
     ap.add_argument("--diarize-check", action="store_true",
                     help="v2.1 check speaker diarization tools (never downloads models)")
     ap.add_argument("--subtitle-convert", metavar="FILE",
@@ -2340,6 +2471,22 @@ def main(argv=None):
             print(str(e), file=sys.stderr); return 2
     if args.tts_check:
         print(json.dumps(tts_check(), ensure_ascii=False, indent=2)); return 0
+    if args.qc:
+        print(json.dumps(qc_media(args.qc), ensure_ascii=False, indent=2)); return 0
+    if args.media_library:
+        print(json.dumps(media_library(args.media_library), ensure_ascii=False, indent=2)); return 0
+    if args.parse_chapters:
+        print(json.dumps(parse_youtube_chapters(open(args.parse_chapters, encoding="utf-8", errors="ignore").read()), ensure_ascii=False, indent=2)); return 0
+    if args.podcast_rss:
+        print(json.dumps(podcast_rss(open(args.podcast_rss, encoding="utf-8", errors="ignore").read()), ensure_ascii=False, indent=2)); return 0
+    if args.shift_srt:
+        if not args.out: ap.error("--shift-srt needs --out")
+        open(args.out, "w", encoding="utf-8").write(shift_srt(open(args.shift_srt, encoding="utf-8", errors="ignore").read(), args.offset_ms))
+        print(f"已偏移 {args.offset_ms}ms → {args.out}"); return 0
+    if args.batch_projects:
+        print(json.dumps(batch_projects(json.load(open(args.batch_projects, encoding="utf-8"))), ensure_ascii=False, indent=2)); return 0
+    if args.render_schedule:
+        print(json.dumps(render_schedule(json.load(open(args.render_schedule, encoding="utf-8")), paused=args.paused), ensure_ascii=False, indent=2)); return 0
     if args.diarize_check:
         print(json.dumps(diarize_check(), ensure_ascii=False, indent=2)); return 0
     if args.subtitle_convert:
