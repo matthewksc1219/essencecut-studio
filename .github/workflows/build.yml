@@ -5,6 +5,9 @@ name: EssenceCut Studio Build
     tags: ["v*"]
 permissions:
   contents: read
+env:
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: utf-8
 jobs:
   build:
     strategy:
@@ -31,11 +34,20 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install ffmpeg (macOS)
         if: runner.os == 'macOS'
-        run: brew install ffmpeg
+        run: |
+          brew install ffmpeg-full
+          echo "$(brew --prefix ffmpeg-full)/bin" >> "$GITHUB_PATH"
       - name: Install ffmpeg (Windows)
         if: runner.os == 'Windows'
-        run: choco install ffmpeg -y --no-progress
+        run: choco install ffmpeg-full -y --no-progress
+      - name: Verify ffmpeg filters (subtitles/drawtext/libx264)
+        shell: bash
+        run: |
+          ffmpeg -version | head -n 1
+          ffmpeg -hide_banner -filters | grep -E ' subtitles | drawtext '
+          ffmpeg -hide_banner -encoders | grep libx264
       - name: Tests
+        shell: bash
         run: |
           node tests/test_core.js
           python -m unittest tests.test_cli -v
@@ -47,13 +59,19 @@ jobs:
         shell: bash
         run: |
           ./dist/essencecut --help || ./dist/essencecut.exe --help
+          ./dist/essencecut --doctor || ./dist/essencecut.exe --doctor
+      - name: Checksums (artifact only, not a Release)
+        shell: bash
+        run: |
+          cd dist && (sha256sum essencecut* > SHA256SUMS.txt || shasum -a 256 essencecut* > SHA256SUMS.txt)
+          cat SHA256SUMS.txt
       - name: Bundle webapp zip
         shell: bash
         run: |
           mkdir -p bundle/EssenceCutStudio
           cp index.html core.js i18n.js manifest.webmanifest sw.js README.md bundle/EssenceCutStudio/
           cp -r icons docs desktop bundle/EssenceCutStudio/
-          cp dist/essencecut* bundle/EssenceCutStudio/ 2>/dev/null || true
+          cp dist/essencecut* dist/SHA256SUMS.txt bundle/EssenceCutStudio/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         with:
           name: EssenceCutStudio-${{ matrix.name }}
