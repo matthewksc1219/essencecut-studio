@@ -1,4 +1,4 @@
-# EssenceCut Studio v1.6.0
+# EssenceCut Studio v1.8.0
 Open index.html (first open needs network, then offline PWA). Import a long video →
 No-Idea Rescue Station → AI highlights → multi-track subtitles → custom duration/segments →
 export WebM; desktop CLI renders MP4/MKV. Files stay on-device; bring-your-own AI keys,
@@ -7,3 +7,5 @@ v1.2: multi-video import (merge / episode-per-video / cross-video highlights), r
 v1.3: prompt-first one-sentence editing (local rule parsing with editable preview), Cantonese Jyutping caption learning track (958-character local dictionary, unknowns marked ?), publish schedule draft calendar + ICS (never auto-posts), local performance analysis from CSV/manual entry, image-text pack (quote cards in 1:1/9:16/16:9 + trilingual post copy), eight genre presets, link import guide (own-rights content only, no bypassing), desktop --watch folder autopilot draft reports, dubbing/translation guide (free/local first + voice consent warnings), long-video segmented analysis with pause/resume, emoji caption toggle (off by default for SEN/church), team handover pack (keys/PIN stripped and verified).
 
 v1.5 Essence Desk (general-mode first entry, 5 steps): add one/many long videos -> choose total length (30/60/90s, 3/5min, custom), clip count, portrait/landscape/square ratio, true-pixel resolution, fps and estimated file size -> must-have/priority/avoid keywords (must-haves guaranteed in, missing ones listed honestly) -> explainable AI auto-cut with score breakdown and backup candidates (local rules need no key; up to 5 BYOK agents with roles, consensus/divergence, cloud sends transcript snippets only after preview) -> timeline fine-tune (reorder/trim/split/duplicate/delete/transition/title, undo/redo) and real export. Desktop: `python3 desktop/essencecut.py --essence a.mp4 b.mp4 --total-sec 60 --segments 5 --must keyword --format 9:16 --quality 1080p --out essence.mp4` (sidecar .srt per video, highlighted burned captions or --soft-subs).
+
+v1.8: B-roll suggestions with licence records, music beats, series schedule, feedback A/B hooks, comment handover/version compare, accessibility audio description, brand kits, real-sample evaluation; never auto-uploads.

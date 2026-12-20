@@ -345,6 +345,13 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
             raise ValueError("缺媒體未重新連接，唔靜靜輸出色卡：" + "、".join(miss) +
                              "。請將原片放入 --media-dir，或加 --allow-missing-media 明示接受色卡。")
     w, h = dims(project.get("format", "9:16"), project.get("quality", "1080p"))
+    brand = project.get("brandKit") or {}
+    if brand:
+        project = dict(project)
+        project.setdefault("titleCard", brand.get("titleCard") or project.get("titleCard"))
+        if brand.get("titleCard"): project["titleCard"] = brand["titleCard"]
+        if brand.get("endCard"): project["endCard"] = brand["endCard"]
+        if brand.get("watermark"): project["watermark"] = brand["watermark"]
     fps = max(12, min(60, int(project.get("fps") or 30)))
     fit = project.get("fit", "cover")
     inputs, filters, vlabels, alabels = [], [], [], []
@@ -471,6 +478,47 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
                       f"fontsize={max(20, w // 30)}:x=w-text_w-w*0.04:y=h*0.03")
     filters.append(f"[vcat]{','.join(vchain)}[vout]")
     vfinal = "[vout]"
+    # v1.8 B-roll overlays (user asset file, or honest local colour card)
+    for bi, b in enumerate(project.get("broll") or []):
+        bdur = max(0.5, float(b.get("dur") or 3))
+        bstart = max(0.0, float(b.get("start") or 0))
+        opacity = max(0.1, min(1.0, float(b.get("opacity", 0.92))))
+        pos = b.get("position") or "pip"
+        scale = max(0.15, min(1.0, float(b.get("scale") or 0.42)))
+        bw = w if pos == "full" else max(80, int(w * scale) // 2 * 2)
+        bh = h if pos == "full" else max(60, int(bw * 9 / 16) // 2 * 2)
+        bx = 0 if pos == "full" else max(0, w - bw - int(w * 0.04))
+        by = 0 if pos == "full" else (max(0, (h - bh) // 2) if pos == "side" else max(0, h - bh - int(h * 0.16)))
+        src = find_media({"name": b.get("assetName")}, media_dir) if b.get("assetName") else None
+        if src:
+            is_img = src.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
+            inputs += (["-loop", "1", "-t", str(bdur), "-i", src] if is_img else ["-i", src])
+            filters.append(
+                f"[{input_index}:v]trim=start=0:end={bdur},setpts=PTS-STARTPTS+{bstart}/TB,"
+                f"scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},"
+                f"format=yuva420p,colorchannelmixer=aa={opacity}[broll{bi}]")
+        else:
+            colour = (brand.get("color") or "#0b5d4e").lstrip("#")
+            inputs += ["-f", "lavfi", "-t", str(bdur), "-i",
+                       f"color=c=0x{colour}:s={bw}x{bh}:r={fps}"]
+            label = _drawtext_escape(b.get("keyword") or b.get("assetName") or "B-roll")
+            filters.append(
+                f"[{input_index}:v]setpts=PTS-STARTPTS+{bstart}/TB,"
+                f"drawtext=text='{label}':fontcolor=white:fontsize={max(22, bw // 12)}:"
+                f"x=(w-text_w)/2:y=(h-text_h)/2,format=yuva420p,"
+                f"colorchannelmixer=aa={opacity}[broll{bi}]")
+        input_index += 1
+        filters.append(
+            f"{vfinal}[broll{bi}]overlay={bx}:{by}:enable='between(t,{bstart:.2f},{bstart + bdur:.2f})'"
+            f":eof_action=pass[vb{bi}]")
+        vfinal = f"[vb{bi}]"
+    # v1.8 sign-language reserved area (honest placeholder, not translation)
+    if (project.get("accessibility") or {}).get("signLanguageReserved"):
+        filters.append(
+            f"{vfinal}drawbox=x=iw*0.68:y=ih*0.62:w=iw*0.28:h=ih*0.28:color=white@0.9:t=4,"
+            f"drawtext=text='Sign language reserved':fontcolor=white:fontsize={max(18,w//36)}:"
+            f"x=w*0.70:y=h*0.64:box=1:boxcolor=black@0.55[vsign]")
+        vfinal = "[vsign]"
     afinal = "[acat]"
     repair = (project.get("audioRepair") or {})
     if denoise or repair.get("denoise"):
@@ -485,16 +533,30 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
         trim_start = float(music.get("trimStart") or 0)
         inputs += (["-ss", str(trim_start)] if trim_start else []) + ["-stream_loop", "-1", "-i", music_src]
         mvol = music.get("volume", 0.35)
+        xfade = max(0.0, min(10.0, float(music.get("loopCrossfade") or 0)))
+        mus_fade = ""
+        if xfade and total_dur > xfade * 2:
+            mus_fade = f",afade=t=in:st=0:d={xfade},afade=t=out:st={total_dur - xfade:.2f}:d={xfade}"
         if music.get("duck", True):
-            filters.append(f"[{input_index}:a]aresample=48000,volume={mvol}[mus]")
+            filters.append(f"[{input_index}:a]aresample=48000,volume={mvol}{mus_fade}[mus]")
             filters.append(f"{afinal}asplit[voice][sc]")
             filters.append("[mus][sc]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=300[mduck]")
             filters.append("[voice][mduck]amix=inputs=2:duration=first:dropout_transition=0[amix]")
             afinal = "[amix]"
         else:
-            filters.append(f"[{input_index}:a]aresample=48000,volume={mvol}[mus]")
+            filters.append(f"[{input_index}:a]aresample=48000,volume={mvol}{mus_fade}[mus]")
             filters.append(f"{afinal}[mus]amix=inputs=2:duration=first:dropout_transition=0[amix]")
             afinal = "[amix]"
+        input_index += 1
+    for si, mark in enumerate((project.get("music") or {}).get("sfxMarks") or []):
+        sfx_src = find_media({"name": mark.get("name")}, media_dir) if mark.get("name") else None
+        if not sfx_src:
+            continue
+        delay_ms = int(max(0.0, float(mark.get("t") or 0)) * 1000)
+        inputs += ["-i", sfx_src]
+        filters.append(f"[{input_index}:a]aresample=48000,adelay={delay_ms}|{delay_ms},volume=0.7[sfx{si}]")
+        filters.append(f"{afinal}[sfx{si}]amix=inputs=2:duration=first:dropout_transition=0[asfx{si}]")
+        afinal = f"[asfx{si}]"
         input_index += 1
     if loudnorm or repair.get("loudnorm"):
         filters.append(f"{afinal}loudnorm=I=-16:TP=-1.5:LRA=11[aout]"); afinal = "[aout]"
@@ -1242,6 +1304,26 @@ def publish_pack_zip(project, media_dir, out_zip):
                 z.writestr("cover-note.txt", f"封面規格 {w}x{h}，請喺 WebApp 生成。\n")
     return {"zip": out_zip, "cover": cover_name, "files": list(texts) + [cover_name]}
 
+
+# ---------- v1.8 series / evaluation / brand ----------
+def series_plan(project, episodes=6, start_date=None, interval_days=2):
+    clips = project.get("clips") or []
+    total = sum(max(0.1, (c.get("out", 0) - c.get("in", 0)) / (c.get("speed") or 1)) for c in clips)
+    count = max(1, min(30, int(episodes or 6)))
+    per = total / count if total else 60
+    eps = []
+    for i in range(count):
+        eps.append({"ep": i + 1, "title": f"{project.get('title') or '精華'} 第{i+1}集",
+                    "start": round(i * per, 2), "end": round((i + 1) * per, 2),
+                    "recap": "上集回顧" if i else "", "next": "下集預告" if i < count - 1 else "完結感謝"})
+    return {"episodes": eps, "note": "draft only; never auto-publish"}
+
+def evaluation_report(hits=0, total=0, subtitle_errors=0, cue_total=0, export_sec=0):
+    hit_rate = round(hits / total, 3) if total else 0
+    sub_acc = round(max(0.0, 1 - subtitle_errors / cue_total), 3) if cue_total else None
+    return {"hitRate": hit_rate, "subtitleAccuracy": sub_acc, "exportSec": export_sec,
+            "localOnly": True}
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="EssenceCut Studio desktop renderer / 精剪工坊桌面渲染")
     ap.add_argument("--project", help="project JSON exported from WebApp")
@@ -1306,6 +1388,9 @@ def main(argv=None):
     ap.add_argument("--out-dir", help="v1.7 batch output folder")
     ap.add_argument("--publish-pack", action="store_true",
                     help="v1.7 write publish bundle ZIP to --out (no auto-upload)")
+    ap.add_argument("--brand-kit", metavar="JSON", help="v1.8 apply brand kit JSON file to --project")
+    ap.add_argument("--series-plan", type=int, metavar="EPISODES",
+                    help="v1.8 print series episode plan JSON for --project")
     ap.add_argument("--privacy-scan", action="store_true",
                     help="v1.7 scan project text for email/phone/HKID/sensitive words")
     args = ap.parse_args(argv)
@@ -1440,6 +1525,12 @@ def main(argv=None):
             open(sub.project, "w", encoding="utf-8").write(json.dumps(project, ensure_ascii=False))
         sub.media_dir = "."
         return main_with(sub)
+    if args.series_plan:
+        if not args.project:
+            ap.error("--series-plan needs --project")
+        with open(args.project, encoding="utf-8") as fh:
+            print(json.dumps(series_plan(json.load(fh), args.series_plan), ensure_ascii=False))
+        return 0
     if args.variants or args.publish_pack or args.privacy_scan:
         if not args.project:
             ap.error("--variants/--publish-pack/--privacy-scan need --project")
@@ -1480,6 +1571,11 @@ def main(argv=None):
 def main_with(args):
     with open(args.project, encoding="utf-8") as fh:
         project = json.load(fh)
+    brand_path = getattr(args, "brand_kit", None)
+    if brand_path:
+        with open(brand_path, encoding="utf-8") as fh:
+            kit = json.load(fh)
+        project["brandKit"] = kit.get("kit") or kit
     if not shutil.which("ffmpeg") and not args.dry_run:
         print("未找到 FFmpeg。請安裝：macOS `brew install ffmpeg` / Windows `winget install Gyan.FFmpeg` / "
               "Linux `sudo apt install ffmpeg`，或用 --dry-run 睇指令。", file=sys.stderr)

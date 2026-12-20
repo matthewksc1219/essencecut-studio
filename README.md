@@ -1,6 +1,8 @@
-# 精剪工坊 EssenceCut Studio v1.7.0
+# 精剪工坊 EssenceCut Studio v1.8.0
 
-> **v1.7.0 下一批**：一片多版批量佇列（多比例/解像度/時長/開頭、失敗重試、唔覆寫）、完整發布包 ZIP（封面最終尺寸+標題簡介 hashtag 章節字幕剪接清單 manifest，唔自動上載）、廣東話口語+書面雙字幕（逐句覆核、專名經文核對、詞彙表匯出入）、講道/教學/訪談結構模式、多機位切鏡建議（投影片保護、手動覆寫）、私隱版權掃描、個人配方本機學習、更快輸出研究（桌面佇列真輸出，唔扮 WebCodecs/ffmpeg.wasm）。詳見 CHANGELOG 同 docs/FAST_EXPORT_RESEARCH.md。
+> **v1.8.0 下一批**：B-roll/配圖建議（逐段關鍵詞+插入點、自己上載或自帶免費素材 Key、逐條授權紀錄、PiP/全屏/側邊透明度，冇素材本機圖卡）、配樂情緒/BPM/節拍吸附/loop crossfade/ducking/音效標記、系列分集+排程 ICS 草稿、表現回饋 A/B 開頭（本機 CSV、配方套用要確認）、協作批註包+版本比較交接、無障礙 preset/口述影像稿/字幕朗讀/手語預留位誠實標示、品牌範本套件（原創教會/機構/個人、匯出入）、真樣本評估報告本機生成。桌面真渲染 B-roll+音樂+品牌片頭。唔自動上載、唔收集密碼、唔內置未授權素材/音樂。
+>
+> **v1.7.0**：一片多版批量佇列（多比例/解像度/時長/開頭、失敗重試、唔覆寫）、完整發布包 ZIP（封面最終尺寸+標題簡介 hashtag 章節字幕剪接清單 manifest，唔自動上載）、廣東話口語+書面雙字幕（逐句覆核、專名經文核對、詞彙表匯出入）、講道/教學/訪談結構模式、多機位切鏡建議（投影片保護、手動覆寫）、私隱版權掃描、個人配方本機學習、更快輸出研究（桌面佇列真輸出，唔扮 WebCodecs/ffmpeg.wasm）。詳見 CHANGELOG 同 docs/FAST_EXPORT_RESEARCH.md。
 >
 > 桌面批量：`python3 desktop/essencecut.py --project project.json --media-dir . --variants 9:16,16:9,1:1 --qualities 1080p,720p --variant-totals 60,30 --out-dir publish-variants`
 > 發布包：`python3 desktop/essencecut.py --project project.json --media-dir . --publish-pack --out publish-pack.zip`

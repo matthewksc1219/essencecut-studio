@@ -507,3 +507,62 @@ class TestV16(unittest.TestCase):
             for expected in ("01-titles.txt", "04-chapters.txt", "05-subtitles.srt",
                              "08-project.json", "09-manifest.json", info["cover"]):
                 self.assertIn(expected, names)
+
+class TestV18(unittest.TestCase):
+    def test_series_and_evaluation_helpers(self):
+        proj = {"title": "信心", "clips": [{"in": 0, "out": 60, "speed": 1}]}
+        plan = ec.series_plan(proj, 3)
+        self.assertEqual(len(plan["episodes"]), 3)
+        self.assertEqual(plan["episodes"][1]["start"], 20)
+        report = ec.evaluation_report(hits=4, total=10, subtitle_errors=20, cue_total=100)
+        self.assertEqual(report["hitRate"], 0.4)
+        self.assertEqual(report["subtitleAccuracy"], 0.8)
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg")
+    def test_broll_music_brand_render(self):
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, "src.mp4")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                            "-i", "testsrc=size=640x360:rate=15:duration=6",
+                            "-f", "lavfi", "-i", "sine=frequency=440:duration=6",
+                            "-shortest", "-c:v", "libx264", "-c:a", "aac", src], check=True)
+            broll = os.path.join(td, "broll.png")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                            "-i", "color=c=orange:s=320x180:d=1",
+                            "-frames:v", "1", broll], check=True)
+            music = os.path.join(td, "music.wav")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                            "-i", "sine=frequency=220:duration=3",
+                            "-c:a", "pcm_s16le", music], check=True)
+            proj = {"title": "信心精華", "format": "9:16", "quality": "720p", "fps": 15,
+                    "brandKit": {"name": "教會", "color": "#0b5d4e", "accent": "#f59e0b",
+                                 "titleCard": "品牌片頭", "endCard": "多謝收看",
+                                 "watermark": "Church"},
+                    "accessibility": {"signLanguageReserved": True},
+                    "broll": [{"start": 1, "dur": 3, "keyword": "信心",
+                               "assetName": "broll.png", "position": "pip",
+                               "opacity": 0.9, "scale": 0.42, "licence": "self-made"}],
+                    "music": {"name": "music.wav", "volume": 0.25, "duck": True,
+                              "loopCrossfade": 1, "licence": "self-made",
+                              "sfxMarks": [{"t": 2, "label": "重點", "name": "music.wav"}]},
+                    "clips": [{"id": "a", "name": "src.mp4", "source": "src.mp4",
+                               "kind": "video", "in": 0, "out": 6, "srcDur": 6,
+                               "speed": 1, "volume": 1, "chapter": "金句"}],
+                    "subTracks": [{"lang": "zh-Hant", "visible": True,
+                                   "cues": [{"start": 0, "end": 3, "text": "記住金句"}]}]}
+            out = os.path.join(td, "out.mp4")
+            argv, _ = ec.build_command(proj, td, out, workdir=td, strict_missing=True)
+            joined = " ".join(argv)
+            self.assertIn("broll0", joined)
+            self.assertIn("afade=t=in", joined)
+            self.assertIn("品牌片頭", joined)
+            r = subprocess.run(argv, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            probe = json.loads(subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries",
+                 "stream=codec_type,width,height", "-show_entries", "format=duration",
+                 "-of", "json", out], capture_output=True, text=True).stdout)
+            v = [s for s in probe["streams"] if s["codec_type"] == "video"][0]
+            self.assertEqual((v["width"], v["height"]), (720, 1280))
+            self.assertAlmostEqual(float(probe["format"]["duration"]), 6, delta=1.5)
+            self.assertIn("audio", {s["codec_type"] for s in probe["streams"]})

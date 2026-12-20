@@ -842,4 +842,76 @@ ok('v1.7 faster export research honest recommendation', () => {
   assert.strictEqual(r.recommendation, 'desktop-queue-first');
   assert.ok(r.ffmpegWasm.verdict.includes('COOP/COEP'));
   assert.ok(r.note.includes('唔扮')); });
-console.log('\nV1.7 total core tests: ' + n);
+ok('v1.8 B-roll plan + apply licence warning', () => {
+  const plan = C.brollPlan([{start:0,end:10,text:'信心同恩典嘅金句'}], [], {must:'金句',durSec:3,position:'pip',opacity:.8});
+  assert.strictEqual(plan.items.length,1); assert.ok(plan.items[0].keyword);
+  assert.ok(plan.items[0].guide.providers.length>=3);
+  assert.ok(plan.note.includes('唔等於已取得授權'));
+  const r = C.applyBroll({clips:[]}, plan.items[0], {name:'b.jpg',mediaId:'m1',source:'user-upload',licence:''});
+  assert.strictEqual(r.project.broll[0].assetName,'b.jpg'); assert.ok(r.warning.includes('授權'));
+  const r2 = C.applyBroll(r.project, r.item, {name:'b.jpg',mediaId:'m1',licence:'CC BY'});
+  assert.strictEqual(r2.warning,''); assert.strictEqual(r2.project.assets[0].licence,'CC BY'); });
+ok('v1.8 music plan mood beats sfx crossfade', () => {
+  const plan = C.musicPlan({title:'講道',mode:'sermon',music:{duck:true,licence:'CC0'},
+    clips:[{in:0,out:10,speed:1},{in:0,out:10,speed:1}],
+    subTracks:[{visible:true,cues:[{start:2,end:4,text:'記住金句'}]}]},
+    {beats:[0,5,10.1,15],loopCrossfade:2});
+  assert.strictEqual(plan.mood,'warm-worship'); assert.ok(plan.bpmTarget>0);
+  assert.ok(Math.abs(plan.beatCuts[0]-10.1)<0.01); assert.strictEqual(plan.loopCrossfade,2);
+  assert.ok(plan.sfxMarks.some(x=>x.label.includes('重點'))); });
+ok('v1.8 series plan schedule ICS pack', () => {
+  const r = C.seriesPlanV18({title:'信心',clips:[{in:0,out:60,speed:1,chapter:'金句'}]},
+    {episodes:3,startDate:'2026-12-21',intervalDays:2});
+  assert.strictEqual(r.episodes.length,3); assert.strictEqual(r.episodes[1].start,20);
+  assert.ok(r.episodes[1].recap); assert.ok(r.episodes[0].next);
+  assert.ok(r.ics.includes('BEGIN:VEVENT')); assert.ok(r.episodes[0].pack.length>=5);
+  assert.ok(r.note.includes('唔自動')); });
+ok('v1.8 performance feedback AB completion confirm', () => {
+  const parsed = C.parsePerfFeedback('集,標題,觀看,讚,留言,開頭,長度,完成率\n1,A,1000,50,5,金句先行,60,80%\n2,B,800,20,2,問題先行,60,50%\n3,C,1200,60,6,金句先行,45,90%');
+  assert.strictEqual(parsed.records[0].completion,.8);
+  const r = C.perfFeedback(parsed.records);
+  assert.strictEqual(r.best.hook,'金句先行'); assert.strictEqual(r.recipeSuggestion.requiresConfirm,true);
+  assert.ok(r.note.includes('唔上傳')); assert.ok(r.advice[0].includes('唔保證')); });
+ok('v1.8 comments ops export import + version compare', () => {
+  let comments = C.commentOps([],'add',{t:12.5,author:'Kenny',text:'呢度字幕錯',target:'clip'});
+  assert.strictEqual(comments.length,1);
+  comments = C.commentOps(comments,'resolve',{id:comments[0].id});
+  assert.strictEqual(comments[0].resolved,true);
+  const exp = C.commentsExport({title:'x',comments,agents:[{key:'sk-secret'}]});
+  assert.ok(!exp.includes('sk-secret'));
+  assert.strictEqual(C.commentsImport(exp).comments.length,1);
+  const diff = C.versionCompare({clips:[{name:'a',in:0,out:5}],format:'9:16',subTracks:[]},
+    {clips:[{name:'a',in:0,out:6}],format:'16:9',subTracks:[{cues:[{start:0,end:1,text:'x'}]}]});
+  assert.ok(diff.changes.some(c=>c.kind==='clips'));
+  assert.ok(diff.changes.some(c=>c.kind==='subtitles'));
+  assert.ok(diff.handoverChecklist.length>=5); });
+ok('v1.8 accessibility audio description sign reserve', () => {
+  const proj={clips:[{in:0,out:5,speed:1,title:'開場'}],
+    subTracks:[{visible:true,style:{size:40},cues:[{start:0,end:3,text:'歡迎'}]}]};
+  const ad=C.audioDescription(proj); assert.ok(ad.cues[0].text.includes('開場'));
+  assert.ok(ad.srt.includes('開場')); assert.ok(ad.note.includes('覆核'));
+  const r=C.applyAccessibilityPreset(proj,'low-stimulus');
+  assert.strictEqual(r.project.transition,'none');
+  assert.ok(r.project.subTracks[0].style.size>=52);
+  assert.ok(r.signLanguage.note.includes('唔係真手語')); });
+ok('v1.8 brand kit apply export import sanitize', () => {
+  const r=C.applyBrandKitV18({titleCard:'舊',subTracks:[{style:{size:40}}]},
+    {name:'教會',kind:'church',color:'#0b5d4e',accent:'bad',titleCard:'新片頭',
+     endCard:'多謝',watermark:'Church',subSize:56,logoName:'logo.png'});
+  assert.strictEqual(r.project.titleCard,'新片頭');
+  assert.strictEqual(r.kit.accent,'#f59e0b');
+  assert.strictEqual(C.brandKitImport(C.brandKitExport(r.kit)).kit.name,'教會');
+  assert.ok(C.BRAND_PRESETS.length>=3); });
+ok('v1.8 evaluation report local suggestions', () => {
+  const r=C.evaluationReport({hits:4,total:10,subtitleErrors:20,cueTotal:100,exportSec:400,device:'iPad'});
+  assert.strictEqual(r.hitRate,.4); assert.strictEqual(r.subtitleAccuracy,.8);
+  assert.ok(r.markdown.includes('只存本機')); assert.ok(r.suggestions.length>=3); });
+ok('v1.8 i18n keys all langs', () => {
+  const I=require('../i18n.js').T;
+  const counts=Object.values(I).map(x=>Object.keys(x).length);
+  assert.ok(counts[0]===counts[1]&&counts[1]===counts[2],'i18n counts '+counts);
+  ['v18Title','v18Broll','v18Music','v18Series','v18Perf','v18Comments','v18Access','v18Brand','v18Eval']
+    .forEach(k=>Object.values(I).forEach(x=>assert.ok(x[k],k)));
+  console.log('   i18n keys per language:',counts[0]); });
+console.log('\nV1.8 total core tests: ' + n);
+
