@@ -88,7 +88,7 @@ label{max-width:100%}
 </header>
 <main id="main">
  <section class="card" id="essenceCard" style="border:2px solid var(--acc)">
-  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v2.9.0</span></h2>
+  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v3.0.0</span></h2>
   <p class="hint" data-ess="v15Hint"></p>
   <div class="chips" role="navigation" aria-label="essence steps">
    <button class="chip" data-essgo="essS1" data-ess="essStep1"></button>
@@ -5309,4 +5309,125 @@ $id('langSel').addEventListener('change',()=>setTimeout(paint,280));
 new MutationObserver(()=>paint()).observe(document.documentElement,
  {attributes:true,attributeFilter:['lang']});
 },3800);
+</script>
+<script>
+/* v3.0 dashboard / publish check / navigation / parity / budget / docs / learning / milestone */
+setTimeout(function(){
+'use strict';
+const $id=id=>document.getElementById(id);
+if(!$id('essenceCard')||$id('v30Card'))return;
+const card=document.createElement('section');card.className='card';card.id='v30Card';
+card.style.border='2px solid var(--acc)';
+card.innerHTML='<h2>🧭 <span data-v30="v30Title"></span> <span class="badge">v3.0.0</span></h2>'+
+ '<p class="hint" data-v30="v30Hint"></p>'+
+ '<details open><summary data-v30="v30Dash"></summary><div class="chips"><button id="v30DashBtn"></button></div><div id="v30DashOut" role="status"></div></details>'+
+ '<details><summary data-v30="v30Pub"></summary><div class="chips"><button id="v30PubBtn"></button></div><div id="v30PubOut" role="status"></div></details>'+
+ '<details><summary data-v30="v30Nav"></summary><input id="v30NavQ" style="width:100%">'+
+ '<div class="chips"><button id="v30NavBtn"></button></div><div id="v30NavOut" role="status"></div></details>'+
+ '<details><summary data-v30="v30Parity"></summary><div class="chips"><button id="v30ParityBtn"></button></div><div id="v30ParityOut" role="status"></div></details>'+
+ '<details><summary data-v30="v30Budget"></summary><div class="chips"><button id="v30BudgetBtn"></button></div><div id="v30BudgetOut" role="status"></div></details>'+
+ '<details><summary data-v30="v30Docs"></summary><input id="v30DocsQ" style="width:100%">'+
+ '<div class="chips"><button id="v30DocsBtn"></button></div><div id="v30DocsOut" role="status"></div></details>'+
+ '<details><summary data-v30="v30Learn"></summary><div class="chips"><button id="v30LearnBtn"></button></div><div id="v30LearnOut" role="status"></div></details>'+
+ '<details><summary data-v30="v30Mile"></summary><div class="chips"><button id="v30MileBtn"></button></div><div id="v30MileOut" role="status"></div></details>';
+const anchor=$id('v29Card')||$id('essenceCard');anchor.after(card);
+function hint(h){return '<p class="hint">'+h+'</p>';}
+function load(k,d){try{return JSON.parse(localStorage.getItem(k)||'null')||d;}catch(e){return d;}}
+function store(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function light(l){return l==='green'?'🟢':l==='red'?'🔴':'🟡';}
+function jumpBtn(target){return target&&$id(target)?
+ ' <button class="chip v30jump" data-id="'+esc(target)+'">'+esc(t('v30Jump'))+'</button>':'';}
+function wireJumps(root){root.querySelectorAll('.v30jump').forEach(b=>b.onclick=()=>{
+ const el=$id(b.dataset.id);if(el){el.scrollIntoView({behavior:'smooth',block:'start'});}});}
+function ctx(){return {exportHistory:load('ec-v28-exports',[]),
+ archives:load('ec-v28-archives',[]),trialState:load('ec-v27-trial',{}),
+ platform:P.platform||'tiktok'};}
+function paint(){
+ card.querySelectorAll('[data-v30]').forEach(el=>el.textContent=t(el.dataset.v30));
+ ['v30DashBtn','v30PubBtn','v30NavBtn','v30ParityBtn','v30BudgetBtn',
+  'v30DocsBtn','v30LearnBtn','v30MileBtn']
+  .forEach(id=>{const el=$id(id);if(el)el.textContent=t(id);});
+ $id('v30NavQ').placeholder=t('v30NavPh');$id('v30DocsQ').placeholder=t('v30DocsPh');}
+function renderDash(){
+ const r=C.dashboardV30(P,ctx());
+ $id('v30DashOut').innerHTML=hint('完成度 <strong>'+r.completion+'%</strong>｜🔴 '+r.counts.red+
+  ' 🟡 '+r.counts.yellow+' 🟢 '+r.counts.green+'｜'+esc(r.note))+
+  r.sections.map(s=>hint(light(s.level)+' <strong>'+esc(s.label)+'</strong>：'+esc(s.detail)+jumpBtn(s.target))).join('')+
+  (r.nextSteps.length?hint('👉 '+r.nextSteps.map(x=>esc(x.text)).join('；')):'');
+ wireJumps($id('v30DashOut'));}
+$id('v30DashBtn').onclick=renderDash;
+$id('v30PubBtn').onclick=()=>{
+ const r=C.publishCheckV30(P,ctx());
+ $id('v30PubOut').innerHTML=hint('發布分 <strong>'+r.score+'</strong>｜🔴 '+r.counts.red+
+  ' 🟡 '+r.counts.yellow+' 🟢 '+r.counts.green+'｜'+esc(r.note))+
+  r.rows.map(x=>hint(light(x.level)+' <strong>'+esc(x.label)+'</strong>：'+esc(x.detail)+jumpBtn(x.target))).join('');
+ wireJumps($id('v30PubOut'));};
+let navState=load('ec-v30-nav',{favorites:[],recent:[]});
+function renderNav(){
+ const r=C.featureNavV30($id('v30NavQ').value,
+  {mode:(typeof mode!=='undefined'?mode:'general'),
+   favorites:navState.favorites,recent:navState.recent});
+ $id('v30NavOut').innerHTML=hint(esc(r.note)+'｜顯示 '+r.visibleCount+'/'+r.totalCount+
+  (r.recent.length?'｜最近：'+esc(r.recent.join('、')):''))+
+  Object.keys(r.groups).map(g=>hint('<strong>'+esc(g)+'</strong>：'+
+   r.groups[g].map(f=>esc(f.id)+(f.favourite?' ⭐':'')+
+    ' <button class="chip v30open" data-id="'+esc(f.id)+'" data-card="'+esc(f.card)+'">'+esc(t('v30Open'))+'</button>'+
+    ' <button class="chip v30fav" data-id="'+esc(f.id)+'">'+esc(t(f.favourite?'v30Unfav':'v30Fav'))+'</button>').join('｜'))).join('');
+ $id('v30NavOut').querySelectorAll('.v30open').forEach(b=>b.onclick=()=>{
+  navState=C.featureNavOpsV30(navState,'use',b.dataset.id).state;
+  store('ec-v30-nav',navState);
+  const el=$id(b.dataset.card);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});});
+ $id('v30NavOut').querySelectorAll('.v30fav').forEach(b=>b.onclick=()=>{
+  navState=C.featureNavOpsV30(navState,'fav',b.dataset.id).state;
+  store('ec-v30-nav',navState);renderNav();});}
+$id('v30NavBtn').onclick=renderNav;$id('v30NavQ').oninput=renderNav;
+$id('v30ParityBtn').onclick=()=>{
+ const r=C.parityReportV30({projectTitle:P.title});
+ $id('v30ParityOut').innerHTML=hint(esc(r.note)+'｜相同 '+r.counts.same+'｜有差異 '+r.counts.different)+
+  r.rows.map(x=>hint('<strong>'+esc(x.feature)+'</strong>：Web '+esc(x.web)+'／桌面 '+esc(x.desktop)+'｜'+esc(x.detail))).join('')+
+  '<pre style="white-space:pre-wrap">'+esc(r.handover)+'</pre>';};
+$id('v30BudgetBtn').onclick=()=>{
+ const entries=(performance&&performance.getEntriesByType)?
+  performance.getEntriesByType('resource'):[];
+ const sizeOf=name=>{const e=entries.find(x=>x.name.includes(name));
+  return e?(e.decodedBodySize||e.transferSize||0):0;};
+ const stats={html:sizeOf('index.html')||document.documentElement.outerHTML.length,
+  core:sizeOf('core.js'),i18n:sizeOf('i18n.js'),icons:sizeOf('icon-'),
+  dom:document.querySelectorAll('*').length,resources:entries.length,
+  thirdParty:entries.filter(e=>{try{return new URL(e.name).origin!==location.origin;}catch(x){return false;}}).length};
+ const r=C.perfBudgetV30(stats);
+ $id('v30BudgetOut').innerHTML=hint(esc(r.note)+'｜🔴 '+r.counts.red+' 🟡 '+r.counts.yellow+' 🟢 '+r.counts.green)+
+  r.rows.map(x=>hint(light(x.level)+' <strong>'+esc(x.label)+'</strong>：'+x.value+' / '+x.budget+' '+esc(x.unit)+'｜'+esc(x.advice))).join('');};
+function renderDocs(){
+ const r=C.docsSearchV30($id('v30DocsQ').value,
+  (typeof lang!=='undefined'?lang:'zh-Hant'));
+ $id('v30DocsOut').innerHTML=hint(esc(r.note)+'｜'+r.results.length+'/'+r.total)+
+  r.results.map(x=>hint('<strong>'+esc(x.title)+'</strong>：'+esc(x.body))).join('');}
+$id('v30DocsBtn').onclick=renderDocs;$id('v30DocsQ').oninput=renderDocs;
+let learnState=load('ec-v30-learning',{});
+function renderLearn(){
+ const r=C.learningPathV30(learnState);
+ const L=(typeof lang!=='undefined'?lang:'zh-Hant');
+ $id('v30LearnOut').innerHTML=hint(esc(r.note))+
+  r.paths.map(p=>hint('<strong>'+esc(p.label[L]||p.label['zh-Hant'])+'</strong> '+p.doneCount+'/'+p.total+
+   '（'+p.percent+'%）'+(p.complete?' 🏅':''))+
+   p.steps.map(s=>hint((s.done?'☑ ':'☐ ')+esc(s.label)+
+    ' <button class="chip v30step" data-path="'+esc(p.id)+'" data-step="'+esc(s.id)+'">'+(s.done?'取消':'完成')+'</button>'+jumpBtn(s.target))).join('')).join('');
+ $id('v30LearnOut').querySelectorAll('.v30step').forEach(b=>b.onclick=()=>{
+  learnState=C.learningPathV30(learnState,'toggle',b.dataset.path,b.dataset.step).state;
+  store('ec-v30-learning',learnState);renderLearn();});
+ wireJumps($id('v30LearnOut'));}
+$id('v30LearnBtn').onclick=renderLearn;
+$id('v30MileBtn').onclick=()=>{
+ const r=C.milestoneReportV30(P,ctx());
+ $id('v30MileOut').innerHTML=hint(esc(r.note)+'｜完成度 '+r.dashboard.completion+
+  '%｜發布分 '+r.publish.score+'｜功能 '+r.featureCount+' 項')+
+  '<pre style="white-space:pre-wrap;max-height:320px;overflow:auto">'+esc(r.text)+'</pre>'+
+  '<div class="chips"><button id="v30MileDl">'+esc(t('v30MileDl'))+'</button></div>';
+ $id('v30MileDl').onclick=()=>downloadText('cantonreel-v3-milestone.txt',r.text);};
+paint();renderDash();renderNav();renderDocs();renderLearn();
+$id('langSel').addEventListener('change',()=>setTimeout(()=>{paint();renderNav();renderDocs();renderLearn();},280));
+new MutationObserver(()=>paint()).observe(document.documentElement,
+ {attributes:true,attributeFilter:['lang']});
+},4000);
 </script>
