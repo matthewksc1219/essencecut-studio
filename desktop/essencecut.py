@@ -2049,8 +2049,21 @@ SUB_FORMAT_NOTES = {"srt": "純文字+時間，樣式唔保留", "vtt": "純文�
                     "ttml": "時間+文字，樣式基本", "sbv": "YouTube 純文字+時間，樣式唔保留"}
 
 
+def _force_utf8_stdio():
+    """Windows console may be cp1252 (PyInstaller exe ignores PYTHONUTF8),
+    so Chinese help/output would UnicodeEncodeError. Force UTF-8 with
+    replace fallback; never crash if a stream cannot be reconfigured
+    (e.g. redirected StringIO in tests)."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
 def main(argv=None):
+    _force_utf8_stdio()
     ap = argparse.ArgumentParser(description="EssenceCut Studio desktop renderer / 精剪工坊桌面渲染")
+    ap.add_argument("--version", action="version", version="EssenceCut Studio v2.1.1")
     ap.add_argument("--project", help="project JSON exported from WebApp")
     ap.add_argument("--media-dir", default=".", help="folder containing source media files")
     ap.add_argument("--out", help="output .mp4/.mkv/.webm (or .srt/.json for --transcribe/--beats)")

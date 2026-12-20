@@ -928,6 +928,25 @@ class TestCliHelp(unittest.TestCase):
         r = self._run_cli()
         self.assertEqual(r.returncode, 0, r.stderr[-500:])
         self.assertIn("usage:", r.stdout)
+    def test_help_cp1252_console(self):
+        # Regression: Windows PyInstaller exe console is cp1252 (ignores
+        # PYTHONUTF8); Chinese --help crashed UnicodeEncodeError in CI
+        # Smoke test CLI (run 50620742136). Simulate cp1252 stdio.
+        script = os.path.join(os.path.dirname(__file__), "..", "desktop", "essencecut.py")
+        env = dict(os.environ, PYTHONIOENCODING="cp1252")
+        env.pop("PYTHONUTF8", None)
+        for cli_args in (["--help"], ["--version"], []):
+            r = subprocess.run([sys.executable, script, *cli_args],
+                               capture_output=True, env=env)
+            out = r.stdout.decode("utf-8", errors="replace")
+            err = r.stderr.decode("utf-8", errors="replace")
+            self.assertEqual(r.returncode, 0, err[-500:])
+            self.assertNotIn("UnicodeEncodeError", out + err)
+            if cli_args == ["--version"]:
+                self.assertIn("EssenceCut Studio v", out)
+            else:
+                self.assertIn("usage:", out)
+                self.assertIn("精剪工坊", out)
     def test_main_no_args_returns_zero(self):
         import contextlib, io
         buf = io.StringIO()
