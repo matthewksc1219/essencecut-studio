@@ -71,7 +71,7 @@ label{max-width:100%}
 </header>
 <main id="main">
  <section class="card" id="essenceCard" style="border:2px solid var(--acc)">
-  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v1.8.0</span></h2>
+  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v1.9.0</span></h2>
   <p class="hint" data-ess="v15Hint"></p>
   <div class="chips" role="navigation" aria-label="essence steps">
    <button class="chip" data-essgo="essS1" data-ess="essStep1"></button>
@@ -632,7 +632,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'1.8.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'1.9.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true,trimStart:0,offset:0,licence:''},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -983,6 +983,7 @@ function drawFrame(time){
    let alpha=1, dx=0, zoom=1; const td=0.45;
    if(P.transition!=='none'&&local<td&&at.start>0){ const p=local/td;
      if(P.transition==='fade') alpha=p; if(P.transition==='slide') dx=(1-p)*W*0.25; if(P.transition==='zoom') zoom=0.92+0.08*p; }
+   if(c.reframe&&C.reframeAt) zoom*=C.reframeAt(c.reframe,local).zoom;
    if(c.fadeIn&&local<c.fadeIn) alpha=Math.min(alpha,local/c.fadeIn);
    const remain=C.clipDur(c)-local; if(c.fadeOut&&remain<c.fadeOut) alpha=Math.min(alpha,remain/c.fadeOut);
    ctx.save(); ctx.globalAlpha=C.clamp(alpha,0,1); ctx.translate(dx,0);
@@ -1007,6 +1008,10 @@ function drawFrame(time){
    const bx=b.position==='full'?0:b.position==='side'?W-bw-W*0.03:W-bw-W*0.04;
    const by=b.position==='full'?0:b.position==='side'?(H-bh)/2:H-bh-H*0.16;
    const m=b.mediaId?media.get(b.mediaId):null;
+   if(m&&m.el&&m.type==='video'){ const want=(b.sourceIn||0)+(time-b.start)*(b.speed||1);
+     m.el.muted=b.muted!==false; m.el.playbackRate=b.speed||1;
+     if(Math.abs((m.el.currentTime||0)-want)>0.35){try{m.el.currentTime=want;}catch(e){}}
+     if(playing)m.el.play().catch(()=>{}); else m.el.pause(); }
    if(m&&m.el){ ctx.beginPath(); ctx.roundRect(bx,by,bw,bh,16); ctx.clip();
      const vw=m.el.videoWidth||m.el.naturalWidth||bw,vh=m.el.videoHeight||m.el.naturalHeight||bh;
      const sc=Math.max(bw/vw,bh/vh);ctx.drawImage(m.el,bx+(bw-vw*sc)/2,by+(bh-vh*sc)/2,vw*sc,vh*sc); }
@@ -1059,6 +1064,9 @@ function drawFrame(time){
    ctx.restore(); }
  if(P.watermark){ ctx.save(); ctx.globalAlpha=.75; ctx.fillStyle='#fff'; ctx.textAlign='right';
    ctx.font='700 '+Math.round(W*.032)+'px sans-serif'; ctx.fillText(P.watermark,W*0.96,H*0.045); ctx.restore(); }
+ const logoM=media.get('brand-logo');
+ if(logoM&&logoM.el&&logoM.el.complete&&P.brandKit){ const lp=C.logoOverlayPlan(P.brandKit,{w:W,h:H});
+   ctx.save(); ctx.globalAlpha=lp.opacity; ctx.drawImage(logoM.el,lp.x,lp.y,lp.w,lp.w); ctx.restore(); }
  if(total>0){ ctx.fillStyle='rgba(255,255,255,.35)'; ctx.fillRect(0,H-6,W,6);
    ctx.fillStyle=styleObj().accent; ctx.fillRect(0,H-6,W*C.clamp(time/total,0,1),6); }
  if($('safeArea').checked){ ctx.save(); ctx.strokeStyle='#ff3355'; ctx.setLineDash([8,8]); ctx.lineWidth=3;
@@ -2242,7 +2250,7 @@ function applyEssence(){
  P.format=s.ratio;P.quality=s.quality;P.fps=s.fps;P.tier=s.tier;P.targetSec=s.totalSec;
  P.keep=s.must;P.avoid=s.avoid;P.highlightKw=s.highlight;P.subMode=s.subMode;
  P.essence={must:s.must,priority:s.priority,avoid:s.avoid,segCount:s.segCount,
-  minSeg:s.minSeg,maxSeg:s.maxSeg,highlight:s.highlight,subMode:s.subMode,version:'1.8.0'};
+  minSeg:s.minSeg,maxSeg:s.maxSeg,highlight:s.highlight,subMode:s.subMode,version:'1.9.0'};
  const srcDur={};essSources().forEach(x=>srcDur[x.id]=x.dur);
  P.clips=essResult.segments.map(seg=>({id:C.uid('clip'),
   mediaId:media.has(seg.sourceId)?seg.sourceId:'',
@@ -3064,6 +3072,7 @@ function zipStore(files){
  return new Blob([...chunks,...central,new Uint8Array(end.buffer)],
    {type:'application/zip'});
 }
+window.__ecZipStore=zipStore;
 async function coverBlob(bundle){
  const {dims,safeBox,title}=bundle.cover;
  const cv=document.createElement('canvas');cv.width=dims.w;cv.height=dims.h;
@@ -3414,4 +3423,242 @@ new MutationObserver(()=>paint()).observe(document.documentElement,
  {attributes:true,attributeFilter:['lang']});
 },1500);
 </script>
-
+<script>
+/* v1.9 logo embed / music loop / B-roll sync / subtitle review / audio repair /
+   auto reframe / quote cards / platform check / snapshots / proxy */
+setTimeout(function(){
+'use strict';
+const $id=id=>document.getElementById(id);
+if(!$id('essenceCard')||$id('v19Card'))return;
+P.broll=P.broll||[];P.music=P.music||{};P.brandKit=P.brandKit||null;
+P.snapshotsV19=P.snapshotsV19||[];P.audioRepairV19=P.audioRepairV19||null;
+const card=document.createElement('section');card.className='card';card.id='v19Card';
+card.style.border='2px solid var(--acc)';
+card.innerHTML='<h2>🛠️ <span data-v19="v19Title"></span> <span class="badge">v1.9.0</span></h2>'+
+ '<p class="hint" data-v19="v19Hint"></p>'+
+ '<details open><summary data-v19="v19Fix"></summary>'+
+ '<div class="grid g3"><label><span data-v19="v19Logo"></span><input id="v19LogoFile" type="file" accept="image/*"></label>'+
+ '<label><span data-v19="v19LogoPos"></span><select id="v19LogoPos"><option value="top-right">↗</option><option value="top-left">↖</option><option value="bottom-right">↘</option><option value="bottom-left">↙</option></select></label>'+
+ '<label><span data-v19="v19LogoScale"></span><input id="v19LogoScale" type="number" min="6" max="40" value="16"></label></div>'+
+ '<div class="grid g3"><label><span data-v19="v19LogoOpacity"></span><input id="v19LogoOpacity" type="number" min="10" max="100" value="92"></label>'+
+ '<label><span data-v19="v19LoopSec"></span><input id="v19LoopSec" type="number" min="0" step="0.1" value="0"></label>'+
+ '<label>🎵<input id="v19MusicFile" type="file" accept="audio/*"></label></div>'+
+ '<div class="chips"><button id="v19LogoBtn"></button><button id="v19LoopBtn"></button><button id="v19BrollSyncBtn"></button></div>'+
+ '<div id="v19FixOut" role="status"></div></details>'+
+ '<details><summary data-v19="v19Review"></summary>'+
+ '<div class="grid g2"><label><span data-v19="v19Find"></span><input id="v19Find"></label>'+
+ '<label><span data-v19="v19Replace"></span><input id="v19Replace"></label></div>'+
+ '<div class="chips"><button id="v19ReviewBtn"></button><button id="v19ReplaceBtn"></button><button id="v19ReviewedBtn"></button></div>'+
+ '<div id="v19ReviewOut" role="status"></div></details>'+
+ '<details><summary data-v19="v19Audio"></summary>'+
+ '<div class="grid g3"><label><span data-v19="v19AudioPreset"></span><select id="v19AudioPreset">'+
+ '<option value="gentle">Gentle -16 LUFS</option><option value="noisy">Noisy</option><option value="room">Room echo</option>'+
+ '<option value="broadcast">Broadcast -23 LUFS</option><option value="social">Social -14 LUFS</option></select></label>'+
+ '<label><span data-v19="v19Peak"></span><input id="v19Peak" type="number" step="0.1" placeholder="-0.5"></label>'+
+ '<label><span data-v19="v19Noise"></span><input id="v19Noise" type="number" step="1" placeholder="-40"></label></div>'+
+ '<label><span data-v19="v19Lufs"></span><input id="v19Lufs" type="number" step="0.1" placeholder="-20"></label>'+
+ '<div class="chips"><button id="v19AudioBtn"></button></div><div id="v19AudioOut" role="status"></div></details>'+
+ '<details><summary data-v19="v19Reframe"></summary>'+
+ '<label><span data-v19="v19ZoomTo"></span><input id="v19ZoomTo" type="number" min="1" max="1.8" step="0.02" value="1.12"></label>'+
+ '<div class="chips"><button id="v19ReframeBtn"></button></div><div id="v19ReframeOut" role="status"></div></details>'+
+ '<details><summary data-v19="v19Quote"></summary>'+
+ '<div class="chips"><button id="v19QuoteBtn"></button></div><div id="v19QuoteOut" role="status"></div></details>'+
+ '<details><summary data-v19="v19Platform"></summary>'+
+ '<div class="grid g2"><label><span data-v19="v19PlatformSel"></span><select id="v19PlatformSel">'+
+ '<option value="tiktok">TikTok</option><option value="reels">Reels</option><option value="shorts">Shorts</option>'+
+ '<option value="youtube">YouTube</option><option value="bilibili">Bilibili</option><option value="xiaohongshu">小紅書</option></select></label>'+
+ '<label><span data-v19="v19FileMB"></span><input id="v19FileMB" type="number" min="0" value="50"></label></div>'+
+ '<div class="chips"><button id="v19PlatformBtn"></button></div><div id="v19PlatformOut" role="status"></div></details>'+
+ '<details><summary data-v19="v19Snap"></summary>'+
+ '<label><span data-v19="v19SnapKeep"></span><input id="v19SnapKeep" type="number" min="1" max="50" value="10"></label>'+
+ '<div class="chips"><button id="v19SnapBtn"></button></div><div id="v19SnapOut" role="status"></div></details>'+
+ '<details><summary data-v19="v19Proxy"></summary>'+
+ '<div class="chips"><button id="v19ProxyBtn"></button></div><div id="v19ProxyOut" role="status"></div></details>';
+const anchor=$id('v18Card')||$id('v17Card')||$id('essenceCard');anchor.after(card);
+function paint(){
+ card.querySelectorAll('[data-v19]').forEach(el=>el.textContent=t(el.dataset.v19));
+ const labels={v19LogoBtn:'🖼 ',v19LoopBtn:'🔁 ',v19BrollSyncBtn:'🎞 ',v19ReviewBtn:'🔎 ',
+  v19ReplaceBtn:'⇄ ',v19ReviewedBtn:'✓ ',v19AudioBtn:'🎚 ',v19ReframeBtn:'🎥 ',
+  v19QuoteBtn:'🖼 ',v19PlatformBtn:'✅ ',v19SnapBtn:'📸 ',v19ProxyBtn:'🧩 '};
+ Object.entries(labels).forEach(([id,pre])=>{const el=$id(id);
+  if(el)el.textContent=pre+t(id);});
+ renderSnaps();
+}
+function mainTrack(){return (P.subTracks||[]).find(tr=>tr.visible!==false&&tr.cues&&tr.cues.length)
+ ||(P.subTracks||[])[0];}
+$id('v19LogoBtn').onclick=()=>{
+ const f=$id('v19LogoFile').files[0];
+ snapshot();
+ const kit=Object.assign({},P.brandKit||{},{logoName:f?f.name:((P.brandKit||{}).logoName||''),
+  logoPos:$id('v19LogoPos').value,logoScale:+$id('v19LogoScale').value/100,
+  logoOpacity:+$id('v19LogoOpacity').value/100});
+ P=C.applyBrandKitV18(P,kit).project;
+ if(f){const url=URL.createObjectURL(f);const img=new Image();img.src=url;
+  media.set('brand-logo',{id:'brand-logo',name:f.name,url,type:'image',dur:0,el:img,
+   size:f.size,lastModified:f.lastModified||0,status:'ready'});}
+ commit();
+ const plan=C.logoOverlayPlan(P.brandKit,{w:1080,h:1920});
+ $id('v19FixOut').innerHTML='<p class="hint">✓ '+esc(plan.logoName||'—')+' · '+esc(plan.pos)+
+  ' · '+plan.w+'px · '+Math.round(plan.opacity*100)+'%<br>'+esc(plan.note)+'</p>';
+ if(typeof drawFrame==='function')drawFrame(playhead||0);
+};
+$id('v19LoopBtn').onclick=async()=>{
+ const manual=+$id('v19LoopSec').value||0;
+ let energies=null;
+ const f=$id('v19MusicFile').files[0];
+ if(f&&!manual){
+  try{
+   const AC=window.AudioContext||window.webkitAudioContext;
+   const ctx=new AC();const buf=await ctx.decodeAudioData(await f.arrayBuffer());
+   const ch=buf.getChannelData(0),hop=Math.floor(buf.sampleRate*0.1);energies=[];
+   for(let i=0;i+hop<ch.length;i+=hop){let s=0;
+    for(let j=i;j<i+hop;j+=16)s+=ch[j]*ch[j];
+    energies.push({t:i/buf.sampleRate,rms:Math.sqrt(s/Math.max(1,hop/16))});}
+   P.music.name=f.name;
+  }catch(e){energies=null;}
+ }
+ snapshot();
+ if(manual)P.music.loopSec=manual;
+ const plan=C.musicLoopPlan(P.music,C.timelineDur(P.clips)||60,energies);
+ if(plan.loopSec)P.music.loopSec=plan.loopSec;
+ P.music.loopBoundaries=plan.boundaries;commit();
+ $id('v19FixOut').innerHTML='<p class="hint">🔁 loop '+plan.loopSec+'s · crossfade '+
+  plan.crossfade+'s · repeats '+plan.repeats+'<br>'+esc(plan.note)+'</p>';
+};
+$id('v19BrollSyncBtn').onclick=()=>{
+ const total=C.timelineDur(P.clips);
+ const rows=(P.broll||[]).map((b,i)=>{
+  const m=b.mediaId?media.get(b.mediaId):null;
+  const r=C.brollSyncCheck(b,{dur:m?(m.dur||(m.el&&m.el.duration)||0):0},total);
+  return '<p class="hint">'+(r.ok?'✓':'⚠')+' '+(i+1)+'. '+C.fmtTime(r.start)+'–'+C.fmtTime(r.end)+
+   ' · ×'+r.speed+' · '+(r.muted?'🔇':'🔊')+' · '+esc(r.position)+
+   (r.issues.length?'<br>'+r.issues.map(esc).join('<br>'):'')+'</p>';});
+ $id('v19FixOut').innerHTML=rows.length?rows.join(''):'<p class="hint">— B-roll</p>';
+};
+$id('v19ReviewBtn').onclick=()=>{
+ const tr=mainTrack();if(!tr){$id('v19ReviewOut').textContent='⚠';return;}
+ const r=C.subtitleReview(tr.cues,{glossary:P.glossary||{}});
+ const cmp=C.reviewCompareRows(P.subTracks||[]);
+ $id('v19ReviewOut').innerHTML='<p class="hint">'+esc(r.note)+'<br>✓ '+
+  Math.round(r.completion*100)+'% · flagged '+r.flagged+'/'+r.total+'</p>'+
+  r.rows.filter(x=>x.flags.length).slice(0,30).map(x=>'<p class="hint">'+
+   C.fmtTime(x.start)+' '+esc(x.text)+'<br>'+x.flags.map(f=>'⚠ '+esc(f.kind)+' '+
+   esc(f.text)+' — '+esc(f.action)).join('<br>')+'</p>').join('')+
+  (cmp.length&&cmp[0].cells.length>1?'<p class="hint">'+cmp.slice(0,8).map(row=>
+   row.cells.map(c=>esc(c.lang)+': '+esc(c.text)).join(' ｜ ')).join('<br>')+'</p>':'');
+};
+$id('v19ReplaceBtn').onclick=()=>{
+ const tr=mainTrack();if(!tr)return;
+ snapshot();
+ const r=C.findReplaceCues(tr.cues,$id('v19Find').value,$id('v19Replace').value,
+  {lockedTerms:Object.values(P.glossary||{})});
+ tr.cues=r.cues;commit();
+ $id('v19ReviewOut').innerHTML='<p class="hint">✓ '+r.changed+' · skipped '+r.skippedLocked+
+  '<br>'+esc(r.note)+'</p>';
+};
+$id('v19ReviewedBtn').onclick=()=>{
+ const tr=mainTrack();if(!tr)return;snapshot();
+ tr.cues=tr.cues.map(c=>Object.assign({},c,{reviewed:true}));commit();
+ $id('v19ReviewBtn').click();
+};
+$id('v19AudioBtn').onclick=()=>{
+ const num=id=>{const v=$id(id).value;return v===''?null:+v;};
+ const r=C.audioRepairV19({peakDb:num('v19Peak'),noiseDb:num('v19Noise'),
+  loudnessLufs:num('v19Lufs')},$id('v19AudioPreset').value);
+ snapshot();P.audioRepairV19={preset:r.preset.id,ffmpegChain:r.ffmpegChain};commit();
+ $id('v19AudioOut').innerHTML='<p class="hint">🎚 '+esc(r.preset.label)+'<br>'+
+  r.issues.map(x=>'⚠ '+esc(x.text)).join('<br>')+
+  '<br><code>'+esc(r.ffmpegChain)+'</code><br>'+esc(r.ab.note)+'<br>'+esc(r.note)+'</p>';
+};
+$id('v19ReframeBtn').onclick=()=>{
+ snapshot();
+ const reduce=document.body.classList.contains('rm')||document.body.classList.contains('sen');
+ P.clips=(P.clips||[]).map(c=>Object.assign({},c,
+  {reframe:C.autoReframePlan(c,{zoomTo:+$id('v19ZoomTo').value,reduceMotion:reduce})}));
+ commit();
+ $id('v19ReframeOut').innerHTML=P.clips.map((c,i)=>'<p class="hint">'+(i+1)+'. '+
+  esc(c.reframe.mode)+' · '+c.reframe.keyframes.map(k=>k.zoom+'×').join(' → ')+
+  '<br>'+esc(c.reframe.note)+'</p>').join('')||'<p class="hint">—</p>';
+};
+$id('v19QuoteBtn').onclick=async()=>{
+ const tr=mainTrack();
+ const segs=tr?tr.cues.map(c=>({text:c.text})):(P.clips||[]).map(c=>({text:c.title||c.text||c.name}));
+ const plan=C.quoteCardsV19(segs,P.brandKit||{});
+ const files=[];
+ for(const c of plan.cards){
+  const cv=document.createElement('canvas');cv.width=c.w;cv.height=c.h;
+  const ctx=cv.getContext('2d');
+  const g=ctx.createLinearGradient(0,0,c.w,c.h);
+  g.addColorStop(0,c.color);g.addColorStop(1,c.accent);
+  ctx.fillStyle=g;ctx.fillRect(0,0,c.w,c.h);
+  const logo=media.get('brand-logo');
+  if(logo&&logo.el&&logo.el.complete){const lw=c.w*0.16;
+   ctx.globalAlpha=0.92;ctx.drawImage(logo.el,c.w-lw-c.w*0.04,c.h*0.04,lw,lw);ctx.globalAlpha=1;}
+  ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='800 '+c.fontSize+'px "Noto Sans TC","PingFang HK",sans-serif';
+  c.lines.forEach((l,i)=>ctx.fillText(l,c.w/2,c.h/2+(i-(c.lines.length-1)/2)*c.fontSize*1.35));
+  if(c.ref){ctx.font='700 '+Math.round(c.fontSize*0.45)+'px sans-serif';
+   ctx.fillText(c.ref,c.w/2,c.h*0.88);}
+  const blob=await new Promise(res=>cv.toBlob(res,'image/png'));
+  files.push({name:c.filename,bytes:new Uint8Array(await blob.arrayBuffer())});
+ }
+ files.push({name:'README.txt',content:plan.note+'\n'});
+ if(window.__ecZipStore)download(plan.zipName,window.__ecZipStore(files));
+ $id('v19QuoteOut').innerHTML='<p class="hint">✓ '+plan.cards.length+' cards · '+
+  plan.cards.filter(c=>c.fits).length+' fits<br>'+esc(plan.note)+'</p>';
+};
+$id('v19PlatformBtn').onclick=()=>{
+ readForm();
+ const r=C.platformCheck(P,$id('v19PlatformSel').value,+$id('v19FileMB').value);
+ $id('v19PlatformOut').innerHTML='<p class="hint">'+(r.ok?'✓':'⚠')+' '+esc(r.platform.name)+
+  ' · '+esc(r.checkedAt)+'</p>'+r.checks.map(c=>'<p class="hint">'+(c.ok?'✓':'⚠')+' '+
+  esc(c.text)+'</p>').join('')+'<p class="hint">'+esc(r.source)+'<br>'+esc(r.note)+'</p>';
+};
+function renderSnaps(){
+ const out=$id('v19SnapOut');if(!out)return;
+ const info=C.snapshotOps(P.snapshotsV19||[],'list',{keep:+($id('v19SnapKeep')||{}).value||10});
+ out.innerHTML='<p class="hint">'+esc(info.note)+' · '+info.storageKB+' KB'+
+  (info.warning?' · ⚠ '+esc(info.warning):'')+'</p>'+
+  (P.snapshotsV19||[]).map(s=>'<p class="hint">📸 '+esc(s.label)+' · '+
+   esc((s.diff||[]).join('；'))+' <button data-v19restore="'+esc(s.id)+'">'+
+   esc(t('v19SnapRestore'))+'</button></p>').join('');
+ out.querySelectorAll('[data-v19restore]').forEach(b=>b.onclick=()=>{
+  const r=C.snapshotOps(P.snapshotsV19,'restore',
+   {id:b.dataset.v19restore,currentProject:P,keep:+$id('v19SnapKeep').value});
+  if(!r.ok)return;
+  const snaps=r.list;P=r.project;P.snapshotsV19=snaps;
+  syncForm();commit();renderSnaps();
+  $id('v19SnapOut').innerHTML+='<p class="hint">✓ '+esc(r.note)+'</p>';});
+}
+$id('v19SnapBtn').onclick=()=>{
+ const r=C.snapshotOps(P.snapshotsV19||[],'add',
+  {project:P,label:new Date().toLocaleString(),keep:+$id('v19SnapKeep').value});
+ P.snapshotsV19=r.list;commit();renderSnaps();
+};
+$id('v19ProxyBtn').onclick=()=>{
+ const list=[...media.values()];
+ const warn=C.memoryWarning(list);
+ const rows=list.map(m=>{
+  const r=C.proxyPlanV19({w:m.el?(m.el.videoWidth||m.el.naturalWidth||0):0,
+   h:m.el?(m.el.videoHeight||m.el.naturalHeight||0):0,size:m.size||0,dur:m.dur||0});
+  return '<p class="hint">'+(r.needed?'⚠':'✓')+' '+esc(m.name)+' · '+
+   esc(r.reasons.join('、')||'—')+(r.needed?' → proxy '+r.proxyW+'×'+r.proxyH+
+   '<br><code>'+esc(r.command)+'</code>':'')+'</p>';});
+ const win=C.timelineVirtualWindow(P.clips||[],{});
+ $id('v19ProxyOut').innerHTML='<p class="hint">'+esc(warn.note)+'<br>'+esc(win.note)+
+  ' ('+win.rendered+'/'+win.total+')</p>'+rows.join('');
+};
+/* music true-loop boundary gain in preview/export */
+const oldGainTick=window.__ecGainTick;
+window.__ecGainTick=function(time){if(oldGainTick)oldGainTick(time);
+ const gains=window.__ecGains;if(!gains||!musicEl||!gains.get(musicEl))return;
+ const loop=+(P.music.loopSec||0),fade=+(P.music.loopCrossfade||0);
+ if(loop>fade+1&&fade>0){const step=loop-fade,phase=((time%step)+step)%step;
+  const edge=Math.min(phase,step-phase);
+  if(edge<fade)gains.get(musicEl).gain.value*=Math.max(0.15,edge/fade);}};
+paint();
+$id('langSel').addEventListener('change',()=>setTimeout(paint,240));
+new MutationObserver(()=>paint()).observe(document.documentElement,
+ {attributes:true,attributeFilter:['lang']});
+},1800);
+</script>

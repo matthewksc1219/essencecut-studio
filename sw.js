@@ -1,5 +1,5 @@
-/* EssenceCut Studio service worker v1.8.0 — app shell only, never media/keys */
-const CACHE = 'essencecut-v1.8.0';
+/* EssenceCut Studio service worker v1.9.0 — app shell only, never media/keys */
+const CACHE = 'essencecut-v1.9.0';
 const SHELL = ['./', './index.html', './core.js', './i18n.js', './manifest.webmanifest'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

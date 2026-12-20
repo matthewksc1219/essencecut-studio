@@ -913,5 +913,89 @@ ok('v1.8 i18n keys all langs', () => {
   ['v18Title','v18Broll','v18Music','v18Series','v18Perf','v18Comments','v18Access','v18Brand','v18Eval']
     .forEach(k=>Object.values(I).forEach(x=>assert.ok(x[k],k)));
   console.log('   i18n keys per language:',counts[0]); });
-console.log('\nV1.8 total core tests: ' + n);
 
+
+
+ok('v1.9 logo overlay plan safe area', () => {
+  const kit=C.brandKitSanitize({logoName:'logo.png',logoPos:'bottom-left',logoScale:.2,logoOpacity:.8});
+  assert.strictEqual(kit.logoPos,'bottom-left');
+  const plan=C.logoOverlayPlan(kit,{w:720,h:1280});
+  assert.ok(plan.safe); assert.strictEqual(plan.w,144); assert.strictEqual(plan.opacity,.8);
+  assert.ok(plan.x>=plan.margin); });
+ok('v1.9 loop point low energy beat + music loop boundaries', () => {
+  const energies=Array.from({length:120},(_,i)=>({t:i*.1,rms:i===80?.01:.4}));
+  const found=C.findLoopPoint(energies,{bpm:75});
+  assert.strictEqual(found.loopSec,8); assert.ok(found.beatAligned);
+  const plan=C.musicLoopPlan({loopSec:8,loopCrossfade:1.5},20);
+  assert.ok(plan.repeats>=3); assert.ok(plan.boundaries.length>=2);
+  assert.ok(plan.note.includes('acrossfade')); });
+ok('v1.9 broll sync check speed source need', () => {
+  const okR=C.brollSyncCheck({start:1,dur:3,speed:2,sourceIn:1,position:'pip',opacity:.9},{dur:10},20);
+  assert.ok(okR.ok); assert.strictEqual(okR.sourceNeedSec,7); assert.ok(okR.muted);
+  const bad=C.brollSyncCheck({start:18,dur:3,speed:2},{dur:4},20);
+  assert.ok(!bad.ok); assert.ok(bad.issues.length>=2); });
+ok('v1.9 subtitle review flags + locked replace', () => {
+  const cues=[{start:0,end:2,text:'約翰福音 3:16 講信心 2026年',confidence:.5},
+    {start:2,end:4,text:'信心好重要',reviewed:true}];
+  const r=C.subtitleReview(cues,{glossary:{faith:'信心'}});
+  assert.ok(r.rows[0].flags.some(f=>f.kind==='scripture'));
+  assert.ok(r.rows[0].flags.some(f=>f.kind==='low-confidence'));
+  assert.strictEqual(r.completion,.5);
+  const rep=C.findReplaceCues(cues,'信心','信靠',{lockedTerms:['信心']});
+  assert.strictEqual(rep.changed,0); assert.ok(rep.skippedLocked>=1);
+  const rep2=C.findReplaceCues([{start:0,end:1,text:'今日好開心'}],'開心','喜樂',{});
+  assert.strictEqual(rep2.cues[0].text,'今日好喜樂');
+  assert.strictEqual(C.reviewCompareRows([{lang:'zh',cues},{lang:'en',cues:[{text:'Faith'}]}])[0].cells.length,2); });
+ok('v1.9 audio repair presets chain issues', () => {
+  const r=C.audioRepairV19({peakDb:-0.2,noiseDb:-35,loudnessLufs:-24,reverbScore:.8},'room');
+  assert.ok(r.issues.length>=3); assert.ok(r.ffmpegChain.includes('afftdn'));
+  assert.ok(r.ffmpegChain.includes('alimiter')); assert.ok(r.ffmpegChain.includes('loudnorm=I=-16'));
+  assert.ok(C.audioRepairV19({},'broadcast').ffmpegChain.includes('I=-23')); });
+ok('v1.9 auto reframe slides protect + reduce motion + at', () => {
+  const push=C.autoReframePlan({in:0,out:6,focus:{x:.6,y:.4}},{zoomTo:1.2});
+  assert.strictEqual(push.mode,'subject-push');
+  assert.ok(Math.abs(C.reframeAt(push,3).zoom-1.1)<.01);
+  const slides=C.autoReframePlan({in:0,out:6,name:'投影片 slides'},{});
+  assert.strictEqual(slides.fit,'contain'); assert.strictEqual(slides.keyframes[1].zoom,1);
+  assert.strictEqual(C.autoReframePlan({in:0,out:6},{reduceMotion:true}).mode,'static'); });
+ok('v1.9 quote cards fit sizes ref', () => {
+  const r=C.quoteCardsV19([{text:'神愛世人，約翰福音 3:16'}],{color:'#0b5d4e',accent:'#f59e0b',logoName:'logo.png'});
+  assert.strictEqual(r.cards.length,3);
+  assert.deepStrictEqual(r.cards.map(c=>[c.w,c.h]),[[1080,1920],[1080,1080],[1920,1080]]);
+  assert.ok(r.cards.every(c=>c.fits)); assert.ok(r.cards[0].ref.includes('約翰'));
+  const long=C.quoteTextFit('信心'.repeat(80),1080,1080);
+  assert.ok(long.fontSize<92); });
+ok('v1.9 platform check specs dated', () => {
+  const proj={format:'9:16',clips:[{in:0,out:200,speed:1}],subTracks:[{cues:[{text:'x'}]}]};
+  const r=C.platformCheck(proj,'shorts',50);
+  assert.ok(!r.ok); assert.ok(r.checks.some(c=>c.kind==='duration'&&!c.ok));
+  assert.strictEqual(r.checkedAt,'2026-12-20');
+  assert.ok(C.PLATFORM_SPECS_V19.platforms.some(p=>p.id==='xiaohongshu'));
+  assert.ok(C.platformCheck({format:'16:9',clips:[{in:0,out:60}],subTracks:[{cues:[1]}]},'bilibili',100).ok); });
+ok('v1.9 snapshots prune restore backup-first no keys', () => {
+  let list=[];
+  for(let i=0;i<4;i++){const r=C.snapshotOps(list,'add',
+    {project:{title:'v'+i,clips:[],agents:[{key:'sk-secret'}]},keep:3,label:'s'+i});list=r.list;}
+  assert.strictEqual(list.length,3);
+  assert.ok(!JSON.stringify(list).includes('sk-secret'));
+  const r=C.snapshotOps(list,'restore',{id:list[0].id,currentProject:{title:'now',clips:[]},keep:3});
+  assert.ok(r.ok); assert.strictEqual(r.project.title,'v1');
+  assert.ok(r.list.some(s=>s.label.includes('還原前'))); });
+ok('v1.9 proxy virtual window memory thumb cache', () => {
+  const r=C.proxyPlanV19({w:3840,h:2160,sizeMB:900,dur:2400});
+  assert.ok(r.needed); assert.strictEqual(r.proxyW,854); assert.ok(r.command.includes('--proxy'));
+  assert.ok(!C.proxyPlanV19({w:1280,h:720,sizeMB:50,dur:60}).needed);
+  const win=C.timelineVirtualWindow(Array.from({length:100},(_,i)=>({id:i})),{scrollTop:640});
+  assert.ok(win.rendered<20); assert.strictEqual(win.total,100);
+  assert.strictEqual(C.memoryWarning([{sizeMB:2500}]).level,'high');
+  let cache=[];for(let i=0;i<15;i++)cache=C.thumbCacheOps(cache,'put',{id:'t'+i,bytes:10,cap:10}).cache;
+  assert.strictEqual(cache.length,10);
+  assert.ok(C.thumbCacheOps(cache,'get',{id:'t14'}).hit); });
+ok('v1.9 i18n keys all langs', () => {
+  const I=require('../i18n.js').T;
+  const counts=Object.values(I).map(x=>Object.keys(x).length);
+  assert.ok(counts[0]===counts[1]&&counts[1]===counts[2],'i18n counts '+counts);
+  ['v19Title','v19Fix','v19Review','v19Audio','v19Reframe','v19Quote','v19Platform','v19Snap','v19Proxy']
+    .forEach(k=>Object.values(I).forEach(x=>assert.ok(x[k],k)));
+  console.log('   i18n keys per language:',counts[0]); });
+console.log('\nV1.9 total core tests: ' + n);

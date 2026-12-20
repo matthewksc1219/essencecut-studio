@@ -379,7 +379,19 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
                                f"[b{i}]scale={w}:{h}:force_original_aspect_ratio=decrease[fg{i}];"
                                f"[bg{i}][fg{i}]overlay=(W-w)/2:(H-h)/2,setsar=1[v{i}]")
             else:
-                filters.append(trim + "," + focus_crop_filter(clip, w, h) + f"[v{i}]")
+                base_v = trim + "," + focus_crop_filter(clip, w, h)
+                rf = clip.get("reframe") or {}
+                kfs = rf.get("keyframes") or []
+                if len(kfs) >= 2 and rf.get("mode") not in ("slides-protect", "static"):
+                    z0 = max(1.0, min(1.8, float(kfs[0].get("zoom") or 1)))
+                    z1 = max(1.0, min(1.8, float(kfs[-1].get("zoom") or 1)))
+                    fx = max(0.15, min(0.85, float(kfs[0].get("x", 0.5))))
+                    fy = max(0.15, min(0.85, float(kfs[0].get("y", 0.42))))
+                    frames = max(1, int(dur * fps))
+                    base_v += (f",zoompan=z='{z0:.3f}+({z1 - z0:.3f})*on/{frames}'"
+                               f":x='iw*{fx:.3f}-(iw/zoom)/2':y='ih*{fy:.3f}-(ih/zoom)/2'"
+                               f":d=1:s={w}x{h}:fps={fps}")
+                filters.append(base_v + f"[v{i}]")
             vol = 0 if clip.get("muted") else (clip.get("volume") if clip.get("volume") is not None else 1)
             fade_in = float(clip.get("fadeIn") or 0)
             fade_out = float(clip.get("fadeOut") or 0)
@@ -492,9 +504,12 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
         src = find_media({"name": b.get("assetName")}, media_dir) if b.get("assetName") else None
         if src:
             is_img = src.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))
+            bspeed = max(0.25, min(4.0, float(b.get("speed") or 1)))
+            bsource_in = max(0.0, float(b.get("sourceIn") or 0))
             inputs += (["-loop", "1", "-t", str(bdur), "-i", src] if is_img else ["-i", src])
             filters.append(
-                f"[{input_index}:v]trim=start=0:end={bdur},setpts=PTS-STARTPTS+{bstart}/TB,"
+                f"[{input_index}:v]trim=start={0 if is_img else bsource_in}:end={bdur if is_img else bsource_in + bdur * bspeed},"
+                f"setpts=(PTS-STARTPTS)/{bspeed}+{bstart}/TB,"
                 f"scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},"
                 f"format=yuva420p,colorchannelmixer=aa={opacity}[broll{bi}]")
         else:
@@ -519,8 +534,23 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
             f"drawtext=text='Sign language reserved':fontcolor=white:fontsize={max(18,w//36)}:"
             f"x=w*0.70:y=h*0.64:box=1:boxcolor=black@0.55[vsign]")
         vfinal = "[vsign]"
+    # v1.9 brand logo really embedded (file must sit in media-dir)
+    logo_src = find_media({"name": brand.get("logoName")}, media_dir) if brand.get("logoName") else None
+    if logo_src:
+        plan = logo_overlay_plan(brand, w, h)
+        inputs += ["-loop", "1", "-t", str(max(0.1, total_dur)), "-i", logo_src]
+        filters.append(
+            f"[{input_index}:v]scale={plan['w']}:-1,format=yuva420p,"
+            f"colorchannelmixer=aa={plan['opacity']}[logo]")
+        input_index += 1
+        filters.append(f"{vfinal}[logo]overlay={plan['x']}:{plan['y']}:eof_action=pass[vlogo]")
+        vfinal = "[vlogo]"
     afinal = "[acat]"
     repair = (project.get("audioRepair") or {})
+    repair_preset = repair.get("preset") or (project.get("audioRepairV19") or {}).get("preset")
+    if repair_preset:
+        filters.append(f"{afinal}{audio_repair_chain(repair_preset)}[arepair]")
+        afinal = "[arepair]"
     if denoise or repair.get("denoise"):
         filters.append(f"{afinal}highpass=f=80,afftdn=nf=-25[aden]"); afinal = "[aden]"
     if dereverb or repair.get("dereverb"):
@@ -531,20 +561,35 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
     music_src = find_media({"name": music.get("name")}, media_dir) if music.get("name") else None
     if music_src:
         trim_start = float(music.get("trimStart") or 0)
-        inputs += (["-ss", str(trim_start)] if trim_start else []) + ["-stream_loop", "-1", "-i", music_src]
-        mvol = music.get("volume", 0.35)
+        loop_sec = float(music.get("loopSec") or 0)
         xfade = max(0.0, min(10.0, float(music.get("loopCrossfade") or 0)))
+        true_loop = loop_sec > xfade + 1 and xfade > 0 and total_dur > loop_sec
+        inputs += ((["-ss", str(trim_start)] if trim_start else []) +
+                   ([] if true_loop else ["-stream_loop", "-1"]) + ["-i", music_src])
+        mvol = music.get("volume", 0.35)
         mus_fade = ""
-        if xfade and total_dur > xfade * 2:
+        if xfade and total_dur > xfade * 2 and not true_loop:
             mus_fade = f",afade=t=in:st=0:d={xfade},afade=t=out:st={total_dur - xfade:.2f}:d={xfade}"
-        if music.get("duck", True):
+        if true_loop:
+            # v1.9 true crossfade at every loop boundary via acrossfade chain
+            step = loop_sec - xfade
+            repeats = min(24, int((total_dur - loop_sec) / step) + 2)
+            split_labels = "".join(f"[musrep{k}]" for k in range(repeats))
+            filters.append(f"[{input_index}:a]aresample=48000,atrim=0:{loop_sec:.2f},"
+                           f"asetpts=PTS-STARTPTS,asplit={repeats}{split_labels}")
+            cur = "[musrep0]"
+            for k in range(1, repeats):
+                filters.append(f"{cur}[musrep{k}]acrossfade=d={xfade:.2f}:c1=tri:c2=tri[musx{k}]")
+                cur = f"[musx{k}]"
+            filters.append(f"{cur}atrim=0:{total_dur:.2f},asetpts=PTS-STARTPTS,volume={mvol}[mus]")
+        if not true_loop:
             filters.append(f"[{input_index}:a]aresample=48000,volume={mvol}{mus_fade}[mus]")
+        if music.get("duck", True):
             filters.append(f"{afinal}asplit[voice][sc]")
             filters.append("[mus][sc]sidechaincompress=threshold=0.02:ratio=8:attack=20:release=300[mduck]")
             filters.append("[voice][mduck]amix=inputs=2:duration=first:dropout_transition=0[amix]")
             afinal = "[amix]"
         else:
-            filters.append(f"[{input_index}:a]aresample=48000,volume={mvol}{mus_fade}[mus]")
             filters.append(f"{afinal}[mus]amix=inputs=2:duration=first:dropout_transition=0[amix]")
             afinal = "[amix]"
         input_index += 1
@@ -558,7 +603,7 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
         filters.append(f"{afinal}[sfx{si}]amix=inputs=2:duration=first:dropout_transition=0[asfx{si}]")
         afinal = f"[asfx{si}]"
         input_index += 1
-    if loudnorm or repair.get("loudnorm"):
+    if (loudnorm or repair.get("loudnorm")) and not repair_preset:
         filters.append(f"{afinal}loudnorm=I=-16:TP=-1.5:LRA=11[aout]"); afinal = "[aout]"
     argv = ["ffmpeg", "-y", *inputs, "-filter_complex", ";".join(filters),
             "-map", vfinal, "-map", afinal]
@@ -1324,6 +1369,125 @@ def evaluation_report(hits=0, total=0, subtitle_errors=0, cue_total=0, export_se
     return {"hitRate": hit_rate, "subtitleAccuracy": sub_acc, "exportSec": export_sec,
             "localOnly": True}
 
+
+# ---------- v1.9 logo / loop / review / audio / reframe / quote / platform ----------
+AUDIO_REPAIR_PRESETS = {
+    "gentle": {"highpass": 70, "denoise": 0, "dereverb": False, "loudnormI": -16},
+    "noisy": {"highpass": 90, "denoise": -25, "dereverb": False, "loudnormI": -16},
+    "room": {"highpass": 90, "denoise": -20, "dereverb": True, "loudnormI": -16},
+    "broadcast": {"highpass": 70, "denoise": 0, "dereverb": False, "loudnormI": -23},
+    "social": {"highpass": 70, "denoise": 0, "dereverb": False, "loudnormI": -14}}
+
+def audio_repair_chain(preset_id):
+    p = AUDIO_REPAIR_PRESETS.get(preset_id) or AUDIO_REPAIR_PRESETS["gentle"]
+    chain = [f"highpass=f={p['highpass']}"]
+    if p["denoise"]:
+        chain.append(f"afftdn=nf={p['denoise']}")
+    if p["dereverb"]:
+        chain.append("acompressor=threshold=-18dB:ratio=2:attack=5:release=120")
+    chain.append("alimiter=limit=0.89")
+    chain.append(f"loudnorm=I={p['loudnormI']}:TP=-1.5:LRA=11")
+    return ",".join(chain)
+
+def find_loop_point(energies, min_sec=4.0, bpm=0, prefer_sec=None):
+    pts = [(float(t), float(r)) for t, r in (energies or []) if float(t) >= min_sec]
+    if not pts:
+        return {"ok": False, "loopSec": 0, "note": "未有音樂能量數據"}
+    beat = 60.0 / bpm if bpm else 0
+    def score(p):
+        t, rms = p
+        pen = abs(t / beat - round(t / beat)) * 0.05 if beat else 0
+        if prefer_sec:
+            pen += abs(t - prefer_sec) * 0.002
+        return rms + pen
+    t, rms = min(pts, key=score)
+    return {"ok": True, "loopSec": round(t, 2), "rms": round(rms, 4),
+            "note": "低能量兼近節拍 loop 點；acrossfade 真交叉"}
+
+def logo_overlay_plan(kit, w, h):
+    kit = kit or {}
+    margin = round(min(w, h) * 0.04)
+    scale = max(0.06, min(0.4, float(kit.get("logoScale") or 0.16)))
+    logo_w = int(round(scale * w / 2) * 2)
+    pos = kit.get("logoPos") or "top-right"
+    x = margin if pos.endswith("left") else w - logo_w - margin
+    y = margin if pos.startswith("top") else max(margin, h - logo_w - round(h * 0.14))
+    return {"x": x, "y": y, "w": logo_w, "pos": pos, "margin": margin,
+            "opacity": max(0.1, min(1.0, float(kit.get("logoOpacity", 0.92))))}
+
+PLATFORM_SPECS = {
+    "checkedAt": "2026-12-20",
+    "source": "各平台公開上載規格整理（2026-12-20）；發布前以官方頁為準。",
+    "platforms": {
+        "tiktok": {"name": "TikTok", "ratios": ["9:16"], "maxSec": 600, "maxMB": 4096},
+        "reels": {"name": "Instagram Reels", "ratios": ["9:16"], "maxSec": 180, "maxMB": 4096},
+        "shorts": {"name": "YouTube Shorts", "ratios": ["9:16", "1:1"], "maxSec": 180, "maxMB": 256000},
+        "youtube": {"name": "YouTube", "ratios": ["16:9", "9:16", "1:1", "4:5"], "maxSec": 0, "maxMB": 256000},
+        "bilibili": {"name": "Bilibili", "ratios": ["16:9", "9:16", "1:1", "4:3"], "maxSec": 0, "maxMB": 8192},
+        "xiaohongshu": {"name": "小紅書", "ratios": ["3:4", "9:16", "1:1"], "maxSec": 900, "maxMB": 20480}}}
+
+def platform_check(project, platform_id, file_mb=None):
+    spec = PLATFORM_SPECS["platforms"].get(platform_id) or PLATFORM_SPECS["platforms"]["tiktok"]
+    clips = project.get("clips") or []
+    total = sum(max(0.1, (c.get("out", 0) - c.get("in", 0)) / (c.get("speed") or 1)) for c in clips)
+    ratio = project.get("format") or "9:16"
+    checks = [
+        {"kind": "ratio", "ok": ratio in spec["ratios"],
+         "text": f"比例 {ratio}" + (" 合適" if ratio in spec["ratios"] else " 唔啱，建議 " + "/".join(spec["ratios"]))},
+        {"kind": "duration", "ok": not spec["maxSec"] or total <= spec["maxSec"],
+         "text": f"時長 {total:.0f} 秒" + (f" / 上限約 {spec['maxSec']} 秒" if spec["maxSec"] else "")}]
+    if file_mb is not None:
+        checks.append({"kind": "size", "ok": float(file_mb) <= spec["maxMB"],
+                       "text": f"檔案約 {float(file_mb):.1f} MB / 上限約 {spec['maxMB']} MB"})
+    has_cues = any(t.get("cues") for t in project.get("subTracks") or [])
+    checks.append({"kind": "captions", "ok": has_cues,
+                   "text": "有字幕軌" if has_cues else "未有字幕軌，建議加字幕"})
+    return {"platform": spec["name"], "checks": checks,
+            "ok": all(c["ok"] for c in checks),
+            "checkedAt": PLATFORM_SPECS["checkedAt"], "source": PLATFORM_SPECS["source"],
+            "note": "只核查唔自動上載"}
+
+def quote_cards_zip(project, out_zip, media_dir="."):
+    """Batch quote cards (portrait/square/landscape PNG) into a ZIP. Local only."""
+    import zipfile as _zip
+    brand = project.get("brandKit") or {}
+    colour = (brand.get("color") or "#0b5d4e").lstrip("#")
+    segments = []
+    for tr in project.get("subTracks") or []:
+        for cue in tr.get("cues") or []:
+            if cue.get("text"):
+                segments.append(cue["text"])
+    if not segments:
+        segments = [c.get("title") or c.get("text") or "" for c in project.get("clips") or []]
+    segments = [s for s in segments if s][:12] or [project.get("title") or "精華金句"]
+    sizes = [("9x16", 1080, 1920), ("1x1", 1080, 1080), ("16x9", 1920, 1080)]
+    files = []
+    with tempfile.TemporaryDirectory() as td:
+        with _zip.ZipFile(out_zip, "w", _zip.ZIP_DEFLATED) as z:
+            for i, text in enumerate(segments):
+                for label, w, h in sizes:
+                    name = f"quote-{i+1:02d}-{label}.png"
+                    path = os.path.join(td, name)
+                    font = max(36, int(min(w, h) * 0.07))
+                    while font > 28 and len(text) * font > w * 0.84 * max(1, int(h * 0.5 / (font * 1.35))):
+                        font -= 6
+                    wrapped = "\n".join(text[j:j + max(6, int(w * 0.84 / font))]
+                                         for j in range(0, len(text), max(6, int(w * 0.84 / font))))
+                    vf = (f"drawtext=text='{_drawtext_escape(wrapped)}':fontcolor=white:"
+                          f"fontsize={font}:x=(w-text_w)/2:y=(h-text_h)/2:"
+                          f"box=1:boxcolor=black@0.35:boxborderw=24")
+                    cmd = ["ffmpeg", "-y", "-f", "lavfi", "-i",
+                           f"color=c=0x{colour}:s={w}x{h}", "-frames:v", "1",
+                           "-vf", vf, path]
+                    r = subprocess.run(cmd, capture_output=True, text=True)
+                    if r.returncode or not os.path.isfile(path):
+                        raise RuntimeError(f"圖卡生成失敗 {name}: {r.stderr[-300:]}")
+                    z.write(path, name)
+                    files.append({"name": name, "w": w, "h": h, "text": text})
+            z.writestr("README.txt", "金句圖卡本機生成，唔自動上載；經文出處逐張核對。\n")
+    return {"zip": out_zip, "cards": files, "note": "local only; never auto-upload"}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="EssenceCut Studio desktop renderer / 精剪工坊桌面渲染")
     ap.add_argument("--project", help="project JSON exported from WebApp")
@@ -1391,6 +1555,15 @@ def main(argv=None):
     ap.add_argument("--brand-kit", metavar="JSON", help="v1.8 apply brand kit JSON file to --project")
     ap.add_argument("--series-plan", type=int, metavar="EPISODES",
                     help="v1.8 print series episode plan JSON for --project")
+    ap.add_argument("--quote-cards", action="store_true",
+                    help="v1.9 batch quote cards ZIP to --out (local, no upload)")
+    ap.add_argument("--platform-check", metavar="PLATFORM",
+                    help="v1.9 check tiktok/reels/shorts/youtube/bilibili/xiaohongshu specs")
+    ap.add_argument("--file-mb", type=float, help="estimated file MB for --platform-check")
+    ap.add_argument("--audio-repair", choices=list(AUDIO_REPAIR_PRESETS),
+                    help="v1.9 audio repair preset applied when rendering --project")
+    ap.add_argument("--loop-point", metavar="AUDIO",
+                    help="v1.9 find low-energy music loop point (JSON)")
     ap.add_argument("--privacy-scan", action="store_true",
                     help="v1.7 scan project text for email/phone/HKID/sensitive words")
     args = ap.parse_args(argv)
@@ -1525,6 +1698,25 @@ def main(argv=None):
             open(sub.project, "w", encoding="utf-8").write(json.dumps(project, ensure_ascii=False))
         sub.media_dir = "."
         return main_with(sub)
+    if args.loop_point:
+        try:
+            energies = energies_from_audio(args.loop_point)
+        except Exception as e:
+            print(f"loop 分析失敗：{e}", file=sys.stderr); return 2
+        print(json.dumps(find_loop_point(energies), ensure_ascii=False))
+        return 0
+    if args.quote_cards or args.platform_check:
+        if not args.project:
+            ap.error("--quote-cards/--platform-check need --project")
+        project = json.load(open(args.project, encoding="utf-8"))
+        if args.platform_check:
+            print(json.dumps(platform_check(project, args.platform_check, args.file_mb),
+                             ensure_ascii=False))
+            return 0
+        if not args.out:
+            ap.error("--quote-cards needs --out zip")
+        print(json.dumps(quote_cards_zip(project, args.out, args.media_dir), ensure_ascii=False))
+        return 0
     if args.series_plan:
         if not args.project:
             ap.error("--series-plan needs --project")
@@ -1576,6 +1768,8 @@ def main_with(args):
         with open(brand_path, encoding="utf-8") as fh:
             kit = json.load(fh)
         project["brandKit"] = kit.get("kit") or kit
+    if getattr(args, "audio_repair", None):
+        project["audioRepairV19"] = {"preset": args.audio_repair}
     if not shutil.which("ffmpeg") and not args.dry_run:
         print("未找到 FFmpeg。請安裝：macOS `brew install ffmpeg` / Windows `winget install Gyan.FFmpeg` / "
               "Linux `sudo apt install ffmpeg`，或用 --dry-run 睇指令。", file=sys.stderr)

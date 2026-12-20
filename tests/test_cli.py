@@ -566,3 +566,98 @@ class TestV18(unittest.TestCase):
             self.assertEqual((v["width"], v["height"]), (720, 1280))
             self.assertAlmostEqual(float(probe["format"]["duration"]), 6, delta=1.5)
             self.assertIn("audio", {s["codec_type"] for s in probe["streams"]})
+
+
+class TestV19(unittest.TestCase):
+    def test_loop_point_audio_chain_platform_logo(self):
+        energies = [(i * 0.1, 0.01 if i == 80 else 0.4) for i in range(120)]
+        found = ec.find_loop_point(energies, bpm=75)
+        self.assertEqual(found["loopSec"], 8.0)
+        chain = ec.audio_repair_chain("room")
+        self.assertIn("afftdn", chain)
+        self.assertIn("alimiter", chain)
+        self.assertIn("loudnorm=I=-16", chain)
+        self.assertIn("I=-23", ec.audio_repair_chain("broadcast"))
+        plan = ec.logo_overlay_plan({"logoScale": 0.2, "logoPos": "bottom-left",
+                                     "logoOpacity": 0.8}, 720, 1280)
+        self.assertEqual(plan["w"], 144)
+        self.assertEqual(plan["x"], plan["margin"])
+        proj = {"format": "9:16", "clips": [{"in": 0, "out": 200, "speed": 1}],
+                "subTracks": [{"cues": [{"text": "x"}]}]}
+        r = ec.platform_check(proj, "shorts", 50)
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["checkedAt"], "2026-12-20")
+        self.assertTrue(ec.platform_check(
+            {"format": "16:9", "clips": [{"in": 0, "out": 60}],
+             "subTracks": [{"cues": [1]}]}, "bilibili", 100)["ok"])
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg")
+    def test_logo_broll_video_loop_reframe_render_and_quote_cards(self):
+        import zipfile
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, "src.mp4")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                            "-i", "testsrc=size=640x360:rate=15:duration=8",
+                            "-f", "lavfi", "-i", "sine=frequency=440:duration=8",
+                            "-shortest", "-c:v", "libx264", "-c:a", "aac", src], check=True)
+            broll = os.path.join(td, "broll.mp4")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                            "-i", "testsrc2=size=320x180:rate=15:duration=6",
+                            "-c:v", "libx264", "-an", broll], check=True)
+            logo = os.path.join(td, "logo.png")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                            "-i", "color=c=yellow:s=200x200:d=1",
+                            "-frames:v", "1", logo], check=True)
+            music = os.path.join(td, "music.wav")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi",
+                            "-i", "sine=frequency=220:duration=5",
+                            "-c:a", "pcm_s16le", music], check=True)
+            proj = {"title": "信心精華", "format": "9:16", "quality": "720p", "fps": 15,
+                    "brandKit": {"name": "教會", "color": "#0b5d4e", "accent": "#f59e0b",
+                                 "logoName": "logo.png", "logoPos": "top-right",
+                                 "logoScale": 0.18, "logoOpacity": 0.9},
+                    "audioRepairV19": {"preset": "gentle"},
+                    "broll": [{"start": 1, "dur": 3, "keyword": "信心",
+                               "assetName": "broll.mp4", "position": "pip",
+                               "opacity": 0.92, "scale": 0.42, "speed": 1.5,
+                               "sourceIn": 0.5, "muted": True, "licence": "self-made"}],
+                    "music": {"name": "music.wav", "volume": 0.25, "duck": True,
+                              "loopSec": 4, "loopCrossfade": 1, "licence": "self-made"},
+                    "clips": [{"id": "a", "name": "src.mp4", "source": "src.mp4",
+                               "kind": "video", "in": 0, "out": 8, "srcDur": 8,
+                               "speed": 1, "volume": 1, "chapter": "金句",
+                               "reframe": {"mode": "subject-push", "keyframes": [
+                                   {"t": 0, "zoom": 1, "x": 0.5, "y": 0.42},
+                                   {"t": 8, "zoom": 1.12, "x": 0.5, "y": 0.42}]}}],
+                    "subTracks": [{"lang": "zh-Hant", "visible": True,
+                                   "cues": [{"start": 0, "end": 3,
+                                             "text": "神愛世人 約翰福音 3:16"}]}]}
+            out = os.path.join(td, "out.mp4")
+            argv, _ = ec.build_command(proj, td, out, workdir=td, strict_missing=True)
+            joined = " ".join(argv)
+            self.assertIn("[logo]", joined)
+            self.assertIn("acrossfade", joined)
+            self.assertIn("zoompan", joined)
+            self.assertIn("alimiter", joined)
+            self.assertIn("trim=start=0.5", joined)
+            r = subprocess.run(argv, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            probe = json.loads(subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries",
+                 "stream=codec_type,width,height", "-show_entries", "format=duration",
+                 "-of", "json", out], capture_output=True, text=True).stdout)
+            v = [s for s in probe["streams"] if s["codec_type"] == "video"][0]
+            self.assertEqual((v["width"], v["height"]), (720, 1280))
+            self.assertAlmostEqual(float(probe["format"]["duration"]), 8, delta=1.5)
+            self.assertIn("audio", {s["codec_type"] for s in probe["streams"]})
+            pack = os.path.join(td, "quotes.zip")
+            info = ec.quote_cards_zip(proj, pack, td)
+            self.assertEqual(len(info["cards"]), 3)
+            with zipfile.ZipFile(pack) as z:
+                names = z.namelist()
+                self.assertIn("quote-01-9x16.png", names)
+                for card in info["cards"]:
+                    data = z.read(card["name"])
+                    self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
+                    self.assertEqual(int.from_bytes(data[16:20], "big"), card["w"])
+                    self.assertEqual(int.from_bytes(data[20:24], "big"), card["h"])
