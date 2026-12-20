@@ -266,5 +266,117 @@ class TopicV14(unittest.TestCase):
             self.assertIn("唔用共享 Key", r2.stdout)
 
 
+class TestV15Essence(unittest.TestCase):
+    def _sources(self):
+        def cues(lines):
+            return [{"start": i * 10, "end": i * 10 + 10, "text": t}
+                    for i, t in enumerate(lines)]
+        return [
+            {"id": "a", "name": "A.mp4", "dur": 70, "cues": cues(
+                ["歡迎寒暄", "記住信心好重要。", "普通內容", "恩典係金句重點。",
+                 "廣告時間", "盼望唔好放棄。", "結論感恩記住。"])},
+            {"id": "b", "name": "B.mp4", "dur": 50, "cues": cues(
+                ["開頭介紹", "秘訣係每日練習。", "中段普通", "終於成功好感恩。", "總結方法記住。"])},
+        ]
+
+    def test_dims_true_pixels(self):
+        self.assertEqual(ec.dims("9:16", "720p"), (720, 1280))
+        self.assertEqual(ec.dims("1:1", "1080p"), (1080, 1080))
+        self.assertEqual(ec.dims("4:5", "1080p"), (1080, 1350))
+        self.assertEqual(ec.dims("16:9", "1440p"), (2560, 1440))
+        self.assertEqual(ec.dims("16:9", "4K"), (3840, 2160))
+        self.assertGreater(ec.estimate_mbps("9:16", "1080p", 30), 1)
+
+    def test_pick_essence_must_and_missing(self):
+        r = ec.pick_essence(self._sources(), total_sec=40, seg_count=4,
+                            min_seg=5, max_seg=20, must="金句,秘訣,不存在詞",
+                            priority="信心,感恩", avoid="廣告")
+        self.assertEqual(len(r["segments"]), 4)
+        self.assertIn("金句", r["foundMust"])
+        self.assertIn("秘訣", r["foundMust"])
+        self.assertEqual(r["missingMust"], ["不存在詞"])
+        self.assertAlmostEqual(r["actualSec"], 40, delta=2)
+        self.assertTrue(all("廣告" not in s["text"] for s in r["segments"]))
+        segs = r["segments"]
+        for i in range(len(segs)):
+            for j in range(i + 1, len(segs)):
+                x, y = segs[i], segs[j]
+                self.assertFalse(x["sourceId"] == y["sourceId"]
+                                 and x["start"] < y["end"] and y["start"] < x["end"])
+        self.assertTrue(r["backups"])
+
+    def test_parse_srt_and_ass_highlight(self):
+        cues = ec.parse_srt("1\n00:00:01,000 --> 00:00:03,500\n記住金句\n")
+        self.assertEqual(len(cues), 1)
+        self.assertEqual(cues[0]["start"], 1.0)
+        ass = ec.cues_to_ass_highlight(cues, ["金句"], 720, 1280)
+        self.assertIn("\\c&H00E6FF&", ass)
+        self.assertIn("PlayResX: 720", ass)
+
+    def test_build_command_fps_bitrate_highlight(self):
+        proj = {"title": "T", "format": "9:16", "quality": "720p", "fps": 24,
+                "tier": "high", "fit": "cover", "highlightKw": True,
+                "essence": {"must": "金句", "priority": ""},
+                "clips": [{"name": "card", "kind": "card", "in": 0, "out": 5,
+                           "srcDur": 5, "speed": 1, "volume": 1}],
+                "subTracks": [{"lang": "zh-Hant", "visible": True,
+                               "style": {"size": 44},
+                               "cues": [{"start": 0, "end": 3, "text": "記住金句"}]}],
+                "filter": {}, "music": {}}
+        with tempfile.TemporaryDirectory() as td:
+            argv, subs = ec.build_command(proj, td, os.path.join(td, "o.mp4"), workdir=td)
+            joined = " ".join(argv)
+            self.assertIn("-r 24", joined)
+            self.assertIn("-b:v", joined)
+            self.assertTrue(any(p.endswith("burn.ass") for p in subs))
+            self.assertIn("金句", open(subs[0], encoding="utf-8").read())
+
+    def test_essence_cli_synthetic_render(self):
+        if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+            self.skipTest("ffmpeg/ffprobe not available")
+        cli = os.path.join(os.path.dirname(__file__), "..", "desktop", "essencecut.py")
+        with tempfile.TemporaryDirectory() as td:
+            # two synthetic long-ish videos with different must keywords in sidecar SRT
+            specs = [("a.mp4", "testsrc=size=1280x720:rate=30:duration=30", "sine=frequency=440:duration=30",
+                      [(0, 10, "歡迎寒暄普通內容"), (10, 20, "記住呢句金句好重要"), (20, 30, "結尾普通分享")]),
+                     ("b.mp4", "smptebars=size=1280x720:rate=30:duration=30", "sine=frequency=660:duration=30",
+                      [(0, 10, "另一條片開頭"), (10, 20, "秘訣係每日練習"), (20, 30, "最後總結")])]
+            paths = []
+            for name, vsrc, asrc, lines in specs:
+                path = os.path.join(td, name)
+                subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", vsrc,
+                                "-f", "lavfi", "-i", asrc, "-shortest",
+                                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", path],
+                               check=True)
+                srt = "\n".join(f"{i+1}\n00:00:{a:02d},000 --> 00:00:{b:02d},000\n{t}\n"
+                                 for i, (a, b, t) in enumerate(lines))
+                open(os.path.splitext(path)[0] + ".srt", "w", encoding="utf-8").write(srt)
+                paths.append(path)
+            out = os.path.join(td, "essence.mp4")
+            proj_out = os.path.join(td, "project.json")
+            r = subprocess.run([sys.executable, cli, "--essence", paths[0], paths[1],
+                                "--total-sec", "12", "--segments", "3",
+                                "--min-seg", "2", "--max-seg", "8",
+                                "--must", "金句,秘訣", "--format", "9:16",
+                                "--quality", "720p", "--fps", "30",
+                                "--out", out, "--project-out", proj_out],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, (r.stdout + r.stderr)[-2000:])
+            self.assertIn("金句", r.stdout)
+            self.assertIn('"missingMust": []', r.stdout)
+            probe = json.loads(subprocess.run(
+                ["ffprobe", "-v", "error", "-show_entries",
+                 "stream=codec_type,width,height,r_frame_rate:format=duration",
+                 "-of", "json", out], capture_output=True, text=True, check=True).stdout)
+            v = [s for s in probe["streams"] if s["codec_type"] == "video"][0]
+            self.assertEqual((v["width"], v["height"]), (720, 1280))
+            self.assertAlmostEqual(float(probe["format"]["duration"]), 12, delta=1.5)
+            proj = json.load(open(proj_out, encoding="utf-8"))
+            self.assertEqual(len(proj["clips"]), 3)
+            sub_text = "".join(c["text"] for c in proj["subTracks"][0]["cues"])
+            self.assertIn("金句", sub_text)
+            self.assertIn("秘訣", sub_text)
+
+
 if __name__ == "__main__":
     unittest.main()

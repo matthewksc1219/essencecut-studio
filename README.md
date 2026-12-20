@@ -1,6 +1,6 @@
-# 精剪工坊 EssenceCut Studio v1.4.0
+# 精剪工坊 EssenceCut Studio v1.5.0
 
-長片變精華 · 多語多軌字幕 · 冇 Idea 救援站 · 一站式剪片（WebApp PWA + 桌面 CLI）
+長片精華剪接台 · 多語多軌字幕 · 冇 Idea 救援站 · 一站式剪片（WebApp PWA + 桌面 CLI）
 Long video to highlights · multi-track subtitles · No-Idea Rescue Station · all-in-one editor.
 长片变精华 · 多语多轨字幕 · 没 Idea 救援站 · 一站式剪片。
 
@@ -12,6 +12,15 @@ Long video to highlights · multi-track subtitles · No-Idea Rescue Station · a
    `python3 desktop/essencecut.py --project project.json --media-dir . --out out.mp4`
    選項：`--soft-subs` `--loudnorm` `--denoise` `--dereverb` `--proxy 影片` `--sync-offset A B` `--export-xml fcpxml|premiere` `--qr 文字` `--batch 資料夾` `--watch 資料夾 --once`（autopilot 草稿）`--dry-run`。需要系統 FFmpeg（watch 草稿冇 ffprobe 都行，時長標未知）。
 5. 繁/簡/英即時切換；一般/進階雙模式；長者/SEN/小朋友/教會模式。
+
+## v1.5 長片精華剪接台（一般模式首要入口，五步一眼明）
+1. **① 放片**：一段或多段長影片，可追加；逐條顯示時長/解像度/大小/總時長，失敗逐條標示。
+2. **② 揀輸出**：總時長 30/60/90 秒、3/5 分鐘＋自訂；片段數量自訂；每段平均/最短/最長自動計並驗證總數吻合，唔合理即提示點改；直片 9:16／橫片 16:9／1:1／4:5；解像度顯示實際像素（720×1280、1080×1920、1280×720、1920×1080、1440p/4K 視裝置效能誠實標示）；fps、畫質/預計檔案大小。
+3. **③ 重點字**：必有重點字／優先主題／避開字三欄（逗號/換行多個）；必有字優先保證入選，搵唔到列明缺失唔扮有；字幕重點字高亮可開關，燒入或匯出 SRT/VTT。
+4. **④ AI 自動剪**：本機規則無 Key 照用（重點字、句子完整、情緒/資訊密度、靜音重複清理、跨片/時間分佈多樣性、避免重疊；每段顯示來源、起止、時長、分數拆解、入選理由、包含重點字，可換後備候選）。最多 5 個 BYOK AI 分工（精華挑選/字幕校對翻譯/標題重點字/節奏檢查/後備），本地免費優先，Key 只存裝置匯出剔除；雲端送出前預覽、只送逐字稿片段唔送原片（除非用戶明示）；多 AI 顯示共識/分歧同後備切換。
+5. **⑤ Timeline 微調＋輸出**：順序預覽、拖拉或上下掣重排、trim 滑桿＋秒數、分割/刪除/複製/換候選、轉場、速度、音量、標題字卡、字幕同步編輯、undo/redo；手機/iPad 觸控可用。WebApp Canvas+MediaRecorder 按方向/解像度實際輸出（MP4/WebM 按瀏覽器誠實標示，失敗降級講明實際規格）；匯出項目 JSON（剔 Key）、SRT/VTT、剪接清單 CSV。
+- 桌面 CLI 跨多片自動剪（每片同名 .srt 旁置字幕）：`python3 desktop/essencecut.py --essence a.mp4 b.mp4 --total-sec 60 --segments 5 --must 金句,信心 --priority 感恩 --avoid 廣告 --format 9:16 --quality 1080p --fps 30 --out essence.mp4 --project-out project.json`；FFmpeg concat 多段、精確解像度/fps/碼率、字幕重點字高亮燒入（ASS）或 `--soft-subs` 軟字幕。
+- 冇逐字稿時唔扮準確字幕：貼稿/匯入字幕/瀏覽器語音辨識入口，均勻取樣誠實標示。
 
 ## v1.4 加強（MoneyPrinterTurbo 模式參考，借鑑唔抄碼）
 - **冇片都出片（主題模式）**：輸入主題/關鍵詞→本機範本稿件草稿（BYOK 可改寫）→逐段素材關鍵詞（可改）→Pexels/Pixabay/Openverse 免費素材搜尋引導（自己下載或自己免費 Key，逐條核對授權，**唔內置共享 Key**）→配音計劃（Edge TTS 免費優先、廣東話聲線、語速/音色自訂、瀏覽器試聽）→字幕軌+配樂 ducking 預覽→套用到項目合成。桌面：`--topic 主題 --keywords 教會,敬拜 --out plan.md`。

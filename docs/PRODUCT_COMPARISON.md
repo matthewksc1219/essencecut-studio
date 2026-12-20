@@ -42,3 +42,21 @@ AI 精華+多軌字幕+冇 Idea 救援+本機私隱一站式；專業調色/多�
 |---|---|---|---|
 | MoneyPrinterTurbo（harry0703，MIT，約15萬星） | 主題/關鍵詞一鍵生成短片：自動腳本、素材匹配、配音、字幕、配樂合成；WebUI/API/CLI、批量生成、任務進度、設定匯入匯出、Pexels/Pixabay 免費素材、Edge TTS 免費配音、多模型 BYOK | 要自己部署/設定、廣東話同教會場景弱、素材授權要自己核 | 借鑑模式唔抄碼：冇片都出片主題模式+批量變體佇列+一個設定檔；差異係廣東話聲線優先、雙模式三語、本機私隱、冇廣告免費、稿件亂講救援 |
 | MoneyPrinterTurboEasy（yl365，簡化復刻，授權未明示） | 綠色版 exe 免安裝、改 config.toml 雙擊運行、一句話生成、語速/音色/尺寸自訂、代理伺服器設定 | **內置共享 Pexels/Pixabay API Key 畀所有用戶共用**（安全+限速風險）；授權未明示唔整合其程式碼 | 學：桌面零安裝便攜+一個設定檔+語速音色+代理引導；**唔學共享 Key**——維持用家自帶免費 Key/手動下載，逐條核對素材授權 |
+
+## v1.5 更新（2026-12-20 查閱官方頁；事實與推論分開，借鑑模式唔抄碼唔抄品牌）
+
+先釐清 Concat：剪片相關嘅 Concat 係 concatapp.com／GitHub `jub0t/Concat`，免費開源跨平台 CapCut 替代剪片器（beta），唔係專門長片自動精華工具；concat.pro 係另一間 AI 營銷公司，與剪片無關。
+
+| 產品 | 長片自動精華 | 字幕 | 多 AI／BYOK | Timeline 微調 | 直／橫輸出 | 私隱 | 價格／免費限制 | 授權 |
+|---|---|---|---|---|---|---|---|---|
+| Concat | 官方 README 未列自動精華挑選；一般剪片器 | 本機自動字幕（本地模型離線），上 timeline styling | 本地 AI（字幕/TTS/去背景）＋MCP server 俾外部 Agent；查唔到 BYOK | 強：多軌、split/trim/ripple、關鍵幀 | H.264/HEVC/AV1 最高 4K60；比例清單查唔到 | 全本機：no account、no upload、離線 | 完全免費無水印無訂閱 | **AGPL-3.0-or-later**（核實 README）；閉源商用另購商業授權——我哋只外部參考模式，唔整合其程式碼 |
+| CapCut | 官方資源頁稱 AI 長片轉 Shorts（最長約 3 小時）；屬行銷文章非規格頁 | 自動字幕 20+ 語言（官方文章）；免費範圍官方講法不一 | 多模型 AI credits；查唔到 BYOK | 強：多軌、關鍵幀、範本 | Smart reframe 橫轉直 9:16 | App 可本機剪，AI/雲端儲存涉及上載 | Free 基本剪輯；Pro US$19.99/月起（按地區/平台而異） | 專有訂閱 |
+| Descript | Create Clips 挖最佳片段；核心係逐字稿剪輯 | 即時逐字稿、一鍵字幕、30+ 語言翻譯配音 | Underlord AI 副剪輯師；查唔到 BYOK | 文字剪輯為主 | 匯出 Free 720p／Hobbyist 1080p／Creator 4K | 雲端為主，按 media hours 計 | Free 每月 1 media hour、720p 有水印；付費 US$16/人/月起（年繳價） | 專有 SaaS |
+| Opus Clip | 強項：AI clipping、Virality Score、prompt-to-clip（Pro） | 動畫字幕、emoji＋關鍵詞 highlight | Agent Opus、MCP/API（Pro）；查唔到 BYOK | Text & timeline（Starter 起，Free 冇編輯） | Free/Starter 只 9:16；Pro 加 1:1、16:9 | 雲端上載，媒體儲存有期限 | Free 每月 60 credits 有水印（第三方讀官方頁記錄）；Starter US$15/月、Pro US$29/月 | 專有 SaaS |
+| Vizard | 強項：AI clipping、auto reframe、auto B-roll、關鍵詞 highlight | Auto-subtitling、翻譯；SRT 下載付費 | Vizard Agent 分級模型、Clipping API/MCP；查唔到 BYOK | 有編輯器改字幕/reframe/B-roll | Auto reframe；比例清單查唔到 | 雲端上載（Free 最長 60 分鐘/1GB） | Free 60 credits/月、720p；Creator 年繳 US$174（官方 help）；水印講法不一以官網即時為準 | 專有 SaaS |
+| Submagic | Magic Clips 長片抽精華（來源最長 3 小時，條數按計劃） | 強項：118 語言動畫字幕範本 | Iris AI Agent 對話改片；查唔到 BYOK | Text-based trimming 為主 | 主打直式；Starter 1080p／Pro 2K／Business 4K60 | 雲端上載 | 無永久免費版（Trial 一次性 15 credits）；Starter US$19/月起 | 專有 SaaS |
+| **精剪工坊 v1.5** | 長片精華剪接台五步：多片、總時長/段數自訂、必有重點字保證入選+缺失報告、可解釋分數拆解+後備候選 | 多軌繁/簡/英/粵語口語/Jyutping、重點字高亮、燒入或 SRT/VTT | 本機規則無 Key；最多 5 個 BYOK 分工（本地免費優先）、共識/分歧、雲端只送逐字稿預覽確認 | 拖拉/上下掣重排、trim 滑桿、分割/複製/刪除/換候選、轉場/速度/音量/標題、undo/redo | 9:16/16:9/1:1/4:5 真像素至 4K、fps/碼率估計 | 本機優先唔上傳原片 | 冇廣告、免費任何人可用全部功能 | MIT 開源 |
+
+推論（易用/定位）：Opus Clip/Vizard 上載即出片最省步但免費版受限；CapCut 範本最成熟但計劃分層複雜；Descript 對唔識 timeline 嘅人友善但計量複雜；Submagic 字幕最快但 credits/片長上限緊；Concat 本機完整又免費但 beta+安裝警告+模型下載令新手卻步。六者官方頁都查唔到一般/進階雙模式或正式無障礙聲明（查唔到唔等於冇）。我哋定位係缺口組合：**長片自動精華＋字幕自動化，配本機私隱、BYOK 唔綁 credits、雙模式、繁簡英三語、無障礙、冇廣告免費開源、廣東話認真做**。誠實缺口：自動精華準確度、字幕範本豐富度、批量速度短期難追雲端模型；Concat 多軌深度亦非我哋強項。唔聲稱全面超越。
+
+來源（查閱 2026-12-20）：Concat https://concatapp.com/ 、https://github.com/jub0t/Concat ；CapCut https://www.capcut.com/pricing ；Descript https://www.descript.com/captions ；Opus Clip https://www.opus.pro/pricing ；Vizard https://vizard.ai/pricing ；Submagic https://www.submagic.co/pricing 。部分定價頁以 JavaScript 顯示數字，文字抓取讀唔到嘅 credits/月繳價來自第三方讀官方頁記錄，已喺表內註明；官方頁互相矛盾處（CapCut 免費 AI、Vizard 水印、Submagic 試用）唔寫死，以官網即時顯示為準。

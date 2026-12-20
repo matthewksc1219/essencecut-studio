@@ -10,14 +10,16 @@ Original code; no third-party code copied.
 import argparse, array, json, math, os, shutil, subprocess, sys, tempfile
 
 FORMATS = {"9:16": (9, 16), "16:9": (16, 9), "1:1": (1, 1), "4:5": (4, 5), "4:3": (4, 3), "21:9": (21, 9)}
-QUALITY = {"720p": 1280, "1080p": 1920, "4K": 3840}
+QUALITY = {"480p": 480, "720p": 720, "1080p": 1080, "1440p": 1440, "4K": 2160}  # short side
 
 def dims(ratio, quality):
-    r = FORMATS.get(ratio, (9, 16)); long_side = QUALITY.get(quality, 1920)
-    if r[0] >= r[1]:
-        w, h = long_side, round(long_side * r[1] / r[0])
+    """True short-side pixels: 9:16@720p=720x1280, 16:9@1080p=1920x1080,
+    1:1@1080p=1080x1080, 4:5@1080p=1080x1350, 16:9@4K=3840x2160."""
+    r = FORMATS.get(ratio, (9, 16)); short = QUALITY.get(quality, 1080)
+    if r[0] <= r[1]:
+        w, h = short, round(short * r[1] / r[0])
     else:
-        h, w = long_side, round(long_side * r[0] / r[1])
+        h, w = short, round(short * r[0] / r[1])
     return w - w % 2, h - h % 2
 
 def srt_time(s):
@@ -141,6 +143,7 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
     if not clips:
         raise ValueError("project has no clips / 項目無片段")
     w, h = dims(project.get("format", "9:16"), project.get("quality", "1080p"))
+    fps = max(12, min(60, int(project.get("fps") or 30)))
     fit = project.get("fit", "cover")
     inputs, filters, vlabels, alabels = [], [], [], []
     input_index = 0
@@ -151,7 +154,7 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
             inputs += ["-i", src]
             speed = clip.get("speed") or 1
             trim = (f"[{input_index}:v]trim=start={clip.get('in',0)}:end={clip.get('out',0)},"
-                    f"setpts=(PTS-STARTPTS)/{speed},fps=30")
+                    f"setpts=(PTS-STARTPTS)/{speed},fps={fps}")
             if fit == "blur":
                 filters.append(trim + f",split[a{i}][b{i}];[a{i}]scale={w}:{h}:force_original_aspect_ratio=increase,"
                                f"crop={w}:{h},gblur=sigma=40,eq=brightness=-0.15[bg{i}];"
@@ -175,7 +178,7 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
             # Generated card clip (or missing media -> honest placeholder card, noted in report)
             hue = clip.get("hue", 160)
             inputs += ["-f", "lavfi", "-t", str(dur), "-i",
-                       f"color=c=0x0b5d4e:s={w}x{h}:r=30"]
+                       f"color=c=0x0b5d4e:s={w}x{h}:r={fps}"]
             filters.append(f"[{input_index}:v]setsar=1[v{i}]")
             input_index += 1
             inputs += ["-f", "lavfi", "-t", str(dur), "-i", "anullsrc=r=48000:cl=stereo"]
@@ -194,9 +197,16 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
     sub_files = []
     vfinal = "[vcat]"
     if tracks and not soft_subs and workdir:
-        srt_path = os.path.join(workdir, "burn.srt")
-        with open(srt_path, "w", encoding="utf-8") as fh:
-            fh.write(cues_to_srt(tracks[0]["cues"]))
+        ess = project.get("essence") or {}
+        kw = parse_keywords(ess.get("must", "")) + parse_keywords(ess.get("priority", ""))
+        if kw and project.get("highlightKw", True):
+            srt_path = os.path.join(workdir, "burn.ass")
+            with open(srt_path, "w", encoding="utf-8") as fh:
+                fh.write(cues_to_ass_highlight(tracks[0]["cues"], kw, w, h))
+        else:
+            srt_path = os.path.join(workdir, "burn.srt")
+            with open(srt_path, "w", encoding="utf-8") as fh:
+                fh.write(cues_to_srt(tracks[0]["cues"]))
         sub_files.append(srt_path)
         esc = srt_path.replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
         style = tracks[0].get("style") or {}
@@ -247,10 +257,14 @@ def build_command(project, media_dir, out_path, soft_subs=False, loudnorm=False,
             argv += ["-map", f"{base+j}:0", f"-metadata:s:s:{j}", f"language={tr.get('lang','und')}"]
         argv += ["-c:s", "mov_text" if out_path.lower().endswith(".mp4") else "srt"]
     ext = os.path.splitext(out_path)[1].lower()
+    mbps = estimate_mbps(project.get("format", "9:16"), project.get("quality", "1080p"),
+                         fps, project.get("tier", "standard"))
     if ext == ".webm":
-        argv += ["-c:v", "libvpx-vp9", "-b:v", "4M", "-c:a", "libopus"]
+        argv += ["-c:v", "libvpx-vp9", "-b:v", f"{mbps}M", "-r", str(fps), "-c:a", "libopus"]
     else:
-        argv += ["-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k"]
+        argv += ["-c:v", "libx264", "-preset", "medium", "-b:v", f"{mbps}M",
+                 "-maxrate", f"{mbps * 1.5:.2f}M", "-bufsize", f"{mbps * 2:.2f}M",
+                 "-r", str(fps), "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k"]
     argv += ["-movflags", "+faststart"] if ext == ".mp4" else []
     argv.append(out_path)
     return argv, sub_files
@@ -524,6 +538,232 @@ def proxy_env(url):
     return {"HTTP_PROXY": safe, "HTTPS_PROXY": safe, "safeUrl": safe,
             "hadPassword": bool(u.password)}
 
+# ===== v1.5 長片精華剪接台 (desktop essence mode) =====
+def parse_keywords(text):
+    if isinstance(text, (list, tuple)):
+        return list(dict.fromkeys(str(x).strip() for x in text if str(x).strip()))
+    import re as _re
+    return list(dict.fromkeys(x.strip() for x in _re.split(r"[,，、;；\n]+", text or "") if x.strip()))
+
+def parse_srt(text):
+    cues = []
+    for block in (text or "").replace("\r", "").split("\n\n"):
+        lines = [l for l in block.split("\n") if l.strip()]
+        ti = next((i for i, l in enumerate(lines) if "-->" in l), -1)
+        if ti < 0:
+            continue
+        def _t(s):
+            s = s.strip().replace(",", ".")
+            parts = [float(x) for x in s.split(":")]
+            v = 0.0
+            for p in parts:
+                v = v * 60 + p
+            return v
+        a, b = lines[ti].split("-->")
+        txt = " ".join(lines[ti + 1:]).strip()
+        if txt:
+            cues.append({"start": _t(a), "end": _t(b), "text": txt})
+    return cues
+
+_EMOTION = ["重要", "關鍵", "記住", "原來", "終於", "秘訣", "方法", "感恩", "盼望", "信心", "恩典", "金句", "重點", "結論", "所以"]
+
+def score_text(text, must, priority, avoid):
+    low = (text or "").lower()
+    must_hits = [k for k in must if k.lower() in low]
+    pri_hits = [k for k in priority if k.lower() in low]
+    avoid_hits = [k for k in avoid if k.lower() in low]
+    emotion = sum(1 for w in _EMOTION if w in (text or ""))
+    parts = {"must": len(must_hits) * 100, "priority": len(pri_hits) * 35,
+             "emotion": min(24, emotion * 6),
+             "sentence": 8 if (text or "").strip().endswith(("。", "！", "？", "!", "?")) else 0,
+             "avoid": len(avoid_hits) * -200}
+    return sum(parts.values()), parts, must_hits, pri_hits, avoid_hits
+
+def pick_essence(sources, total_sec=60, seg_count=5, min_seg=3, max_seg=60,
+                 must="", priority="", avoid=""):
+    """Explainable cross-source highlight picker (mirrors core.js pickEssence).
+    sources: [{id,name,dur,cues}] -> dict with segments/backups/missingMust."""
+    must_k, pri_k, avoid_k = parse_keywords(must), parse_keywords(priority), parse_keywords(avoid)
+    total_sec = max(5, min(3600, float(total_sec)))
+    seg_count = max(1, min(50, int(seg_count)))
+    avg = total_sec / seg_count
+    pool = []
+    for src in sources:
+        dur = float(src.get("dur") or 0)
+        cues = sorted([c for c in (src.get("cues") or []) if c["end"] > c["start"]],
+                      key=lambda c: c["start"])
+        def mk(start, end, texts, cue_list, label=None):
+            start = max(0.0, min(start, max(0.0, dur - 0.5)))
+            end = max(start + 0.5, min(end, dur or end))
+            if end - start < min(min_seg, dur or min_seg) * 0.6:
+                return
+            text = " ".join(texts)
+            score, parts, mh, ph, ah = score_text(text, must_k, pri_k, avoid_k)
+            if ah:
+                return
+            pool.append({"sourceId": src["id"], "sourceName": src.get("name", ""),
+                         "start": round(start, 2), "end": round(end, 2),
+                         "dur": round(end - start, 2), "text": text, "cues": cue_list,
+                         "score": score, "breakdown": parts, "mustHits": mh,
+                         "priorityHits": ph,
+                         "reasons": [label] if label else
+                         ([f"必有重點字：{'、'.join(mh)}"] if mh else []) +
+                         ([f"優先主題：{'、'.join(ph)}"] if ph else [])})
+        if not cues:
+            if dur:
+                step = max(avg, dur / 24)
+                s = 0.0
+                while s + min(avg, dur) <= dur + 0.01:
+                    mk(s, min(dur, s + avg), [], [], "無逐字稿：均勻取樣")
+                    s += step
+                if not pool:
+                    mk(0, dur, [], [], "無逐字稿：全段取樣")
+            continue
+        for i, cue in enumerate(cues):
+            end, j = cue["end"], i
+            while end - cue["start"] < avg and j + 1 < len(cues) and cues[j + 1]["end"] - cue["start"] <= max_seg:
+                j += 1
+                end = cues[j]["end"]
+            if end - cue["start"] > max_seg:
+                end = cue["start"] + max_seg
+            lst = cues[i:j + 1]
+            mk(cue["start"], end, [c["text"] for c in lst], lst)
+    # dedupe near-identical
+    pool.sort(key=lambda c: -c["score"])
+    dedup = []
+    for c in pool:
+        if not any(d["sourceId"] == c["sourceId"] and abs(d["start"] - c["start"]) < 1
+                   and abs(d["end"] - c["end"]) < 1 for d in dedup):
+            dedup.append(c)
+    pool = dedup
+    def overlaps(a, b):
+        return a["sourceId"] == b["sourceId"] and a["start"] < b["end"] - 0.05 and b["start"] < a["end"] - 0.05
+    chosen = []
+    uncovered = set(must_k)
+    while uncovered and len(chosen) < seg_count:
+        cand = [c for c in pool if c not in chosen
+                and any(k in uncovered for k in c["mustHits"])
+                and not any(overlaps(x, c) for x in chosen)]
+        if not cand:
+            break
+        cand.sort(key=lambda c: (-len([k for k in c["mustHits"] if k in uncovered]), -c["score"]))
+        chosen.append(cand[0])
+        uncovered -= set(cand[0]["mustHits"])
+    while len(chosen) < seg_count:
+        best, best_val = None, None
+        for c in pool:
+            if c in chosen or any(overlaps(x, c) for x in chosen):
+                continue
+            same_src = sum(1 for x in chosen if x["sourceId"] == c["sourceId"])
+            val = c["score"] - same_src * 4
+            if best_val is None or val > best_val:
+                best, best_val = c, val
+        if best is None:
+            break
+        chosen.append(best)
+    order = {s["id"]: i for i, s in enumerate(sources)}
+    chosen.sort(key=lambda c: (order.get(c["sourceId"], 0), c["start"]))
+    segs = [dict(c) for c in chosen]
+    src_dur = {s["id"]: float(s.get("dur") or 0) for s in sources}
+    diff = total_sec - sum(s["end"] - s["start"] for s in segs)
+    for _ in range(4):
+        if abs(diff) <= 0.05:
+            break
+        for i, s in enumerate(segs):
+            if abs(diff) <= 0.05:
+                break
+            share = diff / (len(segs) - i)
+            if share > 0:
+                room = min(max_seg - (s["end"] - s["start"]), src_dur[s["sourceId"]] - s["end"])
+                for j, x in enumerate(segs):
+                    if j != i and x["sourceId"] == s["sourceId"] and x["start"] >= s["end"]:
+                        room = min(room, x["start"] - s["end"])
+                add = max(0.0, min(share, room))
+                s["end"] = round(s["end"] + add, 2)
+                diff -= add
+            else:
+                cut = max(0.0, min(-share, (s["end"] - s["start"]) - min_seg))
+                s["end"] = round(s["end"] - cut, 2)
+                diff += cut
+            s["dur"] = round(s["end"] - s["start"], 2)
+    found = sorted({k for s in segs for k in s["mustHits"]})
+    missing = [k for k in must_k if k not in found]
+    backups = [c for c in pool if c not in chosen and not any(overlaps(s, c) for s in segs)][:12]
+    return {"segments": segs, "backups": backups, "foundMust": found,
+            "missingMust": missing,
+            "actualSec": round(sum(s["end"] - s["start"] for s in segs), 2),
+            "targetSec": total_sec, "segCount": seg_count}
+
+def retime_cues(segments):
+    out, offset = [], 0.0
+    for s in segments:
+        for c in s.get("cues") or []:
+            a, b = max(c["start"], s["start"]), min(c["end"], s["end"])
+            if b - a >= 0.1:
+                out.append({"start": round(a - s["start"] + offset, 2),
+                            "end": round(b - s["start"] + offset, 2), "text": c["text"]})
+        offset += s["end"] - s["start"]
+    return sorted(out, key=lambda c: c["start"])
+
+def cues_to_ass_highlight(cues, keywords, w=1080, h=1920):
+    kws = sorted(parse_keywords(keywords), key=len, reverse=True)
+    def at(s):
+        s = max(0.0, float(s))
+        return f"{int(s//3600)}:{int(s%3600//60):02d}:{int(s%60):02d}.{int(round((s-int(s))*100)):02d}"
+    head = ("[Script Info]\nTitle: EssenceCut\nScriptType: v4.00+\n"
+            f"PlayResX: {w}\nPlayResY: {h}\n\n[V4+ Styles]\n"
+            "Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, Alignment, MarginV, Outline, Shadow\n"
+            "Style: Default,Noto Sans TC,42,&H00FFFFFF,&H00000000,&H80000000,1,2,60,2,1\n\n[Events]\n"
+            "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
+    lines = []
+    for c in cues:
+        text = c["text"]
+        for k in kws:
+            text = text.replace(k, "{\\c&H00E6FF&\\b1}" + k + "{\\c&H00FFFFFF&}")
+        lines.append(f"Dialogue: 0,{at(c['start'])},{at(c['end'])},Default,,0,0,0,,{text}")
+    return head + "\n".join(lines) + "\n"
+
+def estimate_mbps(ratio, quality, fps=30, tier="standard"):
+    w, h = dims(ratio, quality)
+    bpp = {"high": 0.14, "small": 0.05}.get(tier, 0.09)
+    return round(w * h * fps * bpp / 1e6 + 0.16, 2)
+
+def essence_project(video_paths, total_sec=60, seg_count=5, min_seg=3, max_seg=60,
+                    must="", priority="", avoid="", ratio="9:16", quality="1080p",
+                    fps=30, tier="standard", title="EssenceCut 精華"):
+    """Probe videos (+ sidecar .srt with same basename), pick highlights,
+    return (project_dict, report). Rendering is build_command's job."""
+    sources = []
+    for i, path in enumerate(video_paths):
+        dur = probe_duration(path) or 0
+        cues = []
+        sidecar = os.path.splitext(path)[0] + ".srt"
+        if os.path.isfile(sidecar):
+            cues = parse_srt(open(sidecar, encoding="utf-8", errors="ignore").read())
+        sources.append({"id": f"src{i}", "name": os.path.basename(path),
+                        "path": path, "dur": dur, "cues": cues})
+    report = pick_essence(sources, total_sec, seg_count, min_seg, max_seg, must, priority, avoid)
+    by_id = {s["id"]: s for s in sources}
+    clips = [{"id": f"clip{i}", "mediaId": seg["sourceId"],
+              "name": by_id[seg["sourceId"]]["path"], "source": seg["sourceName"],
+              "kind": "video", "in": seg["start"], "out": seg["end"],
+              "srcDur": by_id[seg["sourceId"]]["dur"], "speed": 1, "volume": 1,
+              "muted": False, "fadeIn": 0.2, "fadeOut": 0.2,
+              "title": "、".join(seg["mustHits"]), "text": seg["text"]}
+             for i, seg in enumerate(report["segments"])]
+    cues = retime_cues(report["segments"])
+    project = {"version": "1.5.0", "title": title, "format": ratio, "quality": quality,
+               "fps": fps, "tier": tier, "fit": "cover", "clips": clips,
+               "subTracks": ([{"id": "track0", "lang": "zh-Hant", "visible": True,
+                               "style": {"size": 44, "color": "#ffffff", "position": "bottom"},
+                               "cues": cues}] if cues else []),
+               "essence": {"must": must, "priority": priority, "avoid": avoid,
+                           "highlight": True, "subMode": "both"},
+               "highlightKw": True, "filter": {"brightness": 1.05, "contrast": 1.05, "saturate": 1.1},
+               "transition": "fade", "music": {"name": "", "volume": 0.35, "duck": True}}
+    return project, report
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="EssenceCut Studio desktop renderer / 精剪工坊桌面渲染")
     ap.add_argument("--project", help="project JSON exported from WebApp")
@@ -559,6 +799,21 @@ def main(argv=None):
     ap.add_argument("--config", help="one settings file (JSON/TOML) with defaults; keys are dropped")
     ap.add_argument("--proxy-url", help="proxy for slow stock downloads (desktop only; password never stored/echoed)")
     ap.add_argument("--portable", action="store_true", help="print portable zero-install info")
+    ap.add_argument("--essence", nargs="+", metavar="VIDEO",
+                    help="v1.5: auto-cut highlights from one/many long videos (sidecar .srt per video) to --out MP4")
+    ap.add_argument("--total-sec", type=float, default=60, help="--essence total output seconds")
+    ap.add_argument("--segments", type=int, default=5, help="--essence clip count")
+    ap.add_argument("--min-seg", type=float, default=3, help="--essence min clip seconds")
+    ap.add_argument("--max-seg", type=float, default=60, help="--essence max clip seconds")
+    ap.add_argument("--must", default="", help="--essence must-have keywords (comma/newline)")
+    ap.add_argument("--priority", default="", help="--essence priority topics")
+    ap.add_argument("--avoid", default="", help="--essence avoid words")
+    ap.add_argument("--quality", default="1080p", choices=["480p", "720p", "1080p", "1440p", "4K"],
+                    help="--essence resolution (short side)")
+    ap.add_argument("--fps", type=int, default=30, help="--essence frame rate")
+    ap.add_argument("--tier", default="standard", choices=["small", "standard", "high"],
+                    help="--essence quality/file-size tier")
+    ap.add_argument("--project-out", help="--essence also write project JSON here")
     args = ap.parse_args(argv)
     if args.portable:
         print("精剪工坊桌面版：單檔便攜、免安裝、免管理員權限；WebApp 開網址即用。")
@@ -652,8 +907,34 @@ def main(argv=None):
         r = subprocess.run([node,"-e",js,core,args.qr], capture_output=True, text=True)
         if r.returncode: print(r.stderr.strip(), file=sys.stderr); return r.returncode
         open(args.out,"w",encoding="utf-8").write(r.stdout); print(args.out); return 0
+    if args.essence:
+        if not args.out:
+            ap.error("--essence needs --out")
+        if not shutil.which("ffmpeg") and not args.dry_run:
+            print("未找到 FFmpeg，請先安裝（見 README）。", file=sys.stderr); return 2
+        project, report = essence_project(
+            args.essence, total_sec=args.total_sec, seg_count=args.segments,
+            min_seg=args.min_seg, max_seg=args.max_seg, must=args.must,
+            priority=args.priority, avoid=args.avoid, ratio=args.format,
+            quality=args.quality, fps=args.fps, tier=args.tier)
+        print(json.dumps({"actualSec": report["actualSec"], "targetSec": report["targetSec"],
+                          "segments": [{k: seg[k] for k in ("sourceName", "start", "end", "score", "mustHits")}
+                                       for seg in report["segments"]],
+                          "foundMust": report["foundMust"], "missingMust": report["missingMust"],
+                          "backups": len(report["backups"])}, ensure_ascii=False))
+        if args.project_out:
+            open(args.project_out, "w", encoding="utf-8").write(
+                json.dumps(project, ensure_ascii=False, indent=2))
+        if not project["clips"]:
+            print("搵唔到可用片段（素材太短或避開字太多）。", file=sys.stderr); return 2
+        sub = argparse.Namespace(**vars(args))
+        sub.project = args.project_out or os.path.join(tempfile.gettempdir(), "essencecut-essence-project.json")
+        if not args.project_out:
+            open(sub.project, "w", encoding="utf-8").write(json.dumps(project, ensure_ascii=False))
+        sub.media_dir = "."
+        return main_with(sub)
     if not args.project or not args.out:
-        ap.error("--project and --out are required unless --transcribe/--beats/--proxy/--sync-offset/--export-xml/--qr/--watch")
+        ap.error("--project and --out are required unless --essence/--transcribe/--beats/--proxy/--sync-offset/--export-xml/--qr/--watch")
     if args.batch:
         os.makedirs(args.out, exist_ok=True); rc = 0
         for name in sorted(os.listdir(args.batch)):

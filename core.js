@@ -131,9 +131,7 @@ function shiftCues(cues, delta) { return cues.map(c => Object.assign({}, c, { st
 
 /* ---------- Formats / platforms / styles ---------- */
 const FORMATS = { '9:16': [9, 16], '16:9': [16, 9], '1:1': [1, 1], '4:5': [4, 5], '4:3': [4, 3], '21:9': [21, 9] };
-function formatDims(ratio, quality) { const r = FORMATS[ratio] || [9, 16]; const long = { '720p': 1280, '1080p': 1920, '4K': 3840 }[quality] || 1920;
-  let w, h; if (r[0] >= r[1]) { w = long; h = Math.round(long * r[1] / r[0]); } else { h = long; w = Math.round(long * r[0] / r[1]); }
-  return { w: w - w % 2, h: h - h % 2 }; }
+function formatDims(ratio, quality) { return outputDims(ratio, quality); } /* v1.5: true short-side pixels */
 const PLATFORMS = [
   { id: 'shorts', ratio: '9:16', quality: '1080p', maxSec: 180 }, { id: 'reels', ratio: '9:16', quality: '1080p', maxSec: 180 },
   { id: 'tiktok', ratio: '9:16', quality: '1080p', maxSec: 600 }, { id: 'youtube', ratio: '16:9', quality: '1080p', maxSec: 0 },
@@ -700,7 +698,7 @@ function recorderPlan(supported) { // supported: array of mime strings the brows
   for (const [mime, ext] of cand) if (set.has(mime))
     return { mime, ext, ok: true, note: ext === 'mp4' ? 'browser-mp4' : 'browser-webm-only-desktop-for-mp4' };
   return { mime: '', ext: '', ok: false, note: 'no-mediarecorder-use-desktop-cli' }; }
-function exportLadder(quality) { const all = ['4K','1080p','720p','480p'];
+function exportLadder(quality) { const all = ['4K','1440p','1080p','720p','480p'];
   const i = Math.max(0, all.indexOf(quality || '1080p')); return all.slice(i); }
 function exportRetryPlan(quality, attempt) { const ladder = exportLadder(quality);
   const a = clamp(attempt || 0, 0, ladder.length - 1);
@@ -1267,7 +1265,7 @@ function scriptRescuePlan(manuscript, cues, opts) { opts = opts || {};
 
 /* ---------- v1.3: prompt-first, Jyutping, schedule, performance, image-text,
    genre presets, link guide, dubbing guide, long-video, emoji captions, handover ---------- */
-const VERSION = '1.4.0';
+const VERSION = '1.5.0';
 const CN_NUM = { '一':1,'二':2,'兩':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'廿':20,'卅':30 };
 function cnNum(s) { s = String(s || '').trim(); if (/^\d+$/.test(s)) return +s;
   if (s.length === 1) return CN_NUM[s] || null;
@@ -1928,7 +1926,304 @@ function portablePlan() {
       'your-own-api-keys-only-no-shared-key' };
 }
 
-return { VERSION, VOICE_OPTIONS, voicePlan, TOPIC_HOOKS, topicScriptPlan, stockSearchGuide, matchStockSegments, JOB_STAGES, variantBatchPlan, jobQueueOps, settingsExport, settingsImport, configToml, parseConfigToml, taskHistoryOps, SUB_STYLE_PRESETS, applySubStyle, musicDuckPreviewPlan, proxyGuide, portablePlan, parsePromptRequirement, promptApplyPlan, JYUT_DICT, JYUT_WORDS, jyutpingDictSize, jyutpingOf, jyutpingTrack, jyutpingLearningRows, publishPackChecklist, schedulePlan, scheduleICS, parsePerfCSV, lengthBucket, perfAnalysis, QUOTE_SIZES, quoteCardsPlan, postCopy, imageTextPack, toSimplified, GENRE_PRESETS, genrePreset, applyGenrePreset, linkImportGuide, DUB_PROVIDERS, voiceDubGuide, dubMockPlan, longVideoPlan, analysisStateOps, EMOJI_KEYWORDS, emojiCaptionPlan, applyEmojiCaptions, verifyNoSecrets, handoverPack, importHandoverPack, recorderPlan, exportLadder, exportRetryPlan, chunkPlan, classifyImport, dedupeMedia, sortMedia, mediaTotals, multiUsePlan, glossaryPreview, cycleSpeaker, verifyChecklist, translatePlan, parseTranslateReply, estimateOffset, proxyPlan, switchPlan, buildFCPXML, buildPremiereXML, qrMatrix, qrSvg, encryptBackup, decryptBackup, imageGenPlan, parseImageReply, duckCurve, audioRepairPlan, TEMPLATES_V12, applyTemplateToSeries, performanceAdvice, removeTimelineRanges, transcriptDeletePlan, viralityBreakdown, makeRecipe, applyRecipe, autoZoomPlan, teleprompterPlan, SUB_TEMPLATES, applySubTemplate, badTakeCheck, normalizeForAlign, bigramSim, parseManuscript, alignManuscript, manuscriptModePlan, manuscriptToCues, MANUSCRIPT_TEMPLATES, takeScore, bestTakes, coverageReport, cleanupRanges, scriptRescuePlan, uid, smoothFocusKfs, pickMainFace, faceSamplesToKfs, detectBeats, beatCutPoints, snapCutsToBeats, asrCuesFromResults, asrFallbackPlan, episodeChoicePlan, splitEpisodes, episodeFileName, moveSegmentToEpisode, seriesPlaylist, bilingualRows, parseSpeakers, summarizeChapters, batchQueue, batchRun, learnGlossary, parseDurationInput, suggestSegmentCount, allocateSegments, mediaHealthCheck, threeLengths, rhythmCheck, emotionCurve, audiencePreview, brollSuggestions, repurposePack, handoverCSV, vocabCards, renderEstimate, multiVersionCandidates, hookVariants, batchCombos, applyGlossary, detectScriptureRefs, SCENES, detectCleanup, checkReadability, fixReadability, applyBrandKit, publishPackPlus, PRIVACY_CHECKLIST, focusAt, makeSnapshot, diffSummary, IDEA_ANGLES, ideaAnglesFromCues, INSPIRATION, drawInspiration, COACH_QUESTIONS, dailyPrompt, STRUCTURES, seriesCalendar, ideaLibraryOps, clamp, fmtTime, srtTime, vttTime, assTime, parseClock, parseSRT, parseVTT, parseASS, parseSubtitles,
+
+/* ===== v1.5 長片精華剪接台 (Essence Desk) =====
+   Explainable local highlight picking across one/many long videos.
+   No key needed; BYOK agents only re-rank/advise, never required. */
+const OUTPUT_RATIOS = ['9:16', '16:9', '1:1', '4:5'];
+const OUTPUT_QUALITIES = ['480p', '720p', '1080p', '1440p', '4K'];
+/* Short-side based pixels: 9:16@720p=720x1280, 16:9@1080p=1920x1080,
+   1:1@1080p=1080x1080, 4:5@1080p=1080x1350, 16:9@4K=3840x2160. */
+function outputDims(ratio, quality) {
+  const r = FORMATS[ratio] || [9, 16];
+  const short = { '480p': 480, '720p': 720, '1080p': 1080, '1440p': 1440, '4K': 2160 }[quality] || 1080;
+  let w, h;
+  if (r[0] <= r[1]) { w = short; h = Math.round(short * r[1] / r[0]); }
+  else { h = short; w = Math.round(short * r[0] / r[1]); }
+  return { w: w - w % 2, h: h - h % 2 };
+}
+function parseKeywords(text) {
+  if (Array.isArray(text)) return [...new Set(text.map(s => String(s).trim()).filter(Boolean))];
+  return [...new Set(String(text || '').split(/[,，、;；\n]+/).map(s => s.trim()).filter(Boolean))];
+}
+/* Validate total duration x segment count x per-segment bounds; give fix hints. */
+function planOutput(opts) {
+  opts = opts || {};
+  const totalSec = clamp(+opts.totalSec || 60, 5, 3600);
+  const segCount = clamp(Math.round(+opts.segCount || suggestSegmentCount(totalSec)), 1, 50);
+  const minSeg = clamp(+opts.minSeg || 3, 1, 300);
+  const maxSeg = Math.max(minSeg, clamp(+opts.maxSeg || 60, 2, 600));
+  const avg = totalSec / segCount;
+  const errors = [], hints = [];
+  if (avg < minSeg) { errors.push('avg-below-min'); hints.push('每段平均 ' + avg.toFixed(1) + ' 秒，短過最短 ' + minSeg + ' 秒：減少段數至 ' + Math.max(1, Math.floor(totalSec / minSeg)) + ' 段，或加長總時長至 ' + (segCount * minSeg) + ' 秒，或調低最短段長。'); }
+  if (avg > maxSeg) { errors.push('avg-above-max'); hints.push('每段平均 ' + avg.toFixed(1) + ' 秒，長過最長 ' + maxSeg + ' 秒：增加段數至 ' + Math.ceil(totalSec / maxSeg) + ' 段，或縮短總時長至 ' + (segCount * maxSeg) + ' 秒，或調高最長段長。'); }
+  const sourceSec = +opts.sourceSec || 0;
+  if (sourceSec && totalSec > sourceSec) { errors.push('total-exceeds-source'); hints.push('目標 ' + totalSec + ' 秒長過素材總長 ' + Math.round(sourceSec) + ' 秒：縮短目標，或再加影片。'); }
+  if (sourceSec && segCount * minSeg > sourceSec) { errors.push('not-enough-source'); hints.push('素材唔夠切 ' + segCount + ' 段每段最少 ' + minSeg + ' 秒：減少段數或調低最短段長。'); }
+  return { ok: !errors.length, totalSec, segCount, minSeg, maxSeg,
+    avgSec: +avg.toFixed(2), sumCheck: +(avg * segCount).toFixed(2),
+    feasibleSegRange: [Math.max(1, Math.ceil(totalSec / maxSeg)), Math.min(50, Math.floor(totalSec / minSeg))],
+    errors, hints };
+}
+function estimateOutput(opts) {
+  opts = opts || {};
+  const dims = outputDims(opts.ratio || '9:16', opts.quality || '1080p');
+  const fps = clamp(+opts.fps || 30, 12, 60);
+  const totalSec = clamp(+opts.totalSec || 60, 1, 3600);
+  const tier = opts.tier || 'standard';
+  const bpp = tier === 'high' ? 0.14 : tier === 'small' ? 0.05 : 0.09; // bits/pixel/frame, H.264-ish estimate
+  const videoMbps = dims.w * dims.h * fps * bpp / 1e6;
+  const audioMbps = 0.16;
+  const mbps = +(videoMbps + audioMbps).toFixed(2);
+  return { dims, fps, mbps, sizeMB: +(mbps * totalSec / 8).toFixed(1),
+    note: '估計值，實際視內容複雜度同瀏覽器/裝置編碼器' };
+}
+const ESS_FILLER_RE = /^(嗯+|啊+|呃+|即係|咁樣|然後|跟住|um+|uh+|er+)[，。、\s]*$/i;
+function scoreBreakdown(text, opts) {
+  opts = opts || {}; const t = String(text || ''); const low = t.toLowerCase();
+  const must = parseKeywords(opts.must), priority = parseKeywords(opts.priority), avoid = parseKeywords(opts.avoid);
+  const mustHits = must.filter(k => low.includes(k.toLowerCase()));
+  const priorityHits = priority.filter(k => low.includes(k.toLowerCase()));
+  const avoidHits = avoid.filter(k => low.includes(k.toLowerCase()));
+  let emotion = 0; for (const w of EMOTION) if (t.includes(w)) emotion++;
+  const info = (t.match(/\d+/g) || []).length + (/[？?]/.test(t) ? 1 : 0) + (/[「『"].+[」』"]/.test(t) ? 1 : 0);
+  const complete = /[。！？!?…」』]$/.test(t.trim()) ? 1 : 0;
+  const filler = ESS_FILLER_RE.test(t.trim()) || t.trim().length < 4;
+  const parts = {
+    must: mustHits.length * 100,
+    priority: priorityHits.length * 35,
+    emotion: Math.min(24, emotion * 6),
+    info: Math.min(15, info * 5),
+    sentence: complete ? 8 : 0,
+    length: t.length >= 8 && t.length <= 90 ? 6 : t.length > 160 ? -6 : 0,
+    cleanup: filler ? -25 : 0,
+    avoid: avoidHits.length * -200,
+  };
+  const total = Object.values(parts).reduce((a, b) => a + b, 0);
+  const reasons = [];
+  if (mustHits.length) reasons.push('必有重點字：' + mustHits.join('、'));
+  if (priorityHits.length) reasons.push('優先主題：' + priorityHits.join('、'));
+  if (emotion) reasons.push('情緒/重點詞 ×' + emotion);
+  if (info) reasons.push('資訊密度高（數字/提問/引言）');
+  if (complete) reasons.push('句子完整');
+  if (filler) reasons.push('似填充/停頓，已扣分');
+  if (avoidHits.length) reasons.push('含避開字：' + avoidHits.join('、'));
+  return { total, parts, mustHits, priorityHits, avoidHits, reasons };
+}
+/* Build candidate windows per source from cues (sentence-boundary aware),
+   or uniform windows when a source has no transcript (honestly labelled). */
+function essenceCandidates(source, opts) {
+  const avg = opts.avgSec, minSeg = opts.minSeg, maxSeg = opts.maxSeg;
+  const dur = +source.dur || 0;
+  const cues = (source.cues || []).filter(c => c && c.end > c.start).slice().sort((a, b) => a.start - b.start);
+  const out = [];
+  const mk = (start, end, texts, cueList, labelled) => {
+    start = clamp(start, 0, Math.max(0, dur - 0.5));
+    end = clamp(end, start + 0.5, dur || end);
+    if (end - start < Math.min(minSeg, dur || minSeg) * 0.6) return;
+    const text = texts.join(' ');
+    const bd = scoreBreakdown(text, opts);
+    out.push({ id: uid('cand'), sourceId: source.id, sourceName: source.name || '',
+      start: +start.toFixed(2), end: +end.toFixed(2), dur: +(end - start).toFixed(2),
+      text, cues: cueList, score: bd.total, breakdown: bd.parts,
+      mustHits: bd.mustHits, priorityHits: bd.priorityHits, avoidHits: bd.avoidHits,
+      reasons: labelled ? [labelled] : bd.reasons, hasTranscript: !!cueList.length });
+  };
+  if (!cues.length) {
+    if (!dur) return out;
+    const step = Math.max(avg, dur / 24);
+    for (let s = 0; s + Math.min(avg, dur) <= dur + 0.01; s += step)
+      mk(s, Math.min(dur, s + avg), [], [], '無逐字稿：均勻取樣（匯入字幕/貼稿會準好多）');
+    if (!out.length) mk(0, dur, [], [], '無逐字稿：全段取樣');
+    return out;
+  }
+  for (let i = 0; i < cues.length; i++) {
+    let end = cues[i].end, j = i;
+    while (end - cues[i].start < avg && j + 1 < cues.length && cues[j + 1].end - cues[i].start <= maxSeg) { j++; end = cues[j].end; }
+    if (end - cues[i].start > maxSeg) end = cues[i].start + maxSeg;
+    const list = cues.slice(i, j + 1);
+    mk(cues[i].start, end, list.map(c => c.text), list);
+  }
+  return out;
+}
+const overlaps = (a, b) => a.sourceId === b.sourceId && a.start < b.end - 0.05 && b.start < a.end - 0.05;
+/* Main picker: must-keywords guaranteed first, then diversity-aware fill.
+   Returns segments (timeline order = source order then time), backups,
+   and an honest missingMust report. Never overlaps within a source. */
+function pickEssence(opts) {
+  opts = opts || {};
+  const sources = (opts.sources || []).filter(s => s && (+s.dur > 0 || (s.cues || []).length));
+  const sourceSec = sources.reduce((a, s) => a + (+s.dur || 0), 0);
+  const plan = planOutput(Object.assign({}, opts, { sourceSec }));
+  const must = parseKeywords(opts.must);
+  const warnings = plan.hints.slice();
+  if (!sources.length) return { ok: false, plan, segments: [], backups: [], foundMust: [], missingMust: must, warnings: ['未有影片：先放一段或多段長影片。'] };
+  let pool = [];
+  for (const s of sources) pool = pool.concat(essenceCandidates(s, Object.assign({}, opts, plan)));
+  pool = pool.filter(c => !c.avoidHits.length);
+  // de-duplicate near-identical windows per source (keep best score)
+  pool.sort((a, b) => b.score - a.score);
+  const dedup = [];
+  for (const c of pool) if (!dedup.some(d => d.sourceId === c.sourceId && Math.abs(d.start - c.start) < 1 && Math.abs(d.end - c.end) < 1)) dedup.push(c);
+  pool = dedup;
+  const chosen = [];
+  const tryAdd = c => { if (chosen.length >= plan.segCount) return false;
+    if (chosen.some(x => overlaps(x, c))) return false; chosen.push(c); return true; };
+  // 1) guarantee must keywords (greedy cover: most uncovered musts first)
+  const uncovered = new Set(must);
+  while (uncovered.size && chosen.length < plan.segCount) {
+    const cand = pool.filter(c => !chosen.includes(c) && c.mustHits.some(k => uncovered.has(k)) && !chosen.some(x => overlaps(x, c)))
+      .sort((a, b) => (b.mustHits.filter(k => uncovered.has(k)).length - a.mustHits.filter(k => uncovered.has(k)).length) || b.score - a.score)[0];
+    if (!cand) break;
+    tryAdd(cand);
+    cand.mustHits.forEach(k => uncovered.delete(k));
+  }
+  // 2) fill remaining with score + diversity (source balance + time spread)
+  while (chosen.length < plan.segCount) {
+    let best = null, bestVal = -Infinity;
+    for (const c of pool) {
+      if (chosen.includes(c) || chosen.some(x => overlaps(x, c))) continue;
+      const sameSource = chosen.filter(x => x.sourceId === c.sourceId).length;
+      const srcDur = (sources.find(s => s.id === c.sourceId) || {}).dur || 1;
+      const bucket = Math.floor(c.start / Math.max(1, srcDur) * 6);
+      const sameBucket = chosen.filter(x => x.sourceId === c.sourceId &&
+        Math.floor(x.start / Math.max(1, srcDur) * 6) === bucket).length;
+      const repeatText = chosen.some(x => x.text && c.text && x.text === c.text) ? 30 : 0;
+      const val = c.score - sameSource * 4 - sameBucket * 10 - repeatText + (c.hasTranscript ? 0 : -5);
+      if (val > bestVal) { bestVal = val; best = c; }
+    }
+    if (!best) break;
+    chosen.push(best);
+  }
+  if (chosen.length < plan.segCount)
+    warnings.push('只搵到 ' + chosen.length + ' 段唔重疊候選（要求 ' + plan.segCount + ' 段）：素材太短、避開字太多，或減少段數。');
+  // 3) adjust durations toward total within [minSeg,maxSeg], source bounds, no overlap
+  const order = new Map(sources.map((s, i) => [s.id, i]));
+  chosen.sort((a, b) => (order.get(a.sourceId) - order.get(b.sourceId)) || a.start - b.start);
+  const segs = chosen.map(c => Object.assign({}, c));
+  const srcDurOf = id => +((sources.find(s => s.id === id) || {}).dur || 0);
+  let diff = plan.totalSec - segs.reduce((a, s) => a + (s.end - s.start), 0);
+  for (let round = 0; round < 4 && Math.abs(diff) > 0.05; round++) {
+    for (let i = 0; i < segs.length && Math.abs(diff) > 0.05; i++) {
+      const s = segs[i], share = diff / (segs.length - i);
+      if (share > 0) {
+        const room = Math.min(plan.maxSeg - (s.end - s.start), srcDurOf(s.sourceId) - s.end,
+          ...segs.filter((x, j) => j !== i && x.sourceId === s.sourceId && x.start >= s.end).map(x => x.start - s.end), Infinity);
+        const add = clamp(Math.min(share, room), 0, share);
+        s.end = +(s.end + add).toFixed(2); diff -= add;
+      } else {
+        const room = (s.end - s.start) - plan.minSeg;
+        const cut = clamp(Math.min(-share, room), 0, -share);
+        s.end = +(s.end - cut).toFixed(2); diff += cut;
+      }
+      s.dur = +(s.end - s.start).toFixed(2);
+    }
+  }
+  const actualSec = +segs.reduce((a, s) => a + (s.end - s.start), 0).toFixed(2);
+  if (Math.abs(actualSec - plan.totalSec) > Math.max(2, plan.totalSec * 0.05))
+    warnings.push('實際總長 ' + actualSec + ' 秒，同目標 ' + plan.totalSec + ' 秒有差距（受最短/最長段長同素材長度限制），可在 Timeline 微調。');
+  const foundMust = [...new Set(segs.flatMap(s => s.mustHits))];
+  const missingMust = must.filter(k => !foundMust.includes(k));
+  if (missingMust.length) warnings.push('必有重點字搵唔到/入唔到選：' + missingMust.join('、') + '（逐字稿冇出現，或段數唔夠）。');
+  const backups = pool.filter(c => !chosen.includes(c) && !segs.some(s => overlaps(s, c)))
+    .sort((a, b) => b.score - a.score).slice(0, 12)
+    .map(c => Object.assign({}, c, { dur: +(c.end - c.start).toFixed(2) }));
+  return { ok: segs.length > 0, plan, segments: segs, backups, foundMust, missingMust,
+    actualSec, warnings, candidateCount: pool.length };
+}
+/* Swap a chosen segment for a backup candidate (keeps timeline position). */
+function swapSegment(segments, index, backup) {
+  const out = (segments || []).slice();
+  if (index < 0 || index >= out.length || !backup) return out;
+  out[index] = Object.assign({}, backup, { dur: +(backup.end - backup.start).toFixed(2) });
+  return out;
+}
+function reorderClips(clips, from, to) {
+  const out = (clips || []).slice();
+  if (from < 0 || from >= out.length || to < 0 || to >= out.length) return out;
+  const [mv] = out.splice(from, 1); out.splice(to, 0, mv); return out;
+}
+/* Keyword highlight parts for subtitle preview / ASS burn-in. */
+function highlightParts(text, keywords) {
+  const kws = parseKeywords(keywords).sort((a, b) => b.length - a.length);
+  if (!kws.length) return [{ text: String(text || ''), hit: false }];
+  const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp('(' + kws.map(escRe).join('|') + ')', 'gi');
+  return String(text || '').split(re).filter(x => x !== '')
+    .map(x => ({ text: x, hit: kws.some(k => k.toLowerCase() === x.toLowerCase()) }));
+}
+function cuesToASSHighlight(cues, style, title, keywords) {
+  style = Object.assign({}, style || {});
+  const base = cuesToASS(cues, style, title);
+  if (!parseKeywords(keywords).length) return base;
+  // Rebuild Dialogue lines with colour override around keyword hits.
+  const head = base.split('[Events]')[0] + '[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n';
+  const hl = '{\\c&H00E6FF&\\b1}'; const reset = '{\\c' + hexToAss(style.color || '#ffffff') + '}';
+  const lines = (cues || []).map(c => 'Dialogue: 0,' + assTime(c.start) + ',' + assTime(c.end) + ',Default,,0,0,0,,' +
+    highlightParts(c.text, keywords).map(p => p.hit ? hl + p.text + reset : p.text).join('').replace(/\n/g, '\\N'));
+  return head + lines.join('\n') + '\n';
+}
+/* Re-time source cues onto the output timeline defined by segments. */
+function retimeCues(segments) {
+  const out = []; let offset = 0;
+  for (const s of segments || []) {
+    for (const c of s.cues || []) {
+      const a = Math.max(c.start, s.start), b = Math.min(c.end, s.end);
+      if (b - a < 0.1) continue;
+      out.push({ id: uid('cue'), start: +(a - s.start + offset).toFixed(2),
+        end: +(b - s.start + offset).toFixed(2), text: c.text, sourceName: s.sourceName });
+    }
+    offset += s.end - s.start;
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
+/* Multi-AI roles (max 5 BYOK). Local/free first; cloud sends transcript only. */
+const AGENT_ROLES = [
+  { id: 'pick', label: '精華挑選' }, { id: 'subtitle', label: '字幕校對/翻譯' },
+  { id: 'title', label: '標題/重點字' }, { id: 'rhythm', label: '節奏檢查' },
+  { id: 'backup', label: '後備切換' }];
+function assignAgentRoles(agents) {
+  return (agents || []).slice(0, 5).map((a, i) => ({
+    index: i, role: (a && a.role) || AGENT_ROLES[i].id,
+    roleLabel: (AGENT_ROLES.find(r => r.id === ((a && a.role) || AGENT_ROLES[i].id)) || {}).label || '',
+    local: /localhost|127\.0\.0\.1/.test((a && a.baseUrl) || ''),
+    configured: !!(a && a.baseUrl && a.model) }));
+}
+/* What would be sent to a cloud agent: transcript snippets only, never video
+   unless the user explicitly opts in. Preview before sending. */
+function cloudSendPreview(segments, opts) {
+  opts = opts || {};
+  const lines = (segments || []).map(s => '[' + fmtTime(s.start) + '-' + fmtTime(s.end) + '] ' + (s.text || ''));
+  const text = lines.join('\n');
+  return { sendsVideo: !!opts.sendVideoExplicit, sendsTranscriptOnly: !opts.sendVideoExplicit,
+    chars: text.length, lines: lines.length, preview: text.slice(0, 600),
+    requiresConfirm: true,
+    note: opts.sendVideoExplicit ? '用戶明示要送原片（雲端費用/私隱自付）' : '只送逐字稿片段文字，唔送原片；送出前請確認' };
+}
+/* Consensus / divergence across multiple AI picks (arrays of {start,end}). */
+function agentConsensus(picksByAgent) {
+  const lists = (picksByAgent || []).filter(l => Array.isArray(l) && l.length);
+  if (!lists.length) return { agents: 0, consensus: [], divergence: [], note: '未有 AI 結果，用本機規則' };
+  const key = p => Math.round(p.start) + '-' + Math.round(p.end);
+  const counts = new Map();
+  for (const l of lists) for (const p of new Set(l.map(key))) counts.set(p, (counts.get(p) || 0) + 1);
+  const consensus = [], divergence = [];
+  for (const [k, n] of counts) (n * 2 > lists.length ? consensus : divergence).push({ window: k, votes: n });
+  return { agents: lists.length, consensus, divergence,
+    note: lists.length === 1 ? '只有一個 AI 結果，未有共識可比' : '共識=過半 AI 都揀；分歧=少數揀，可人手決定' };
+}
+function essenceCutList(project) {
+  const clips = (project && project.clips) || [];
+  let offset = 0;
+  return clips.map((c, i) => { const d = clipDur(c); const row = { index: i + 1,
+    source: c.source || c.name || '', sourceIn: c.in, sourceOut: c.out,
+    timelineStart: +offset.toFixed(2), timelineEnd: +(offset + d).toFixed(2),
+    dur: +d.toFixed(2), speed: c.speed || 1, volume: c.volume != null ? c.volume : 1,
+    transition: c.transition || (project && project.transition) || 'none',
+    title: c.title || c.text || '' }; offset += d; return row; });
+}
+
+return { VERSION, OUTPUT_RATIOS, OUTPUT_QUALITIES, outputDims, parseKeywords, planOutput, estimateOutput, scoreBreakdown, essenceCandidates, pickEssence, swapSegment, reorderClips, highlightParts, cuesToASSHighlight, retimeCues, AGENT_ROLES, assignAgentRoles, cloudSendPreview, agentConsensus, essenceCutList, VOICE_OPTIONS, voicePlan, TOPIC_HOOKS, topicScriptPlan, stockSearchGuide, matchStockSegments, JOB_STAGES, variantBatchPlan, jobQueueOps, settingsExport, settingsImport, configToml, parseConfigToml, taskHistoryOps, SUB_STYLE_PRESETS, applySubStyle, musicDuckPreviewPlan, proxyGuide, portablePlan, parsePromptRequirement, promptApplyPlan, JYUT_DICT, JYUT_WORDS, jyutpingDictSize, jyutpingOf, jyutpingTrack, jyutpingLearningRows, publishPackChecklist, schedulePlan, scheduleICS, parsePerfCSV, lengthBucket, perfAnalysis, QUOTE_SIZES, quoteCardsPlan, postCopy, imageTextPack, toSimplified, GENRE_PRESETS, genrePreset, applyGenrePreset, linkImportGuide, DUB_PROVIDERS, voiceDubGuide, dubMockPlan, longVideoPlan, analysisStateOps, EMOJI_KEYWORDS, emojiCaptionPlan, applyEmojiCaptions, verifyNoSecrets, handoverPack, importHandoverPack, recorderPlan, exportLadder, exportRetryPlan, chunkPlan, classifyImport, dedupeMedia, sortMedia, mediaTotals, multiUsePlan, glossaryPreview, cycleSpeaker, verifyChecklist, translatePlan, parseTranslateReply, estimateOffset, proxyPlan, switchPlan, buildFCPXML, buildPremiereXML, qrMatrix, qrSvg, encryptBackup, decryptBackup, imageGenPlan, parseImageReply, duckCurve, audioRepairPlan, TEMPLATES_V12, applyTemplateToSeries, performanceAdvice, removeTimelineRanges, transcriptDeletePlan, viralityBreakdown, makeRecipe, applyRecipe, autoZoomPlan, teleprompterPlan, SUB_TEMPLATES, applySubTemplate, badTakeCheck, normalizeForAlign, bigramSim, parseManuscript, alignManuscript, manuscriptModePlan, manuscriptToCues, MANUSCRIPT_TEMPLATES, takeScore, bestTakes, coverageReport, cleanupRanges, scriptRescuePlan, uid, smoothFocusKfs, pickMainFace, faceSamplesToKfs, detectBeats, beatCutPoints, snapCutsToBeats, asrCuesFromResults, asrFallbackPlan, episodeChoicePlan, splitEpisodes, episodeFileName, moveSegmentToEpisode, seriesPlaylist, bilingualRows, parseSpeakers, summarizeChapters, batchQueue, batchRun, learnGlossary, parseDurationInput, suggestSegmentCount, allocateSegments, mediaHealthCheck, threeLengths, rhythmCheck, emotionCurve, audiencePreview, brollSuggestions, repurposePack, handoverCSV, vocabCards, renderEstimate, multiVersionCandidates, hookVariants, batchCombos, applyGlossary, detectScriptureRefs, SCENES, detectCleanup, checkReadability, fixReadability, applyBrandKit, publishPackPlus, PRIVACY_CHECKLIST, focusAt, makeSnapshot, diffSummary, IDEA_ANGLES, ideaAnglesFromCues, INSPIRATION, drawInspiration, COACH_QUESTIONS, dailyPrompt, STRUCTURES, seriesCalendar, ideaLibraryOps, clamp, fmtTime, srtTime, vttTime, assTime, parseClock, parseSRT, parseVTT, parseASS, parseSubtitles,
   cuesToSRT, cuesToVTT, cuesToASS, transcriptToCues, scoreCue, pickHighlights, detectSilence,
   clipDur, timelineDur, splitClip, moveClip, duplicateClip, trimClip, splitCue, mergeCues, shiftCues,
   FORMATS, formatDims, PLATFORMS, STYLES, karaokeWords, duckGain, buildEDL, publishPack, sanitizeProject, estimateProvider };

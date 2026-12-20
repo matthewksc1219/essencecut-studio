@@ -15,8 +15,8 @@ header{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px
 button{cursor:pointer;min-height:44px}button:hover{border-color:var(--acc)}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
 .btn{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:700}.btn2{background:var(--acc2);color:#fff;border-color:var(--acc2);font-weight:700}
 .seg{display:flex;gap:6px}.seg button.on{background:var(--acc);color:#fff}
-main{max-width:1280px;margin:0 auto;padding:18px 16px 60px;display:grid;gap:18px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:20px}
+main{max-width:1280px;margin:0 auto;padding:18px 16px 60px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--rad);padding:20px;min-width:0}
 .card h2{margin:0 0 6px;font-size:1.2em}.hint{color:var(--mut);font-size:.92em}
 .grid{display:grid;gap:14px}.grid>*{min-width:0}label{min-width:0}.g2{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.g3{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
 label{display:grid;gap:6px;font-weight:600}textarea{width:100%;min-height:76px}input[type=range]{padding:0}
@@ -40,6 +40,7 @@ details{border:1px solid var(--line);border-radius:14px;padding:12px 16px}summar
 input:not([type=checkbox]):not([type=range]):not([type=color]),select,textarea{width:100%}
 header select,header input{width:auto}
 @media(max-width:640px){main{padding:12px 10px 50px}.card{padding:16px}canvas#stage{max-height:52vh}}
+.essStep{border-top:1px solid var(--line);padding:14px 0 4px;margin-top:14px;scroll-margin-top:84px}.card{scroll-margin-top:84px}@media(max-width:640px){.g2,.g3{grid-template-columns:1fr!important}.tag{display:none}header{gap:6px;padding:8px 10px}header button,header select{padding:8px 10px}}.essStep h3{margin:0 0 10px}mark{background:#ffe600;color:#111;border-radius:4px;padding:0 3px}header{padding:8px 14px}.logo{width:38px;height:38px}
 </style><style id="overflow-guard">
 /* 移動端溢出防護（2026-12-19 統一標準）：唔畀任何元素撐闊頁面 */
 html,body{overflow-x:clip;max-width:100%}
@@ -69,6 +70,96 @@ label{max-width:100%}
  <button id="rescueFab" class="btn2">💡</button><button id="readBtn" aria-label="read aloud">🔊</button>
 </header>
 <main id="main">
+ <section class="card" id="essenceCard" style="border:2px solid var(--acc)">
+  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v1.5.0</span></h2>
+  <p class="hint" data-ess="v15Hint"></p>
+  <div class="chips" role="navigation" aria-label="essence steps">
+   <button class="chip" data-essgo="essS1" data-ess="essStep1"></button>
+   <button class="chip" data-essgo="essS2" data-ess="essStep2"></button>
+   <button class="chip" data-essgo="essS3" data-ess="essStep3"></button>
+   <button class="chip" data-essgo="essS4" data-ess="essStep4"></button>
+   <button class="chip" data-essgo="essS5" data-ess="essStep5"></button>
+  </div>
+  <div id="essS1" class="essStep"><h3 data-ess="essStep1"></h3>
+   <div class="grid g2">
+    <button class="btn big" id="essAddBtn"></button>
+    <button class="big" id="essDemoBtn"></button>
+   </div>
+   <input type="file" id="essFile" accept="video/*,audio/*,.mkv,.mov,.avi" multiple hidden>
+   <p class="hint" id="essSrcSummary" role="status"></p>
+   <div id="essSrcList" class="grid g2"></div>
+  </div>
+  <div id="essS2" class="essStep"><h3 data-ess="essStep2"></h3>
+   <label><span data-ess="essDur"></span></label>
+   <div class="chips" id="essDurChips" style="margin:8px 0"></div>
+   <div class="grid g3">
+    <label><span data-ess="essCustomSec"></span><input id="essTotal" type="number" min="5" max="3600" value="60"></label>
+    <label><span data-ess="essSegs"></span><input id="essSegs" type="number" min="1" max="50" value="5"></label>
+    <label><span data-ess="essRatio"></span><select id="essRatio">
+     <option value="9:16">9:16</option><option value="16:9">16:9</option>
+     <option value="1:1">1:1</option><option value="4:5">4:5</option></select></label>
+    <label><span data-ess="essQuality"></span><select id="essQuality">
+     <option>480p</option><option>720p</option><option selected>1080p</option><option>1440p</option><option>4K</option></select></label>
+    <label><span data-ess="essFps"></span><select id="essFps">
+     <option>24</option><option selected>30</option><option>60</option></select></label>
+    <label><span data-ess="essTier"></span><select id="essTier">
+     <option value="small" data-ess="essTierSmall"></option>
+     <option value="standard" selected data-ess="essTierStd"></option>
+     <option value="high" data-ess="essTierHigh"></option></select></label>
+    <label><span data-ess="essMinSeg"></span><input id="essMin" type="number" min="1" max="300" value="3"></label>
+    <label><span data-ess="essMaxSeg"></span><input id="essMax" type="number" min="2" max="600" value="60"></label>
+   </div>
+   <p id="essPlanOut" role="status" style="font-weight:700"></p>
+   <p class="hint" data-ess="essDeviceNote"></p>
+  </div>
+  <div id="essS3" class="essStep"><h3 data-ess="essStep3"></h3>
+   <div class="grid g3">
+    <label><span data-ess="essMust"></span><textarea id="essMust" placeholder="金句, 信心"></textarea></label>
+    <label><span data-ess="essPriority"></span><textarea id="essPriority" placeholder="感恩, 方法"></textarea></label>
+    <label><span data-ess="essAvoid"></span><textarea id="essAvoid" placeholder="廣告, 寒暄"></textarea></label>
+   </div>
+   <p class="hint" data-ess="essKwHint"></p>
+   <div class="grid g2">
+    <label><input type="checkbox" id="essHl" checked> <span data-ess="essHlSub"></span></label>
+    <label><span data-ess="essSubMode"></span><select id="essSubMode">
+     <option value="burn" data-ess="essSubBurn"></option>
+     <option value="soft" data-ess="essSubSoft"></option>
+     <option value="both" selected data-ess="essSubBoth"></option></select></label>
+   </div>
+   <p class="hint" id="essTranscriptNote" role="status"></p>
+   <div class="chips">
+    <button id="essPasteBtn"></button>
+    <button id="essAsrBtn"></button>
+   </div>
+  </div>
+  <div id="essS4" class="essStep"><h3 data-ess="essStep4"></h3>
+   <h4 data-ess="essAiRoles"></h4>
+   <p class="hint" data-ess="essAiHint"></p>
+   <div id="essRoles" class="chips"></div>
+   <div class="chips" style="margin-top:10px">
+    <button id="essAgentBtn"></button>
+    <button id="essCloudBtn"></button>
+   </div>
+   <div id="essCloudOut" class="hint" role="status"></div>
+   <button class="btn2 big" id="essRunBtn" style="margin-top:14px"></button>
+   <div id="essAiOut" role="status" style="margin-top:10px"></div>
+   <h4 data-ess="essResult"></h4>
+   <div id="essResult"></div>
+   <button class="btn big" id="essApplyBtn" disabled style="margin-top:10px"></button>
+  </div>
+  <div id="essS5" class="essStep"><h3 data-ess="essStep5"></h3>
+   <div class="chips">
+    <button class="btn" id="essTimelineBtn"></button>
+    <button class="btn2" id="essExportBtn"></button>
+    <button id="essSrtBtn"></button>
+    <button id="essVttBtn"></button>
+    <button id="essJsonBtn"></button>
+    <button id="essListBtn"></button>
+   </div>
+   <p class="hint" id="essExportNote" role="status"></p>
+  </div>
+ </section>
+
 
  <section class="card" id="rescueCard" style="border:2px solid var(--acc2)">
   <h2>💡 <span data-i2="rescue"></span></h2><p class="hint" data-i2="rescueHint"></p>
@@ -280,7 +371,7 @@ label{max-width:100%}
    <label><span data-i="purpose"></span><select id="purposeSel"></select></label>
    <label><span data-i="platform"></span><select id="platformSel"></select></label>
    <label><span data-i="format"></span><select id="formatSel"><option>9:16</option><option>16:9</option><option>1:1</option><option>4:5</option><option>4:3</option><option>21:9</option></select></label>
-   <label><span data-i="quality"></span><select id="qualitySel"><option>720p</option><option selected>1080p</option><option>4K</option></select></label>
+   <label><span data-i="quality"></span><select id="qualitySel"><option>480p</option><option>720p</option><option selected>1080p</option><option>1440p</option><option>4K</option></select></label>
    <label><span data-i="keepKw"></span><input id="keepKw" type="text"></label>
    <label><span data-i="avoidKw"></span><input id="avoidKw" type="text"></label>
   </div>
@@ -336,7 +427,7 @@ label{max-width:100%}
   <p class="hint" data-i="saveNote"></p>
  </section>
 
- <section class="card advOnly" id="timelineCard"><h2 data-i="timeline"></h2>
+ <section class="card" id="timelineCard"><h2 data-i="timeline"></h2>
   <div class="chips"><button id="undoBtn"></button><button id="redoBtn"></button><button id="splitBtn"></button>
    <button id="dupBtn"></button><button id="delBtn"></button><button id="moveLBtn"></button><button id="moveRBtn"></button></div>
   <div id="tracks"></div>
@@ -356,7 +447,7 @@ label{max-width:100%}
   </div>
  </section>
 
- <section class="card advOnly" id="subCard"><h2 data-i="subtitles"></h2>
+ <section class="card" id="subCard"><h2 data-i="subtitles"></h2>
   <div class="chips"><button class="btn" id="addSubTrackBtn"></button></div>
   <div id="subTracks"></div>
  </section>
@@ -541,7 +632,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'1.4.0', title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'1.5.0', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -714,11 +805,25 @@ function renderClipEditor(){
  const num=(k,label,step)=>'<label><span>'+esc(label)+'</span><input type="number" step="'+(step||0.1)+'" data-ce="'+k+'" value="'+(c[k]!=null?c[k]:'')+'"></label>';
  box.innerHTML = num('in',t('inPoint'))+num('out',t('outPoint'))+num('speed',t('speed'),0.25)+num('volume',t('volume'),0.05)
   +num('fadeIn',t('fadeIn'))+num('fadeOut',t('fadeOut'))
+  +'<label>'+esc(t('inPoint'))+'<input type="range" min="0" max="'+(c.srcDur||c.out)+'" step="0.1" data-ce="in" value="'+c.in+'"></label>'
+  +'<label>'+esc(t('outPoint'))+'<input type="range" min="0" max="'+(c.srcDur||c.out)+'" step="0.1" data-ce="out" value="'+c.out+'"></label>'
   +'<label><input type="checkbox" data-ce="muted" '+(c.muted?'checked':'')+'> <span>'+esc(t('mute'))+'</span></label>'
-  +'<label><span>'+esc(t('cueText'))+'</span><input type="text" data-ce="text" value="'+esc(c.text||'')+'"></label>';
+  +'<label><span>'+esc(t('titleCard'))+'</span><input type="text" data-ce="title" value="'+esc(c.title||'')+'"></label>'
+  +'<label><span>'+esc(t('transition'))+'</span><select data-ce="transition">'+['none','fade','slide','zoom'].map(x=>'<option value="'+x+'"'+((c.transition||P.transition)===x?' selected':'')+'>'+x+'</option>').join('')+'</select></label>'
+  +'<label><span>'+esc(t('cueText'))+'</span><input type="text" data-ce="text" value="'+esc(c.text||'')+'"></label>'
+  +'<div class="chips"><button data-ceact="up">⬆</button><button data-ceact="down">⬇</button><button data-ceact="split">'+esc(t('split'))+'</button><button data-ceact="dup">'+esc(t('duplicate'))+'</button><button data-ceact="del">'+esc(t('del'))+'</button></div>';
  box.querySelectorAll('[data-ce]').forEach(inp=>inp.onchange=()=>{ snapshot(); const k=inp.dataset.ce;
-   if(k==='muted') c.muted=inp.checked; else if(k==='text') c.text=inp.value; else c[k]=+inp.value;
+   if(k==='muted') c.muted=inp.checked; else if(k==='text'||k==='title'||k==='transition') c[k]=inp.value; else c[k]=+inp.value;
    const fixed=C.trimClip(c,{}); Object.assign(c,fixed); commit(); });
+ box.querySelectorAll('[data-ceact]').forEach(b=>b.onclick=()=>{ const act=b.dataset.ceact; snapshot();
+   const i=P.clips.findIndex(x=>x.id===c.id);
+   if(act==='up') P.clips=C.moveClip(P.clips,c.id,-1);
+   if(act==='down') P.clips=C.moveClip(P.clips,c.id,1);
+   if(act==='dup') P.clips=C.duplicateClip(P.clips,c.id);
+   if(act==='del'){ P.clips=P.clips.filter(x=>x.id!==c.id); selectedClip=null; }
+   if(act==='split'){ let acc=0; for(const x of P.clips){ if(x.id===c.id) break; acc+=C.clipDur(x); }
+     P.clips=C.splitClip(P.clips,c.id,acc+C.clipDur(c)/2); }
+   commit(); });
 }
 function renderMedia(){
  $('mediaList').innerHTML = media.size ? [...media.values()].map(m=>'<span class="chip">'+esc(m.name)+' · '+C.fmtTime(m.dur)+'</span>').join('')
@@ -899,7 +1004,12 @@ function drawFrame(time){
        ctx.fillStyle=st.color||'#fff'; ctx.fillText(l.slice(n),x+ctx.measureText(l.slice(0,n)).width,y);
        ctx.textAlign='center'; }
      else { ctx.lineWidth=Math.max(2,fs/14); ctx.strokeStyle=st.outline||'#000'; ctx.strokeText(l,W/2,y);
-       ctx.fillStyle=st.color||'#fff'; ctx.fillText(l,W/2,y); } });
+       const kwOn=P.highlightKw&&P.essence&&(P.essence.must||P.essence.priority);
+       if(kwOn){ const parts=C.highlightParts(l,C.parseKeywords(P.essence.must).concat(C.parseKeywords(P.essence.priority)));
+         let x=W/2-w/2; ctx.textAlign='left';
+         for(const p of parts){ ctx.fillStyle=p.hit?'#ffe600':(st.color||'#fff'); ctx.fillText(p.text,x,y); x+=ctx.measureText(p.text).width; }
+         ctx.textAlign='center'; }
+       else { ctx.fillStyle=st.color||'#fff'; ctx.fillText(l,W/2,y); } } });
    ctx.restore(); }
  if(P.watermark){ ctx.save(); ctx.globalAlpha=.75; ctx.fillStyle='#fff'; ctx.textAlign='right';
    ctx.font='700 '+Math.round(W*.032)+'px sans-serif'; ctx.fillText(P.watermark,W*0.96,H*0.045); ctx.restore(); }
@@ -937,7 +1047,7 @@ async function exportVideo(){
  if(!window.MediaRecorder){ alert(t('failed')+': MediaRecorder'); return; }
  const dims=C.formatDims(P.format,P.quality); const cv=$('stage');
  const prevW=cv.width,prevH=cv.height; cv.width=dims.w; cv.height=dims.h;
- const stream=cv.captureStream(30);
+ const stream=cv.captureStream(P.fps||30);
  // mix audio: current video elements + music (best effort)
  let audioCtx=null;
  try{ audioCtx=new (window.AudioContext||window.webkitAudioContext)();
@@ -951,7 +1061,8 @@ async function exportVideo(){
    dest.stream.getAudioTracks().forEach(tr=>stream.addTrack(tr));
  }catch(e){}
  const mime=['video/mp4;codecs=avc1','video/webm;codecs=vp9,opus','video/webm'].find(m=>{try{return MediaRecorder.isTypeSupported(m);}catch(e){return false;}});
- const rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:8000000}:undefined);
+ const estBps=Math.round(C.estimateOutput({ratio:P.format,quality:P.quality,fps:P.fps||30,tier:P.tier,totalSec:total}).mbps*1e6);
+ const rec=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:estBps}:undefined);
  const chunks=[]; rec.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
  const done=new Promise(r=>rec.onstop=r);
  $('renderProg').hidden=false; $('exportStatus').textContent=t('rendering');
@@ -961,7 +1072,7 @@ async function exportVideo(){
  await done;
  const isMp4=mime&&mime.startsWith('video/mp4');
  download((P.title||'essencecut')+(isMp4?'.mp4':'.webm'),new Blob(chunks,{type:isMp4?'video/mp4':'video/webm'}));
- $('exportStatus').textContent=t('done')+' · '+dims.w+'×'+dims.h+' · '+(isMp4?'MP4':'WebM');
+ $('exportStatus').textContent=t('done')+' · '+dims.w+'×'+dims.h+' · '+(P.fps||30)+'fps · '+(isMp4?'MP4':'WebM');
  $('renderProg').hidden=true; cv.width=prevW; cv.height=prevH; drawFrame(playhead);
  if(audioCtx) audioCtx.close().catch(()=>{});
 }
@@ -1486,7 +1597,7 @@ document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{
    $id('mediaList').innerHTML=media.size?[...media.values()].map(m=>
      '<span class="chip" draggable="true" data-media="'+m.id+'" title="'+esc(m.name)+'">'+
      (m.thumb?'<img src="'+m.thumb+'" alt="" style="width:56px;height:32px;object-fit:cover;border-radius:6px;vertical-align:middle"> ':'')+
-     esc(m.name)+' · '+C.fmtTime(m.dur||0)+' · '+((m.size||0)/1048576).toFixed(1)+'MB · '+esc(m.ext||m.type)+
+     esc(m.name)+' · '+C.fmtTime(m.dur||0)+(m.w?' · '+m.w+'×'+m.h:'')+' · '+((m.size||0)/1048576).toFixed(1)+'MB · '+esc(m.ext||m.type)+
      (m.status==='failed'?' ⚠':'')+
      ' <button data-rmmedia="'+m.id+'" aria-label="'+esc(t('removeMedia'))+'">✕</button></span>').join('')
      :'<span class="hint">'+esc(t('noMedia'))+'</span>';
@@ -1522,7 +1633,7 @@ document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{
      const id=C.uid('media'); const url=URL.createObjectURL(file);
      const m={id,name:file.name,url,type:cls.kind,dur:0,el:null,size:file.size,ext:cls.ext,status:'loading',thumb:''};
      media.set(id,m); renderMediaV12();
-     const done=(dur,failed)=>{ m.dur=dur||10; m.status=failed?'failed':'ready';
+     const done=(dur,failed)=>{ m.dur=dur||10; m.status=failed?'failed':'ready'; if(m.el){m.w=m.el.videoWidth||m.el.naturalWidth||0;m.h=m.el.videoHeight||m.el.naturalHeight||0;}
        if(m.el&&cls.kind==='video') m.thumb=thumbOf(m.el,'video');
        snapshot();
        P.clips.push({id:C.uid('clip'),mediaId:id,name:file.name,kind:cls.kind,source:file.name,
@@ -1873,6 +1984,232 @@ $('badBtn').onclick=()=>{ const r=C.badTakeCheck(cues(),state.project.energies||
   $('badResult').innerHTML=r.count?r.issues.map(i=>'<p>'+C.fmtTime(i.start)+' '+esc(i.detail)+'</p>').join(''):
    '<p>冇偵測到壞鏡頭'+(r.checked.frames?'':'（全黑段未檢測：冇畫面數據）')+'</p>'; };
 })();
+</script>
+<script>
+/* ===== v1.5 長片精華剪接台 wiring (reuses media/project/timeline/export) ===== */
+setTimeout(function(){
+'use strict';
+const $id=id=>document.getElementById(id);
+if(!$id('essenceCard'))return;
+let essResult=null, essAiPicks=[];
+const essSettings=()=>({totalSec:+$id('essTotal').value||60,segCount:+$id('essSegs').value||5,
+ minSeg:+$id('essMin').value||3,maxSeg:+$id('essMax').value||60,ratio:$id('essRatio').value,
+ quality:$id('essQuality').value,fps:+$id('essFps').value||30,tier:$id('essTier').value,
+ must:$id('essMust').value,priority:$id('essPriority').value,avoid:$id('essAvoid').value,
+ highlight:$id('essHl').checked,subMode:$id('essSubMode').value});
+function essSources(){
+ const vids=[...media.values()].filter(m=>m.type==='video'||m.type==='audio');
+ const spans=[];let acc=0;
+ for(const c of P.clips){const d=C.clipDur(c);spans.push({c,start:acc,end:acc+d});acc+=d;}
+ const track=P.subTracks[0];const cuesByMedia={};
+ if(track&&track.cues.length){
+  if(vids.length===1)cuesByMedia[vids[0].id]=track.cues;
+  else for(const cue of track.cues){
+   const sp=spans.find(s=>cue.start>=s.start&&cue.start<s.end&&s.c.mediaId);
+   if(sp){const id=sp.c.mediaId;cuesByMedia[id]=cuesByMedia[id]||[];
+    cuesByMedia[id].push(Object.assign({},cue,{start:+(sp.c.in+(cue.start-sp.start)*(sp.c.speed||1)).toFixed(2),
+     end:+(sp.c.in+(cue.end-sp.start)*(sp.c.speed||1)).toFixed(2)}));}
+  }
+ }
+ if(vids.length)return vids.map(m=>({id:m.id,name:m.name,dur:m.dur||0,w:m.w||0,h:m.h||0,
+  size:m.size||0,status:m.status||'ready',cues:cuesByMedia[m.id]||[]}));
+ if(P.clips.length&&P.clips.every(c=>c.kind==='card'))
+  return [{id:'demo',name:P.title||'Demo',dur:C.timelineDur(P.clips),w:0,h:0,size:0,status:'ready',
+   cues:track?track.cues:[]}];
+ return [];
+}
+function paintEss(){
+ document.querySelectorAll('#essenceCard [data-ess]').forEach(el=>{el.textContent=t(el.dataset.ess);});
+ $id('essAddBtn').textContent=t('essAdd');$id('essDemoBtn').textContent=t('essDemo');
+ $id('essPasteBtn').textContent=t('essPaste');$id('essAsrBtn').textContent=t('essAsr');
+ $id('essAgentBtn').textContent='🤖 '+t('agents');$id('essCloudBtn').textContent=t('essCloudPreview');
+ $id('essRunBtn').textContent=t('essRun');$id('essApplyBtn').textContent=t('essApply');
+ $id('essTimelineBtn').textContent=t('essToTimeline');$id('essExportBtn').textContent='⬇ '+t('essExportNow');
+ $id('essSrtBtn').textContent=t('essExportSrt');$id('essVttBtn').textContent=t('essExportVtt');
+ $id('essJsonBtn').textContent=t('essExportJson');$id('essListBtn').textContent=t('essExportList');
+ const ratioLabels={'9:16':t('essPortrait')+' 9:16','16:9':t('essLandscape')+' 16:9','1:1':t('essSquare')+' 1:1','4:5':t('essPortrait')+' 4:5'};
+ [...$id('essRatio').options].forEach(o=>o.textContent=ratioLabels[o.value]||o.value);
+ $id('essDurChips').innerHTML=[30,60,90,180,300].map(s=>
+  '<button class="chip'+((+$id('essTotal').value)===s?' on':'')+'" data-essdur="'+s+'">'+
+  (s<120?s+'s':(s/60)+'min')+'</button>').join('');
+ $id('essDurChips').querySelectorAll('[data-essdur]').forEach(b=>b.onclick=()=>{
+  $id('essTotal').value=b.dataset.essdur;paintEss();});
+ renderEssSources();updateEssPlan();renderEssRoles();
+ const hasCues=essSources().some(s=>s.cues.length)||(P.transcript||'').trim();
+ $id('essTranscriptNote').textContent=hasCues?'✓ '+t('transcript'):t('essNoTranscript');
+}
+function renderEssSources(){
+ const src=essSources();
+ const total=src.reduce((a,s)=>a+s.dur,0);
+ $id('essSrcSummary').textContent=src.length?
+  t('essSources')+'：'+src.length+' · '+t('essTotalSrc')+' '+C.fmtTime(total):t('essNoSrc');
+ $id('essSrcList').innerHTML=src.map(s=>'<div class="hl"><div><strong>'+esc(s.name)+'</strong><br>'+
+  C.fmtTime(s.dur)+(s.w?' · '+s.w+'×'+s.h:'')+(s.size?' · '+(s.size/1048576).toFixed(1)+' MB':'')+
+  (s.cues.length?' · '+s.cues.length+' cues':'')+
+  (s.status==='failed'?'<br><span class="hint">⚠ '+esc(t('failed'))+'</span>':'')+'</div></div>').join('');
+}
+function updateEssPlan(){
+ const s=essSettings();const src=essSources();
+ const plan=C.planOutput(Object.assign({},s,{sourceSec:src.reduce((a,x)=>a+x.dur,0)}));
+ const est=C.estimateOutput(s);
+ $id('essPlanOut').innerHTML=(plan.ok?'✓ '+esc(t('essPlanOk')):'⚠ ')+
+  ' '+s.segCount+' × ~'+plan.avgSec+'s = '+plan.sumCheck+'s · '+
+  esc(s.ratio)+' '+est.dims.w+'×'+est.dims.h+' · '+s.fps+'fps · '+esc(t('essEst'))+' ~'+
+  est.sizeMB+' MB ('+est.mbps+' Mbps)'+
+  (plan.hints.length?'<br><span class="hint">'+plan.hints.map(esc).join('<br>')+'</span>':'');
+ return plan;
+}
+function renderEssRoles(){
+ const roles=C.assignAgentRoles(agents);
+ const roleKey={pick:'essRolePick',subtitle:'essRoleSub',title:'essRoleTitle',rhythm:'essRoleRhythm',backup:'essRoleBackup'};
+ $id('essRoles').innerHTML=roles.length?roles.map(r=>'<span class="chip">'+
+  esc(t(roleKey[r.role]||'essRolePick'))+'：'+(r.configured?(r.local?'Local':'Cloud'):'—')+'</span>').join('')
+  :'<span class="chip">'+esc(t('essLocalOnly'))+'</span>';
+}
+function hlText(text,settings){
+ const kws=settings.highlight?C.parseKeywords(settings.must).concat(C.parseKeywords(settings.priority)):[];
+ return C.highlightParts(text,kws).map(p=>p.hit?'<mark>'+esc(p.text)+'</mark>':esc(p.text)).join('');
+}
+function renderEssResult(){
+ const box=$id('essResult');if(!essResult){box.innerHTML='';return;}
+ const s=essSettings();const r=essResult;
+ box.innerHTML='<p><strong>'+esc(t('essActual'))+' '+r.actualSec+'s / '+r.plan.totalSec+'s · '+
+  r.segments.length+' / '+r.plan.segCount+'</strong>'+
+  (r.foundMust.length?'<br>✓ '+esc(t('essFound'))+'：'+esc(r.foundMust.join('、')):'')+
+  (r.missingMust.length?'<br>⚠ '+esc(t('essMissing'))+'：'+esc(r.missingMust.join('、')):'')+
+  (r.warnings.length?'<br><span class="hint">'+r.warnings.map(esc).join('<br>')+'</span>':'')+'</p>'+
+  r.segments.map((seg,i)=>'<div class="hl"><span class="badge">'+seg.score+'</span><div style="flex:1;min-width:0">'+
+   '<strong>'+(i+1)+'. '+esc(seg.sourceName)+'</strong> '+C.fmtTime(seg.start)+'–'+C.fmtTime(seg.end)+
+   ' ('+seg.dur+'s)<br>'+hlText(seg.text||'—',s)+
+   '<br><span class="hint">'+esc(t('essScoreWhy'))+'：'+
+   Object.entries(seg.breakdown||{}).filter(([,v])=>v).map(([k,v])=>k+' '+(v>0?'+':'')+v).join(' · ')+
+   (seg.reasons&&seg.reasons.length?'<br>'+esc(seg.reasons.join('；')):'')+'</span>'+
+   (r.backups.length?'<div class="chips" style="margin-top:8px"><select data-essswap="'+i+'" aria-label="backup">'+
+    r.backups.map((b,j)=>'<option value="'+j+'">'+esc(t('essBackups'))+' '+(j+1)+'：'+esc(b.sourceName)+' '+
+     C.fmtTime(b.start)+' ('+b.score+')</option>').join('')+'</select>'+
+    '<button data-essswapbtn="'+i+'">'+esc(t('essSwap'))+'</button></div>':'')+
+   '</div></div>').join('');
+ box.querySelectorAll('[data-essswapbtn]').forEach(b=>b.onclick=()=>{
+  const i=+b.dataset.essswapbtn;const sel=box.querySelector('[data-essswap="'+i+'"]');
+  const backup=essResult.backups[+sel.value];if(!backup)return;
+  essResult.segments=C.swapSegment(essResult.segments,i,backup);
+  essResult.actualSec=+essResult.segments.reduce((a,x)=>a+(x.end-x.start),0).toFixed(2);
+  essResult.foundMust=[...new Set(essResult.segments.flatMap(x=>x.mustHits||[]))];
+  essResult.missingMust=C.parseKeywords(s.must).filter(k=>!essResult.foundMust.includes(k));
+  renderEssResult();});
+ $id('essApplyBtn').disabled=!r.segments.length;
+}
+async function runEssence(){
+ const s=essSettings();let src=essSources();
+ if(!src.length){$id('essAiOut').innerHTML='<p class="hint">⚠ '+esc(t('essNoSrc'))+'</p>';return;}
+ // transcript pasted but no track yet: attach to first/single source honestly
+ if(!src.some(x=>x.cues.length)&&(P.transcript||'').trim()){
+  const cues=C.transcriptToCues(P.transcript,src.reduce((a,x)=>a+x.dur,0));
+  src=src.map((x,i)=>Object.assign({},x,{cues:i===0?cues:[]}));
+ }
+ $id('essRunBtn').textContent=t('essRunning');$id('essRunBtn').disabled=true;
+ essResult=C.pickEssence(Object.assign({},s,{sources:src}));
+ essAiPicks=[];
+ // Optional multi-AI re-rank advice: cloud preview + confirm first, local free to run.
+ const roles=C.assignAgentRoles(agents);
+ const pickAgents=agents.filter((a,i)=>roles[i]&&roles[i].configured&&
+  (roles[i].role==='pick'||roles[i].role==='backup'));
+ const notes=['✓ '+t('essLocalOnly')];
+ if(pickAgents.length&&essResult.segments.length){
+  const preview=C.cloudSendPreview(essResult.segments,{});
+  const hasCloud=pickAgents.some(a=>!/localhost|127\.0\.0\.1/.test(a.baseUrl||''));
+  let go=true;
+  if(hasCloud)go=window.confirm(t('essCloudPreview')+'\n'+preview.note+'\n'+preview.chars+' chars\n\n'+preview.preview);
+  if(go){
+   for(const agent of pickAgents.slice(0,5)){
+    try{
+     const reply=await callAgent(agent,'You advise highlight windows. Reply ONLY JSON array [{"start":0,"end":10}]. '+
+      'Must keywords: '+s.must+' Priority: '+s.priority+' Avoid: '+s.avoid+
+      ' Target '+s.totalSec+'s in '+s.segCount+' clips. Transcript snippets only:\n'+
+      essResult.segments.map(x=>'['+x.start+'-'+x.end+' '+x.sourceName+'] '+x.text).join('\n'));
+     const arr=JSON.parse(reply.replace(/```json|```/g,'').trim());
+     if(Array.isArray(arr)&&arr.length)essAiPicks.push(arr.map(x=>({start:+x.start,end:+x.end})));
+     else notes.push('⚠ AI reply unusable, local result kept');
+    }catch(e){notes.push('⚠ AI failed ('+e.message+'), local result kept / fallback');}
+   }
+   if(essAiPicks.length){
+    const cons=C.agentConsensus(essAiPicks);
+    notes.push(t('essConsensus')+'：'+cons.agents+' AI · consensus '+cons.consensus.length+
+     ' · divergence '+cons.divergence.length+' — '+cons.note);
+   }
+  }else notes.push('Cloud AI skipped by user; local result used.');
+ }
+ $id('essAiOut').innerHTML=notes.map(n=>'<p class="hint">'+esc(n)+'</p>').join('');
+ $id('essRunBtn').textContent=t('essRun');$id('essRunBtn').disabled=false;
+ renderEssResult();
+ $id('essResult').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function applyEssence(){
+ if(!essResult||!essResult.segments.length)return;
+ const s=essSettings();snapshot();
+ P.format=s.ratio;P.quality=s.quality;P.fps=s.fps;P.tier=s.tier;P.targetSec=s.totalSec;
+ P.keep=s.must;P.avoid=s.avoid;P.highlightKw=s.highlight;P.subMode=s.subMode;
+ P.essence={must:s.must,priority:s.priority,avoid:s.avoid,segCount:s.segCount,
+  minSeg:s.minSeg,maxSeg:s.maxSeg,highlight:s.highlight,subMode:s.subMode,version:'1.5.0'};
+ const srcDur={};essSources().forEach(x=>srcDur[x.id]=x.dur);
+ P.clips=essResult.segments.map(seg=>({id:C.uid('clip'),
+  mediaId:media.has(seg.sourceId)?seg.sourceId:'',
+  name:seg.sourceName,source:seg.sourceName,
+  kind:media.has(seg.sourceId)?(media.get(seg.sourceId).type):'card',
+  text:seg.text||seg.sourceName,in:seg.start,out:seg.end,
+  srcDur:srcDur[seg.sourceId]||seg.end,speed:1,volume:1,muted:false,fadeIn:0.2,fadeOut:0.2,
+  transition:P.transition||'fade',title:(seg.mustHits||[]).join('、')}));
+ const cues=C.retimeCues(essResult.segments);
+ if(cues.length){
+  if(P.subTracks.length)P.subTracks[0].cues=cues;
+  else addSubTrack(lang==='en'?'en':'zh-Hant',cues);
+  P.subTracks.forEach(tr=>{tr.visible=s.subMode!=='soft'||tr===P.subTracks[0];});
+ }
+ playhead=0;selectedClip=P.clips[0]&&P.clips[0].id;
+ applyI18n();commit();paintEss();renderEssResult();
+ $id('timelineCard').scrollIntoView({behavior:'smooth'});
+}
+$id('essAddBtn').onclick=()=>$id('essFile').click();
+$id('essFile').onchange=e=>{[...e.target.files].forEach(f=>addMediaFile(f));e.target.value='';
+ setTimeout(paintEss,600);setTimeout(paintEss,1800);};
+$id('essDemoBtn').onclick=()=>{demoProject();setTimeout(paintEss,100);};
+document.querySelectorAll('[data-essgo]').forEach(b=>b.onclick=()=>
+ $id(b.dataset.essgo).scrollIntoView({behavior:'smooth'}));
+['essTotal','essSegs','essRatio','essQuality','essFps','essTier','essMin','essMax']
+ .forEach(id=>$id(id).addEventListener('input',updateEssPlan));
+$id('essPasteBtn').onclick=()=>{document.querySelector('#step2 details').open=true;
+ $id('step2').scrollIntoView({behavior:'smooth'});$id('transcriptText').focus();};
+$id('essAsrBtn').onclick=()=>{const b=$id('asrRunBtn');if(b)b.click();
+ else $id('essTranscriptNote').textContent=t('essNoTranscript');};
+$id('essAgentBtn').onclick=()=>{if(mode!=='advanced')$id('mAdvanced').click();
+ setTimeout(()=> $id('agentCard').scrollIntoView({behavior:'smooth'}),80);};
+$id('essCloudBtn').onclick=()=>{
+ const segs=essResult?essResult.segments:essSources().flatMap(x=>
+  (x.cues||[]).slice(0,20).map(c=>({start:c.start,end:c.end,text:c.text})));
+ const p=C.cloudSendPreview(segs,{});
+ $id('essCloudOut').innerHTML='<p>'+esc(p.note)+' · '+p.chars+' chars · '+p.lines+' lines</p><pre>'+
+  esc(p.preview||'—')+'</pre>';};
+$id('essRunBtn').onclick=runEssence;
+$id('essApplyBtn').onclick=applyEssence;
+$id('essTimelineBtn').onclick=()=> $id('timelineCard').scrollIntoView({behavior:'smooth'});
+$id('essExportBtn').onclick=()=>{const s=essSettings();
+ P.format=s.ratio;P.quality=s.quality;P.fps=s.fps;P.tier=s.tier;applyI18n();exportVideo();};
+const firstCues=()=>(P.subTracks[0]||{}).cues||[];
+$id('essSrtBtn').onclick=()=>downloadText((P.title||'essencecut')+'.srt',C.cuesToSRT(firstCues()));
+$id('essVttBtn').onclick=()=>downloadText((P.title||'essencecut')+'.vtt',C.cuesToVTT(firstCues()),'text/vtt');
+$id('essJsonBtn').onclick=()=>{readForm();downloadText((P.title||'essencecut')+'-project.json',
+ JSON.stringify(C.sanitizeProject(P),null,2),'application/json');};
+$id('essListBtn').onclick=()=>{const rows=C.essenceCutList(P);
+ const csv='index,source,sourceIn,sourceOut,timelineStart,timelineEnd,dur,speed,volume,transition,title\n'+
+  rows.map(r=>[r.index,JSON.stringify(r.source),r.sourceIn,r.sourceOut,r.timelineStart,r.timelineEnd,
+   r.dur,r.speed,r.volume,r.transition,JSON.stringify(r.title)].join(',')).join('\n');
+ downloadText((P.title||'essencecut')+'-cutlist.csv',csv,'text/csv');};
+// keep source list fresh after imports / language switch
+const origRenderMedia=renderMedia;
+renderMedia=function(){origRenderMedia();renderEssSources();updateEssPlan();};
+$id('langSel').addEventListener('change',()=>setTimeout(()=>{paintEss();renderEssResult();},150));
+paintEss();
+},500);
 </script>
 </body></html>
 <script>

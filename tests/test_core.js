@@ -54,7 +54,7 @@ ok('splitCue/mergeCues/shiftCues', () => { const cs = C.parseSRT(srt);
 // formats / styles / misc
 ok('formatDims', () => { assert.deepStrictEqual(C.formatDims('9:16', '1080p'), { w: 1080, h: 1920 });
   assert.deepStrictEqual(C.formatDims('16:9', '720p'), { w: 1280, h: 720 });
-  assert.deepStrictEqual(C.formatDims('1:1', '1080p'), { w: 1920, h: 1920 }); });
+  assert.deepStrictEqual(C.formatDims('1:1', '1080p'), { w: 1080, h: 1080 }); /* v1.5 true pixels */ });
 ok('platforms+styles exist', () => { assert.ok(C.PLATFORMS.length >= 8); assert.ok(C.STYLES.length >= 8);
   assert.ok(C.STYLES.some(s => s.id === 'church')); });
 ok('karaokeWords', () => { const w = C.karaokeWords({ start: 0, end: 4, text: 'a b c d' }, 2); assert.ok(w.some(x => x.active)); });
@@ -210,7 +210,8 @@ console.log('\nAll ' + n + ' core tests passed.');
   assert.strictEqual(rp.ext,'webm'); assert.strictEqual(C.recorderPlan(['video/mp4']).ext,'mp4');
   assert.strictEqual(C.recorderPlan([]).ok,false); n++; console.log('ok - recorder mime honest plan');
   assert.deepStrictEqual(C.exportLadder('1080p'),['1080p','720p','480p']);
-  assert.strictEqual(C.exportRetryPlan('4K',2).quality,'720p');
+  assert.strictEqual(C.exportRetryPlan('4K',2).quality,'1080p'); /* v1.5 ladder incl 1440p */
+  assert.deepStrictEqual(C.exportLadder('4K'),['4K','1440p','1080p','720p','480p']);
   assert.strictEqual(C.exportRetryPlan('720p',9).canRetry,false); n++; console.log('ok - export downgrade ladder');
   assert.strictEqual(C.chunkPlan(200*1048576).chunks,4);
   assert.ok(C.chunkPlan(600*1048576).warn); n++; console.log('ok - large file chunk plan');
@@ -585,3 +586,118 @@ ok('v1.4 i18n keys all langs', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   console.log('   i18n keys per language:', counts[0]); });
 console.log('\nV1.4 total core tests: ' + n);
+
+/* ---- v1.5 長片精華剪接台 ---- */
+ok('v1.5 outputDims true pixels all ratios', () => {
+  assert.deepStrictEqual(C.outputDims('9:16', '720p'), { w: 720, h: 1280 });
+  assert.deepStrictEqual(C.outputDims('9:16', '1080p'), { w: 1080, h: 1920 });
+  assert.deepStrictEqual(C.outputDims('16:9', '720p'), { w: 1280, h: 720 });
+  assert.deepStrictEqual(C.outputDims('16:9', '1080p'), { w: 1920, h: 1080 });
+  assert.deepStrictEqual(C.outputDims('16:9', '1440p'), { w: 2560, h: 1440 });
+  assert.deepStrictEqual(C.outputDims('16:9', '4K'), { w: 3840, h: 2160 });
+  assert.deepStrictEqual(C.outputDims('1:1', '1080p'), { w: 1080, h: 1080 });
+  assert.deepStrictEqual(C.outputDims('4:5', '1080p'), { w: 1080, h: 1350 });
+  assert.deepStrictEqual(C.formatDims('9:16', '720p'), { w: 720, h: 1280 }); });
+ok('v1.5 planOutput validates total x segments', () => {
+  const good = C.planOutput({ totalSec: 60, segCount: 5, minSeg: 3, maxSeg: 60 });
+  assert.ok(good.ok && good.avgSec === 12 && good.sumCheck === 60);
+  const tooMany = C.planOutput({ totalSec: 30, segCount: 20, minSeg: 3, maxSeg: 60 });
+  assert.ok(!tooMany.ok && tooMany.errors.includes('avg-below-min') && tooMany.hints[0].includes('10'));
+  const tooLong = C.planOutput({ totalSec: 300, segCount: 2, minSeg: 3, maxSeg: 60 });
+  assert.ok(!tooLong.ok && tooLong.errors.includes('avg-above-max'));
+  const exceeds = C.planOutput({ totalSec: 600, segCount: 5, sourceSec: 120 });
+  assert.ok(!exceeds.ok && exceeds.errors.includes('total-exceeds-source'));
+  const est = C.estimateOutput({ totalSec: 60, ratio: '9:16', quality: '1080p', fps: 30 });
+  assert.ok(est.dims.w === 1080 && est.sizeMB > 10 && est.mbps > 1); });
+ok('v1.5 parseKeywords comma/newline/dedupe', () => {
+  assert.deepStrictEqual(C.parseKeywords('金句, 信心\n金句，感恩'), ['金句', '信心', '感恩']);
+  assert.deepStrictEqual(C.parseKeywords(''), []); });
+const essCuesA = [], essLinesA = ['歡迎大家寒暄一下今日天氣唔錯', '記住信心係一步一步行出嚟好重要。',
+  '普通內容慢慢講冇乜特別嘢', '恩典一直喺身邊呢個係金句重點。', '廣告時間唔好走開快啲買嘢',
+  '盼望帶我哋行落去唔好放棄。', '結論係感恩同愛最重要記住。'];
+essLinesA.forEach((text, i) => essCuesA.push({ id: 'a' + i, start: i * 10, end: i * 10 + 10, text }));
+const essCuesB = ['另一條片開頭介紹背景', '秘訣就係每日練習三十分鐘。', '中段普通分享冇重點',
+  '終於成功啦好感恩好開心。', '最後總結方法同重點記住。']
+  .map((text, i) => ({ id: 'b' + i, start: i * 10, end: i * 10 + 10, text }));
+ok('v1.5 pickEssence must guaranteed + missing reported + no overlap', () => {
+  const r = C.pickEssence({ sources: [{ id: 'a', name: 'A.mp4', dur: 70, cues: essCuesA },
+    { id: 'b', name: 'B.mp4', dur: 50, cues: essCuesB }],
+    totalSec: 40, segCount: 4, minSeg: 5, maxSeg: 20,
+    must: '金句,秘訣,不存在詞', priority: '信心,感恩', avoid: '廣告' });
+  assert.ok(r.ok && r.segments.length === 4);
+  assert.ok(r.foundMust.includes('金句') && r.foundMust.includes('秘訣'));
+  assert.deepStrictEqual(r.missingMust, ['不存在詞']);
+  assert.ok(r.warnings.some(w => w.includes('不存在詞')));
+  assert.ok(Math.abs(r.actualSec - 40) <= 2, 'actual ' + r.actualSec);
+  for (let i = 0; i < r.segments.length; i++) for (let j = i + 1; j < r.segments.length; j++) {
+    const x = r.segments[i], y = r.segments[j];
+    assert.ok(!(x.sourceId === y.sourceId && x.start < y.end && y.start < x.end), 'overlap'); }
+  assert.ok(r.segments.every(s => !s.text.includes('廣告')));
+  assert.ok(r.segments.every(s => s.breakdown && s.reasons.length && s.sourceName));
+  assert.ok(r.backups.length >= 1);
+  const swapped = C.swapSegment(r.segments, 0, r.backups[0]);
+  assert.strictEqual(swapped[0].start, r.backups[0].start); });
+ok('v1.5 pickEssence no-transcript uniform labelled', () => {
+  const r = C.pickEssence({ sources: [{ id: 'x', name: 'X.mp4', dur: 300, cues: [] }],
+    totalSec: 60, segCount: 5, minSeg: 3, maxSeg: 30, must: '金句' });
+  assert.ok(r.segments.length === 5);
+  assert.ok(r.segments[0].reasons[0].includes('無逐字稿'));
+  assert.deepStrictEqual(r.missingMust, ['金句']); });
+ok('v1.5 highlightParts + ASS highlight + SRT plain', () => {
+  const parts = C.highlightParts('記住呢句金句好重要', ['金句']);
+  assert.ok(parts.some(p => p.hit && p.text === '金句'));
+  const cues = [{ start: 0, end: 3, text: '記住金句' }];
+  const ass = C.cuesToASSHighlight(cues, {}, 'T', ['金句']);
+  assert.ok(ass.includes('\\c&H00E6FF&') && ass.includes('金句'));
+  assert.ok(C.cuesToSRT(cues).includes('記住金句'));
+  assert.ok(C.cuesToVTT(cues).startsWith('WEBVTT')); });
+ok('v1.5 retimeCues onto output timeline', () => {
+  const r = C.pickEssence({ sources: [{ id: 'a', name: 'A.mp4', dur: 70, cues: essCuesA }],
+    totalSec: 20, segCount: 2, minSeg: 5, maxSeg: 20, must: '金句' });
+  const cues = C.retimeCues(r.segments);
+  assert.ok(cues.length >= 1 && cues[0].start >= 0);
+  assert.ok(cues.every(c => c.end <= r.actualSec + 0.1));
+  assert.ok(cues.some(c => c.text.includes('金句'))); });
+ok('v1.5 timeline reorder/trim/undo primitives', () => {
+  const clips = [{ id: 'a', in: 0, out: 10, srcDur: 20, speed: 1 },
+    { id: 'b', in: 0, out: 8, srcDur: 20, speed: 1 }, { id: 'c', in: 0, out: 6, srcDur: 20, speed: 1 }];
+  assert.deepStrictEqual(C.reorderClips(clips, 0, 2).map(c => c.id), ['b', 'c', 'a']);
+  assert.deepStrictEqual(C.reorderClips(clips, 9, 0).map(c => c.id), ['a', 'b', 'c']);
+  const trimmed = C.trimClip(clips[0], { in: 2, out: 9 });
+  assert.strictEqual(C.clipDur(trimmed), 7);
+  const history = [JSON.stringify(clips)];
+  const changed = C.reorderClips(clips, 0, 1);
+  assert.strictEqual(JSON.parse(history[0])[0].id, 'a'); // undo snapshot intact
+  assert.strictEqual(changed[0].id, 'b'); });
+ok('v1.5 multi-AI roles/cloud preview/consensus', () => {
+  const roles = C.assignAgentRoles([{ baseUrl: 'http://localhost:11434/v1', model: 'm' },
+    { baseUrl: 'https://api.example.com/v1', model: 'm', role: 'subtitle' }]);
+  assert.strictEqual(roles[0].role, 'pick'); assert.ok(roles[0].local);
+  assert.strictEqual(roles[1].role, 'subtitle'); assert.ok(!roles[1].local);
+  assert.strictEqual(C.assignAgentRoles(new Array(9).fill({})).length, 5);
+  const prev = C.cloudSendPreview([{ start: 0, end: 10, text: '金句內容' }], {});
+  assert.ok(prev.sendsTranscriptOnly && !prev.sendsVideo && prev.requiresConfirm);
+  const cons = C.agentConsensus([[{ start: 0, end: 10 }, { start: 20, end: 30 }],
+    [{ start: 0, end: 10 }, { start: 40, end: 50 }]]);
+  assert.strictEqual(cons.consensus.length, 1);
+  assert.ok(cons.divergence.length >= 1); });
+ok('v1.5 cut list + project export strips keys', () => {
+  const proj = { title: 'T', transition: 'fade', essence: { must: '金句' },
+    clips: [{ name: 'A.mp4', source: 'A.mp4', in: 10, out: 20, speed: 1, volume: 1, title: '金句' },
+      { name: 'B.mp4', source: 'B.mp4', in: 0, out: 5, speed: 1, volume: 0.8 }],
+    agents: [{ provider: 'x', key: 'sk-' + 'secret', model: 'm' }] };
+  const rows = C.essenceCutList(proj);
+  assert.strictEqual(rows.length, 2);
+  assert.strictEqual(rows[1].timelineStart, 10);
+  assert.strictEqual(rows[0].title, '金句');
+  const clean = JSON.stringify(C.sanitizeProject(proj));
+  assert.ok(!clean.includes('sk-')); });
+ok('v1.5 i18n keys all langs', () => {
+  const I = require('../i18n.js').T;
+  const keys = ['v15', 'essStep1', 'essStep5', 'essMust', 'essRun', 'essApply', 'essMissing'];
+  for (const lang of ['zh-Hant', 'zh-Hans', 'en'])
+    for (const k of keys) assert.ok(I[lang][k], lang + ' missing ' + k);
+  const counts = ['zh-Hant', 'zh-Hans', 'en'].map(l => Object.keys(I[l]).length);
+  assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
+  console.log('   i18n keys per language:', counts[0]); });
+console.log('\nV1.5 total core tests: ' + n);
