@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1, viewport-fit=cover">
 <title>精剪工坊 CantonReel Studio</title>
-<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/icon-180.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="apple-mobile-web-app-title" content="精剪工坊">
 <meta name="theme-color" content="#0b5d4e">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="description" content="精剪工坊 CantonReel Studio：免費開源、冇廣告嘅長片精華剪接台。長影片自動剪多段精華、必有重點字、多語字幕、Timeline 微調、一片多版同發布包，原片只喺裝置處理。">
@@ -88,7 +88,7 @@ label{max-width:100%}
 </header>
 <main id="main">
  <section class="card" id="essenceCard" style="border:2px solid var(--acc)">
-  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v3.1.0</span></h2>
+  <h2>🎞️ <span data-ess="v15"></span> <span class="badge">v3.2.0</span></h2>
   <p class="hint" data-ess="v15Hint"></p>
   <div class="chips" role="navigation" aria-label="essence steps">
    <button class="chip" data-essgo="essS1" data-ess="essStep1"></button>
@@ -649,7 +649,7 @@ const t = k => (I18N[lang] && I18N[lang][k]) || I18N['zh-Hant'][k] || k;
 const media = new Map();
 let highlights = [], selectedClip = null, playhead = 0, playing = false, raf = null, lastTs = 0, currentVideoEl = null;
 let undoStack = [], redoStack = [], musicEl = null;
-function defaultProject(){ return { version:'3.1.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
+function defaultProject(){ return { version:'3.2.0', mediaManifest:[], quarantine:[], safeAreaPreset:'generic', fps:30, tier:'standard', highlightKw:true, subMode:'both', essence:null, title:'', requirement:'', targetSec:60, keep:'', avoid:'',
  purpose:'share', platform:'shorts', format:'9:16', quality:'1080p', styleId:'fresh-teach',
  clips:[], overlay:[], texts:[], music:{name:'',volume:0.35,duck:true,trimStart:0,offset:0,licence:''},
  subTracks:[], filter:{brightness:1.05,contrast:1.05,saturate:1.1,hue:0}, transition:'fade', fit:'cover',
@@ -1814,13 +1814,19 @@ document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>{
        el.onerror=()=>done(0,true); } });
  }
  async function runImportQueue(){
-   if(importing) return; importing=true; let ok=0,fail=0; const total=importQueue.length; let i=0;
-   while(importQueue.length){ const f=importQueue.shift();
+   if(importing) return; importing=true; window.__ecImportCancel=false;
+   let ok=0,fail=0,skipped=0; const total=importQueue.length; let i=0;
+   while(importQueue.length){
+     if(window.__ecImportCancel){ skipped=importQueue.length; importQueue.length=0; break; }
+     const f=importQueue.shift();
      try{ const r=await importOne(f,i,total); r.ok?ok++:fail++; }
      catch(e){ fail++; $id('importStatus').textContent='⚠ '+f.name+' 匯入失敗：'+e.message+'（繼續其他檔案）'; }
-     i++; }
+     i++; const bar=document.getElementById('v32ImportBar');
+     if(bar&&total) bar.style.width=Math.round(i/total*100)+'%';
+     const st=document.getElementById('v32ImportState');
+     if(st) st.textContent=i+'/'+total; }
    importing=false;
-   $id('importStatus').textContent='✓ 匯入完成：成功 '+ok+' 檔'+(fail?'，失敗/唔支援 '+fail+' 檔（已逐條標示）':'')+'。揀下面三種用法。';
+   $id('importStatus').textContent='✓ 匯入完成：成功 '+ok+' 檔'+(fail?'，失敗/唔支援 '+fail+' 檔（已逐條標示）':'')+(skipped?'，已取消未開始 '+skipped+' 檔':'')+'。揀下面三種用法。';
    renderMediaV12(); }
  addMediaFile=function(file){ importQueue.push(file); runImportQueue(); };
  const drop=$id('dropZone');
@@ -5599,4 +5605,230 @@ $id('langSel').addEventListener('change',()=>setTimeout(()=>{paint();renderWizar
 new MutationObserver(()=>paint()).observe(document.documentElement,
  {attributes:true,attributeFilter:['lang']});
 },4300);
+</script>
+<script>
+/* v3.2 mobile WebApp layer: bottom tabs / step pager / import progress / export checklist */
+(function(){
+'use strict';
+var C=window.EssenceCore; if(!C||!C.mobileNavPlanV32)return;
+var $id=function(id){return document.getElementById(id);};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){
+ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
+function lang(){var s=$id('langSel');return s?s.value:'zh-Hant';}
+function t(k){var T=window.EssenceI18n.T;return (T[lang()]&&T[lang()][k])||T['zh-Hant'][k]||k;}
+var style=document.createElement('style');
+style.textContent=
+'#v32Nav{display:none}'+
+'@media (max-width:1024px){'+
+' #v32Nav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:60;'+
+'  background:var(--card);border-top:1px solid var(--line);'+
+'  padding:6px 4px calc(6px + env(safe-area-inset-bottom));gap:2px}'+
+' #v32Nav button{flex:1;min-height:56px;border:none;background:none;border-radius:14px;'+
+'  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;'+
+'  font-size:.82em;font-weight:700;color:var(--mut);padding:4px 2px}'+
+' #v32Nav button .ic{font-size:1.35em;line-height:1}'+
+' #v32Nav button.on{background:var(--acc);color:#fff}'+
+' main{padding-bottom:calc(104px + env(safe-area-inset-bottom))!important}'+
+' .v32hide{display:none!important}'+
+'}'+
+'@media (max-width:820px){'+
+' header{padding:6px 10px;gap:6px}header .logo{width:32px;height:32px}'+
+' header .brand{font-size:1.02em}header .tag{display:none}'+
+' header button,header select{min-height:40px;padding:6px 9px;font-size:.92em}'+
+' main{padding:10px 10px calc(104px + env(safe-area-inset-bottom));gap:12px}'+
+' .card{padding:14px;border-radius:16px}.card h2{font-size:1.08em}'+
+' #essenceCard .hint{display:none}'+
+' #essenceCard .chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}'+
+' #essenceCard .chips .chip{flex:0 0 auto;min-height:48px}'+
+' #essenceCard .chip.v32on{background:var(--acc);color:#fff}'+
+' .essStep{display:none}.essStep.v32on{display:block}'+
+' #v32StepBar{height:6px;background:var(--line);border-radius:99px;margin:8px 0;overflow:hidden}'+
+' #v32StepBar i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .25s}'+
+'}'+
+'@media (min-width:821px){#v32StepBar{display:none}}'+
+'.v32bar{height:10px;background:var(--line);border-radius:99px;overflow:hidden;margin:8px 0}'+
+'.v32bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}'+
+'.v32row{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px dashed var(--line)}'+
+'.v32row:last-child{border-bottom:none}.v32row .sp{flex:1}';
+document.head.appendChild(style);
+
+/* --- cards: import progress (edit) + export checklist (export) + more search --- */
+function makeCard(id,tab,html){
+ var s=document.createElement('section');s.className='card';s.id=id;
+ s.dataset.tab=tab;s.innerHTML=html;return s;}
+var main=$id('main'),ess=$id('essenceCard');
+var importCard=makeCard('v32ImportCard','edit',
+ '<h2>📥 <span data-v32="v32Import"></span> <span class="badge">v3.2.0</span></h2>'+
+ '<p class="hint" data-v32="v32Hint"></p>'+
+ '<div class="v32bar"><i id="v32ImportBar"></i></div>'+
+ '<p class="hint" role="status"><span id="v32ImportState"></span></p>'+
+ '<button id="v32ImportCancel"></button>');
+if(ess&&ess.nextSibling)main.insertBefore(importCard,ess.nextSibling);else main.appendChild(importCard);
+var exportCard=makeCard('v32ExportCard','export',
+ '<h2>✅ <span data-v32="v32Checklist"></span></h2>'+
+ '<div id="v32CheckOut" role="status"></div>'+
+ '<button class="btn big" id="v32CheckBtn" style="margin-top:10px"></button>');
+var step3=$id('step3');
+if(step3)main.insertBefore(exportCard,step3);else main.appendChild(exportCard);
+var moreBar=document.createElement('section');
+moreBar.className='card';moreBar.id='v32MoreBar';moreBar.dataset.tab='more';
+moreBar.innerHTML='<h2>🧰 <span data-v32="v32TabMore"></span></h2>'+
+ '<p class="hint" data-v32="v32MoreHint"></p>'+
+ '<input id="v32Search" type="search" style="width:100%" aria-label="search features">'+
+ '<p class="hint" id="v32SearchCount" role="status"></p>'+
+ '<button class="btn" id="v32Install" style="margin-top:8px"></button>'+
+ '<p class="hint" data-v32="v32InstallHint"></p>';
+main.appendChild(moreBar);
+
+/* --- bottom nav --- */
+var nav=document.createElement('nav');nav.id='v32Nav';
+nav.setAttribute('aria-label','main tabs');
+nav.innerHTML=C.MOBILE_TABS_V32.map(function(tab){
+ return '<button data-v32tab="'+tab.id+'" aria-label="'+tab.id+'">'+
+  '<span class="ic" aria-hidden="true">'+tab.icon+'</span>'+
+  '<span data-v32="'+tab.labelKey+'"></span></button>';}).join('');
+document.body.appendChild(nav);
+var active='edit';
+function assignTabs(){
+ Array.prototype.forEach.call(main.children,function(el){
+  if(!el.dataset||el.dataset.tab)return;
+  var h=el.querySelector('h2,h3');
+  el.dataset.tab=C.mobileTabForCardV32(el.id,h?h.textContent:'');});}
+function applyTab(){
+ assignTabs();
+ var plan=C.mobileNavPlanV32({width:window.innerWidth,active:active});
+ document.body.dataset.v32tab=active;
+ Array.prototype.forEach.call(main.children,function(el){
+  if(!el.dataset||!el.dataset.tab)return;
+  el.classList.toggle('v32hide',plan.bottomBar&&el.dataset.tab!==active);});
+ Array.prototype.forEach.call(nav.children,function(b){
+  var on=b.dataset.v32tab===active;
+  b.classList.toggle('on',on);
+  if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+}
+function goTab(tab,scroll){
+ if(!C.MOBILE_TABS_V32.some(function(x){return x.id===tab;}))return;
+ active=tab;applyTab();
+ try{history.replaceState(null,'','#'+tab);}catch(e){}
+ if(scroll!==false)window.scrollTo({top:0,behavior:'smooth'});
+}
+nav.addEventListener('click',function(e){
+ var b=e.target.closest('[data-v32tab]');if(b)goTab(b.dataset.v32tab);});
+window.__ecGoTab=goTab;
+/* jumps to a card in another tab switch tab first, then scroll */
+if(!Element.prototype.__v32scroll){
+ var origScroll=Element.prototype.scrollIntoView;
+ Element.prototype.scrollIntoView=function(opts){
+  var card=this.closest?this.closest('[data-tab]'):null;
+  if(card&&window.innerWidth<=1024&&card.dataset.tab!==active){
+   goTab(card.dataset.tab,false);}
+  return origScroll.call(this,opts);};
+ Element.prototype.__v32scroll=true;}
+new MutationObserver(function(){assignTabs();applyTab();})
+ .observe(main,{childList:true});
+var resizeT=null;
+window.addEventListener('resize',function(){
+ clearTimeout(resizeT);resizeT=setTimeout(applyTab,150);});
+
+/* --- five-step pager (mobile) --- */
+var stepIds=['essS1','essS2','essS3','essS4','essS5'],stepIdx=0;
+var stepBar=document.createElement('div');stepBar.id='v32StepBar';
+stepBar.innerHTML='<i></i>';
+var chips=ess?ess.querySelector('.chips'):null;
+if(chips&&chips.nextSibling)ess.insertBefore(stepBar,chips.nextSibling);
+function setStep(i){
+ stepIdx=Math.max(0,Math.min(4,i));
+ stepIds.forEach(function(id,j){
+  var el=$id(id);if(el)el.classList.toggle('v32on',j===stepIdx);});
+ document.querySelectorAll('[data-essgo]').forEach(function(b,j){
+  b.classList.toggle('v32on',j===stepIdx);});
+ var bar=stepBar.querySelector('i');
+ if(bar)bar.style.width=((stepIdx+1)/5*100)+'%';
+ stepBar.setAttribute('aria-label',(stepIdx+1)+'/5 '+t('v32StepOf'));
+}
+document.querySelectorAll('[data-essgo]').forEach(function(b,j){
+ b.addEventListener('click',function(){
+  if(window.innerWidth<=820)setStep(j);});});
+setStep(0);
+
+/* --- import cancel --- */
+$id('v32ImportCancel').onclick=function(){
+ window.__ecImportCancel=true;
+ $id('v32ImportState').textContent=t('v32ImportCancel')+' ✓';};
+
+/* --- export checklist --- */
+function renderChecklist(){
+ var out=$id('v32CheckOut');if(!out)return;
+ var clips=[],cues=[],quarantine=0,missing=0,must=[],format='',quality='',totalSec=0;
+ try{
+  clips=P.clips||[];quarantine=(P.quarantine||[]).length;
+  format=P.format||'';quality=P.quality||'';
+  (P.subTracks||[]).forEach(function(tr){cues=cues.concat(tr.cues||[]);});
+  missing=clips.filter(function(c){
+   return c.mediaId&&typeof media!=='undefined'&&!media.has(c.mediaId)&&
+    (c.kind==='video'||c.kind==='audio');}).length;
+  totalSec=clips.reduce(function(a,c){return a+C.clipDur(c);},0);
+  var mustRaw=($id('essMust')&&$id('essMust').value)||P.keep||'';
+  must=String(mustRaw).split(/[,，、\n]/).map(function(x){return x.trim();}).filter(Boolean);
+ }catch(e){}
+ var hay=cues.map(function(c){return c.text||'';}).join(' ')+' '+
+  clips.map(function(c){return (c.text||'')+' '+(c.name||'')+' '+(c.title||'');}).join(' ');
+ var mustMissing=must.filter(function(w){return hay.indexOf(w)<0;});
+ var r=C.exportChecklistV32({clipCount:clips.length,missingCount:missing,
+  quarantineCount:quarantine,cueCount:cues.length,mustMissing:mustMissing,
+  format:format,quality:quality,totalSec:totalSec});
+ var light={red:'🔴',yellow:'🟡',green:'🟢'};
+ out.innerHTML=r.items.map(function(it){
+  return '<div class="v32row"><span aria-hidden="true">'+light[it.level]+'</span>'+
+   '<span>'+esc(it.label)+'</span><span class="sp"></span>'+
+   (it.level!=='green'?'<button data-v32fix="'+it.fixTab+'">'+
+    esc(t(it.fixTab==='sub'?'v32TabSub':it.fixTab==='timeline'?'v32TabTimeline':
+     it.fixTab==='export'?'v32TabExport':'v32TabEdit'))+'</button>':'')+'</div>';
+ }).join('')+'<p class="hint">'+esc(r.note)+'（'+r.score+'/100）</p>';
+ out.querySelectorAll('[data-v32fix]').forEach(function(b){
+  b.onclick=function(){goTab(b.dataset.v32fix);};});
+}
+$id('v32CheckBtn').onclick=renderChecklist;
+
+/* --- more search --- */
+$id('v32Search').addEventListener('input',function(e){
+ var q=e.target.value.trim().toLowerCase(),shown=0;
+ Array.prototype.forEach.call(main.children,function(el){
+  if(!el.dataset||el.dataset.tab!=='more'||el.id==='v32MoreBar')return;
+  var hit=!q||el.textContent.toLowerCase().indexOf(q)>=0;
+  el.classList.toggle('v32searchhide',!hit);
+  el.style.display=hit?'':'none';
+  if(hit)shown++;});
+ $id('v32SearchCount').textContent=q?shown+' ✓':'';
+});
+
+/* --- install prompt (gentle, in More only) --- */
+var deferred=null;
+window.addEventListener('beforeinstallprompt',function(e){
+ e.preventDefault();deferred=e;});
+$id('v32Install').onclick=function(){
+ if(deferred){deferred.prompt();
+  deferred.userChoice.then(function(){deferred=null;});}
+ else{$id('v32SearchCount').textContent=t('v32InstallHint');}};
+
+/* --- i18n paint --- */
+function paint(){
+ document.querySelectorAll('[data-v32]').forEach(function(el){
+  el.textContent=t(el.dataset.v32);});
+ $id('v32Search').placeholder=t('v32SearchPh');
+ $id('v32ImportCancel').textContent='⏹ '+t('v32ImportCancel');
+ if(!$id('v32ImportState').textContent)
+  $id('v32ImportState').textContent=t('v32ImportIdle');
+ $id('v32CheckBtn').textContent=t('v32CheckBtn');
+ $id('v32Install').textContent='📲 '+t('v32Install');
+ setStep(stepIdx);
+}
+var hash=(location.hash||'').replace('#','');
+if(C.MOBILE_TABS_V32.some(function(x){return x.id===hash;}))active=hash;
+paint();applyTab();renderChecklist();
+var ls=$id('langSel');
+if(ls)ls.addEventListener('change',function(){
+ setTimeout(function(){paint();renderChecklist();},300);});
+setTimeout(function(){assignTabs();applyTab();renderChecklist();},4600);
+})();
 </script>

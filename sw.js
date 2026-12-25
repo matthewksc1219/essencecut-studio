@@ -1,6 +1,6 @@
-/* CantonReel Studio service worker v3.1.0 — app shell only, never media/keys */
-const CACHE = 'essencecut-v3.1.0';
-const SHELL = ['./', './index.html', './core.js', './i18n.js', './manifest.webmanifest'];
+/* CantonReel Studio service worker v3.2.0 — app shell only, never media/keys */
+const CACHE = 'essencecut-v3.2.0';
+const SHELL = ['./', './index.html', './core.js', './i18n.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
@@ -17,5 +17,6 @@ self.addEventListener('fetch', e => {
     const copy = res.clone();
     caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
     return res;
-  }).catch(() => caches.match(e.request)));
+  }).catch(() => caches.match(e.request).then(hit => hit ||
+    (e.request.mode === 'navigate' ? caches.match('./index.html') : Response.error()))));
 });

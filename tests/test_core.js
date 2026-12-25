@@ -1153,7 +1153,7 @@ ok('v2.1 security audit + dependencies + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v21Title', 'v21Cleanup', 'v21Scene', 'v21Speaker', 'v21Help', 'v21Security']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.ok(['2.8.0','3.0.0','3.1.0'].includes(C.VERSION));
+  assert.ok(['2.8.0','3.0.0','3.1.0','3.2.0'].includes(C.VERSION));
   console.log('   i18n keys per language:', counts[0]); });
 
 ok('v2.2 security audit CSP + headers example', () => {
@@ -1199,7 +1199,7 @@ ok('v2.2 perf audit + seo meta + i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v22Title', 'v22Name', 'v22Jyut', 'v22Live', 'v22Cover', 'v22Perf']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.ok(['2.8.0','3.0.0','3.1.0'].includes(C.VERSION));
+  assert.ok(['2.8.0','3.0.0','3.1.0','3.2.0'].includes(C.VERSION));
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1264,7 +1264,7 @@ ok('v2.3 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v23Title', 'v23Narr', 'v23SubAnim', 'v23News', 'v23Tpl']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.ok(['2.8.0','3.0.0','3.1.0'].includes(C.VERSION));
+  assert.ok(['2.8.0','3.0.0','3.1.0','3.2.0'].includes(C.VERSION));
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1340,7 +1340,7 @@ ok('v2.4 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v24Title', 'v24Qc', 'v24Lib', 'v24Batch', 'v24Import']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.ok(['2.8.0','3.0.0','3.1.0'].includes(C.VERSION));
+  assert.ok(['2.8.0','3.0.0','3.1.0','3.2.0'].includes(C.VERSION));
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1410,7 +1410,7 @@ ok('v2.5 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v25Title', 'v25Text', 'v25Mixer', 'v25Gif', 'v25Cmd']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.ok(['2.8.0','3.0.0','3.1.0'].includes(C.VERSION));
+  assert.ok(['2.8.0','3.0.0','3.1.0','3.2.0'].includes(C.VERSION));
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1508,7 +1508,7 @@ ok('v2.6 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v26Title', 'v26Proxy', 'v26Health', 'v26Backup', 'v26Audit']
     .forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.ok(['2.8.0','3.0.0','3.1.0'].includes(C.VERSION));
+  assert.ok(['2.8.0','3.0.0','3.1.0','3.2.0'].includes(C.VERSION));
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1608,7 +1608,7 @@ ok('v2.7 i18n/version', () => {
   assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n counts ' + counts);
   ['v27Title', 'v27Trial', 'v27Perf', 'v27Hist', 'v27Preset', 'v27Search', 'v27Proof',
    'v27Read', 'v27Tut'].forEach(k => Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.ok(['2.8.0','3.0.0','3.1.0'].includes(C.VERSION));
+  assert.ok(['2.8.0','3.0.0','3.1.0','3.2.0'].includes(C.VERSION));
   console.log('   i18n keys per language:', counts[0]); });
 
 ok('v2.8 archive search unarchive export strips media and keys', () => {
@@ -1687,7 +1687,7 @@ ok('v2.8 i18n/version', () => {
   ['v28Title','v28Archive','v28ExportHist','v28Privacy','v28Offline','v28Glossary',
    'v28Speaker','v28ClipPrev','v28Shortcut'].forEach(k =>
    Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.ok(['2.8.0','3.0.0','3.1.0'].includes(C.VERSION));
+  assert.ok(['2.8.0','3.0.0','3.1.0','3.2.0'].includes(C.VERSION));
   console.log('   i18n keys per language:', counts[0]); });
 
 console.log('\nV2.8 total core tests: ' + n);
@@ -1786,7 +1786,7 @@ ok('v2.9 i18n/version', () => {
   ['v29Title','v29Tm','v29Cover','v29Tpl','v29Wave','v29Rhythm','v29Compare',
    'v29Verify','v29A11y'].forEach(k =>
    Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '3.1.0');
+  assert.strictEqual(C.VERSION, '3.2.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 
@@ -1875,7 +1875,7 @@ ok('v3.0 milestone report unverified trial no secrets', () => {
     clips: [{ in: 0, out: 10, text: '信心' }],
     subTracks: [{ cues: [{ start: 0, end: 2, text: '信心' }] }] },
     { missingMedia: [], qcScore: 90, trialState: { done: { import: true } } });
-  assert.ok(r.text.includes('v3.1.0') && r.text.includes('未驗清單'));
+  assert.ok(r.text.includes('v3.2.0') && r.text.includes('未驗清單'));
   assert.ok(r.text.includes('真長片') && r.text.includes('☑ 匯入真長片'));
   assert.ok(!r.text.includes(fakeKey) && !r.json.includes(fakeKey));
   assert.strictEqual(r.featureCount, C.FEATURE_CATALOG_V30.length);
@@ -1887,7 +1887,7 @@ ok('v3.0 i18n/version', () => {
   ['v30Title','v30Dash','v30Pub','v30Nav','v30Parity','v30Budget','v30Docs',
    'v30Learn','v30Mile'].forEach(k =>
    Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '3.1.0');
+  assert.strictEqual(C.VERSION, '3.2.0');
   console.log('   i18n keys per language:', counts[0]); });
 
 console.log('\nV3.0 total core tests: ' + n);
@@ -2013,7 +2013,67 @@ ok('v3.1 i18n/version', () => {
   ['v31Title','v31Wizard','v31Error','v31Handover','v31Match','v31Tags',
    'v31Watermark','v31Backup','v31Update'].forEach(k =>
    Object.values(I).forEach(x => assert.ok(x[k], k)));
-  assert.strictEqual(C.VERSION, '3.1.0');
+  assert.strictEqual(C.VERSION, '3.2.0');
   console.log('   i18n keys per language:', counts[0]); });
 
-console.log('\nV3.1 total core tests: ' + n);
+
+ok('v3.2 mobile tabs mapping and nav plan', () => {
+  assert.deepStrictEqual(C.MOBILE_TABS_V32.map(t => t.id),
+    ['edit','sub','timeline','export','more']);
+  assert.strictEqual(C.mobileTabForCardV32('essenceCard'), 'edit');
+  assert.strictEqual(C.mobileTabForCardV32('subCard'), 'sub');
+  assert.strictEqual(C.mobileTabForCardV32('timelineCard'), 'timeline');
+  assert.strictEqual(C.mobileTabForCardV32('step3'), 'export');
+  assert.strictEqual(C.mobileTabForCardV32('v99Card', '字幕校對'), 'sub');
+  assert.strictEqual(C.mobileTabForCardV32('v99Card', '神秘功能'), 'more');
+  const phone = C.mobileNavPlanV32({ width: 390, active: 'sub' });
+  assert.ok(phone.bottomBar && phone.compactHeader && phone.stepPager);
+  assert.strictEqual(phone.tabs.filter(t => t.active)[0].id, 'sub');
+  assert.ok(phone.safeBottomPx >= 84 && phone.thumbMinPx >= 48);
+  const desk = C.mobileNavPlanV32({ width: 1440 });
+  assert.ok(!desk.bottomBar && desk.safeBottomPx === 0);
+  assert.strictEqual(C.mobileNavPlanV32({ width: 820, active: 'bogus' }).active, 'edit'); });
+ok('v3.2 import queue large quarantine cancel isolation', () => {
+  let q = C.importQueueV32([
+    { name: '講道.mp4', size: 600 * 1048576, type: 'video/mp4' },
+    { name: '壞檔.xyz', size: 100 },
+    { name: '小片.mp4', size: 1048576, type: 'video/mp4' }]);
+  assert.strictEqual(q.total, 3); assert.strictEqual(q.large, 1);
+  assert.strictEqual(q.quarantined, 1); assert.strictEqual(q.queued, 2);
+  assert.ok(q.cancellable && q.items[0].large);
+  q = C.importQueueOpsV32(q, 'start', { index: 0 });
+  q = C.importQueueOpsV32(q, 'fail', { index: 0 });
+  assert.strictEqual(q.items[0].status, 'failed');
+  assert.strictEqual(q.items[2].status, 'queued'); // isolation
+  q = C.importQueueOpsV32(q, 'cancel');
+  assert.strictEqual(q.items[2].status, 'cancelled');
+  assert.strictEqual(q.progress.pct, 100); assert.ok(!q.cancellable);
+  q = C.importQueueOpsV32(q, 'retry', { index: 2 });
+  assert.strictEqual(q.items[2].status, 'queued'); });
+ok('v3.2 export checklist one screen red yellow green', () => {
+  const bad = C.exportChecklistV32({ clipCount: 0, missingCount: 2,
+    quarantineCount: 1, cueCount: 0, mustMissing: ['金句'], format: '', totalSec: 0 });
+  assert.ok(!bad.ready && bad.reds >= 3 && bad.score < 50);
+  assert.ok(bad.items.every(x => x.fixTab));
+  const good = C.exportChecklistV32({ clipCount: 3, missingCount: 0,
+    quarantineCount: 0, cueCount: 12, mustMissing: [],
+    format: '9:16', quality: '1080p', totalSec: 60 });
+  assert.ok(good.ready && good.score === 100);
+  assert.strictEqual(good.items.length, 7); });
+ok('v3.2 i18n/version/manifest', () => {
+  const I = require('../i18n.js').T;
+  const counts = Object.values(I).map(x => Object.keys(x).length);
+  assert.ok(counts[0] === counts[1] && counts[1] === counts[2], 'i18n ' + counts);
+  ['v32TabEdit','v32TabSub','v32TabTimeline','v32TabExport','v32TabMore',
+   'v32ImportCancel','v32Checklist','v32Install'].forEach(k =>
+   Object.values(I).forEach(x => assert.ok(x[k], k)));
+  const man = JSON.parse(require('fs').readFileSync(__dirname + '/../manifest.webmanifest', 'utf8'));
+  assert.strictEqual(man.display, 'standalone');
+  assert.ok(man.display_override.includes('fullscreen'));
+  assert.ok(man.icons.some(i => i.sizes === '512x512'));
+  const up = C.updatePromptV32 ? null :
+    C.updatePromptV31('3.1.0', '3.2.0', {}, Date.now(), true);
+  assert.ok(up.show && up.summary.join('').includes('分頁'));
+  console.log('   i18n keys per language:', counts[0]); });
+
+console.log('\nV3.2 total core tests: ' + n);

@@ -1,1 +1,46 @@
-{"name":"精剪工坊 CantonReel Studio","short_name":"精剪工坊","start_url":".","display":"standalone","background_color":"#f4f7f5","theme_color":"#0b5d4e","icons":[{"src":"icons/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icons/icon-512.png","sizes":"512x512","type":"image/png"}]}
+{
+ "name": "精剪工坊 CantonReel Studio",
+ "short_name": "精剪工坊",
+ "id": ".",
+ "start_url": ".",
+ "scope": ".",
+ "display": "standalone",
+ "display_override": [
+  "fullscreen",
+  "standalone",
+  "minimal-ui"
+ ],
+ "orientation": "any",
+ "background_color": "#f4f7f5",
+ "theme_color": "#0b5d4e",
+ "lang": "zh-Hant",
+ "categories": [
+  "multimedia",
+  "productivity"
+ ],
+ "description": "長片變精華、多語字幕、Timeline 微調，冇廣告開源，原片只喺裝置處理。",
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  }
+ ],
+ "shortcuts": [
+  {
+   "name": "剪輯",
+   "url": "./#edit"
+  },
+  {
+   "name": "輸出檢查",
+   "url": "./#export"
+  }
+ ]
+}

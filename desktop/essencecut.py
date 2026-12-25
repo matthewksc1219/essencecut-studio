@@ -2475,7 +2475,7 @@ def naming_template(template, variables, existing=None):
     vals = {"date": v.get("date") or time.strftime("%Y-%m-%d"),
             "project": stem(v.get("project") or v.get("title")),
             "title": stem(v.get("title") or v.get("project")),
-            "version": "v" + str(v.get("version") or "3.1.0").lstrip("v"),
+            "version": "v" + str(v.get("version") or "3.2.0").lstrip("v"),
             "platform": stem(v.get("platform") or "shorts"),
             "ratio": str(v.get("ratio") or "9:16").replace(":", "x"),
             "quality": v.get("quality") or "1080p",
@@ -2516,7 +2516,7 @@ def format_guide(path):
 def main(argv=None):
     _force_utf8_stdio()
     ap = argparse.ArgumentParser(description="CantonReel Studio desktop renderer / 精剪工坊桌面渲染")
-    ap.add_argument("--version", action="version", version="CantonReel Studio v3.1.0")
+    ap.add_argument("--version", action="version", version="CantonReel Studio v3.2.0")
     ap.add_argument("--project", help="project JSON exported from WebApp")
     ap.add_argument("--media-dir", default=".", help="folder containing source media files")
     ap.add_argument("--out", help="output .mp4/.mkv/.webm (or .srt/.json for --transcribe/--beats)")

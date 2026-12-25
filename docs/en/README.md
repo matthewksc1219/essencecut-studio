@@ -1,4 +1,6 @@
-# CantonReel Studio v3.1.0
+# CantonReel Studio v3.2.0
+
+> v3.2.0 mobile WebApp: fixed bottom five tabs on phone/iPad (Edit / Subtitles / Timeline / Export / More, thumb-sized, safe-area padding), slim header, five-step progress on the first screen, advanced features under More with search; add to home screen for fullscreen (manifest standalone/fullscreen with icons), offline app shell (service worker, never media or keys); large-import progress with cancel-queued and per-file failure isolation; one-screen pre-export checklist (clips / media links / quarantine / subtitles / must-have words / format / duration, red-yellow-green with fix jumps). Desktop keeps the full professional layout. 926 i18n keys. Ad-free, MIT, GitHub only.
 
 > v3.1.0 trial & rescue: real-video trial wizard (import-to-QC pass conditions, stuck-point rescue jumps, privacy-stripped trial report); error rescue centre (error code/message search, fix steps, diagnostic pack with keys/email/phone/paths stripped); desktop handover pack (commands + project + subtitles + media list, FNV-1a checksum, restore check; originals not included); batch subtitle matching (filename-based pairing suggestions with conflict warnings); highlight clip tags (bulk add/remove/rename, stats, filter); watermark plus (text/image nine-grid position, opacity preview, batch across ratios, off by default, never forced); backup reminder (backup age, snapshot policy, storage estimate); update prompt (feature summary, skip/snooze 7 days, silent offline). 909 i18n keys. Ad-free, MIT, GitHub only.
 >
